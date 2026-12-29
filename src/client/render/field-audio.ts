@@ -1,15 +1,7 @@
 import { assetUrl } from '../assets/base-url';
 
-export const dialogue = {
-  march: 'The western fires went dark last night. My brother was on watch.',
-  crossing: 'Two short flashes! That’s his signal. He’s alive, beyond the crossing.',
-  throne: 'The Shadow King wants my crown in exchange for my brother. Let him try.',
-  home: 'Light the way home. My brother rides with us tonight.',
-  onward: 'Onward!', colours: 'Raise the colours!', crown: 'For the Crown!',
-  hold: 'Hold the line!', land: 'This land is ours.', ride: 'I ride with you.',
-};
-export const story = ['march','crossing','throne'] as const;
-export type Line = keyof typeof dialogue;
+import { dialogue, type Line } from './royal-dialogue';
+import { Speakers } from './speakers';
 const effects = ['hoof','boot','swing','clang','cloth','hammer'] as const;
 export type Effect = typeof effects[number];
 
@@ -21,11 +13,15 @@ class FieldAudio {
   private speech?: AudioBufferSourceNode;
   private serial = 0;
   private quietUntil = 0;
-  private caption?: HTMLElement;
+  readonly speakers = new Speakers();
+  private pending:Line[] = [];
+  private talking = false;
+  private timer?:number;
   enabled = true;
 
   // Start inside the title button gesture, before Phaser loads.
   start(music:HTMLAudioElement, enabled:boolean) {
+    this.speakers.mount(line=>this.scene([line,...this.pending],true));
     this.music = music;
     this.enabled = enabled;
     if (typeof AudioContext === 'undefined') return;
@@ -45,45 +41,79 @@ class FieldAudio {
       void this.music?.play().catch(()=>{});
     } else {
       this.music?.pause();
-      this.stopVoice();
+      this.speech?.stop();
       for (const source of this.playing) source.stop();
       this.playing.clear();
       void this.context?.suspend();
     }
   }
 
-  private stopVoice() {
-    this.serial++;
-    this.speech?.stop();
-    delete this.speech;
-    this.caption?.remove();
-    if (this.music) this.music.volume = .42;
+  scene(lines:readonly Line[], replace=false) {
+    if (typeof document==='undefined') return;
+    if (replace) {
+      this.serial++;
+      this.speech?.stop();
+      delete this.speech;
+      window.clearTimeout(this.timer);
+      this.speakers.clear();
+      if (this.music) this.music.volume = .42;
+      this.pending = [];
+      this.talking = false;
+    }
+    this.pending.push(...lines);
+    if (!this.talking) this.next();
   }
 
-  async say(line:Line, priority=false) {
-    if (typeof document==='undefined' || (!priority && (this.speech || performance.now()<this.quietUntil))) return;
-    this.stopVoice();
-    const token = this.serial;
-    this.quietUntil = performance.now() + (priority ? 5600 : 4100);
-    const caption = this.caption = document.createElement('div');
-    caption.className = 'royal-caption';
-    caption.setAttribute('role','status');
-    caption.textContent = dialogue[line];
-    document.body.append(caption);
-    setTimeout(()=>caption.remove(), dialogue[line].length>30 ? 5800 : 2000);
+  say(line:Line) {
+    if (typeof document==='undefined' || this.talking || performance.now()<this.quietUntil) return;
+    this.scene([line]);
+  }
+
+  private next() {
+    const line = this.pending.shift();
+    this.talking = !!line;
+    if (!line) return;
+    this.quietUntil = performance.now()+4100;
+    const token = ++this.serial;
+    this.speakers.show(line);
+    const finish = ()=>{
+      if (token!==this.serial) return;
+      this.serial++;
+      delete this.speech;
+      this.speakers.clear();
+      if (this.music) this.music.volume = .42;
+      this.timer = window.setTimeout(()=>this.next(),260);
+    };
+    // Muted, missing and slow-loading audio still get readable subtitles.
+    this.timer = window.setTimeout(finish, Math.max(2000,dialogue[line].length*85));
     const ctx = this.context;
     if (!ctx || !this.enabled) return;
-    const buffer = await this.buffers.get(line);
-    if (!buffer || token!==this.serial || !this.enabled || ctx.state!=='running') return;
-    const source = this.speech = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(ctx.destination);
-    if (this.music) this.music.volume = .10;
-    source.onended = ()=>{ if (token===this.serial) {
-      delete this.speech;
-      if (this.music) this.music.volume = .42;
-    }};
-    source.start();
+    void this.buffers.get(line)?.then(buffer=>{
+      if (!buffer || token!==this.serial || !this.enabled || ctx.state!=='running') return;
+      window.clearTimeout(this.timer);
+      const source = this.speech = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      if (this.music) this.music.volume = .10;
+      const start = ctx.currentTime;
+      const samples = buffer.getChannelData(0);
+      const animate = ()=>{
+        if (token!==this.serial || !this.speech) return;
+        const offset = Math.floor((ctx.currentTime-start)*buffer.sampleRate);
+        let peak = 0;
+        for (let i=offset;i<Math.min(samples.length,offset+900);i+=5)
+          peak = Math.max(peak,Math.abs(samples[i]!));
+        this.speakers.level(Math.min(1,peak*2.4));
+        requestAnimationFrame(animate);
+      };
+      source.onended = ()=>{
+        if (token!==this.serial) return;
+        delete this.speech;
+        this.timer = window.setTimeout(finish,Math.max(80,1600-buffer.duration*1000));
+      };
+      source.start();
+      animate();
+    });
   }
 
   async play(id:Effect, volume:number, rate:number) {

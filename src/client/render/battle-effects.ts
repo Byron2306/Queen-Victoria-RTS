@@ -2,7 +2,8 @@ import type Phaser from 'phaser';
 import { topologyForWorld } from '../../sim/territory';
 import { tileCenter, type BoardProjection, type ScreenPoint } from '../board/projection';
 import type { Cue } from './order-playback';
-import { fieldAudio, type Effect, type Line } from './field-audio';
+import type { Line } from './royal-dialogue';
+import { fieldAudio, type Effect } from './field-audio';
 
 export function soundTrack(cue:Cue) {
   const beats:{at:number; sound:Effect; volume:number; rate:number}[] = [];

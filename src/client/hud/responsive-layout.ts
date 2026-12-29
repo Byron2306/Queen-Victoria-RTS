@@ -74,13 +74,11 @@ export function applyBattlefieldHudLayout(scene: any): void {
     item?.setDepth?.(200000);
   });
   // Artwork containing baked sample statistics is never a source of live HUD truth.
-  for (const key of ['topStatus', 'selectedUnit', 'abilities', 'deployUnits']) art(R[key], L.top, false);
-  art(R.victoriaStatus, {x: 12, y: 14, width: 36, height: 36});
-  art(R.enemyStatus, {x: width - 48, y: 14, width: 36, height: 36});
+  for (const key of ['topStatus', 'selectedUnit', 'abilities', 'deployUnits','victoriaStatus','enemyStatus']) art(R[key], L.top, false);
   fitHudText(T.deployLabel,{x:L.deploy.x,y:L.deploy.y,width:L.deploy.width,height:18},11);
-  const topTextWidth = L.side - 60;
-  fitHudText(T.victoriaName, {x:52,y:12,width:topTextWidth,height:20}, 14);
-  fitHudText(T.victoriaHealth, {x:52,y:34,width:topTextWidth,height:20}, 14);
+  const topTextWidth = L.side - 69;
+  fitHudText(T.victoriaName, {x:61,y:12,width:topTextWidth,height:20}, 14);
+  fitHudText(T.victoriaHealth, {x:61,y:34,width:topTextWidth,height:20}, 14);
   fitHudText(T.enemyName, {x:width-L.side+8,y:12,width:topTextWidth,height:20}, 14);
   fitHudText(T.enemyHealth, {x:width-L.side+8,y:34,width:topTextWidth,height:20}, 14);
   const col = L.middle.width/2;

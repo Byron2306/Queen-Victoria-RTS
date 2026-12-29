@@ -1,3 +1,4 @@
+import { fieldAudio } from '../render/field-audio';
 import { HERO_ABILITY_CONFIG, qualifiesForSovereignLine } from '../../sim/abilities';
 import { POWER_ROUNDS, HERO_ABILITY_CROWN_COST } from '../../sim/turn-abilities';
 import { projectedIncome, KILL_REWARD, RECRUIT_UNLOCK_NODE_COUNT, CAPACITY_WEIGHT, PIECE_CAP, capacityUsage,
@@ -88,12 +89,13 @@ export interface GuidePage {
   lines:string[];
   reason?:string;
   required?:boolean;
+  story?:boolean;
   actions?:{label:string; run:()=>void}[];
 }
 
 export function showGuide(page:GuidePage) {
   const panel = document.createElement('dialog');
-  panel.className = 'field-guide';
+  panel.className = page.story ? 'field-guide story-panel' : 'field-guide';
   const add = (tag:string, text:string) => {
     const item = document.createElement(tag);
     item.textContent = text;
@@ -114,7 +116,8 @@ export function showGuide(page:GuidePage) {
     const button = add('button',action.label);
     button.onclick = () => { panel.close(); action.run(); };
   }
-  panel.onclose = () => panel.remove();
+  panel.onclose = () => { fieldAudio.speakers.release(panel); panel.remove(); };
   document.body.append(panel);
   panel.showModal();
+  if (page.story) fieldAudio.speakers.dock();
 }

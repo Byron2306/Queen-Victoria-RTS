@@ -1,4 +1,5 @@
-import { fieldAudio, dialogue, story } from '../render/field-audio';
+import { BattleStory } from '../render/royal-dialogue';
+import { fieldAudio } from '../render/field-audio';
 import { CueSounds, drawEffects } from '../render/battle-effects';
 import { campaign, chapters, checkpoint, beginChapter, setCampaign, saveFailed, wonChapter, type Campaign } from '../session/campaign';
 import { siegeDamage } from '../../sim/siege';
@@ -126,6 +127,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       for (const [key, path] of images) self.load.image(key, assetUrl(path));
     }
 
+    private narrative = new BattleStory(campaign?.chapter);
+
     create(): void {
       super.create();
       const self = this as any;
@@ -153,7 +156,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       }).setOrigin?.(0.5)?.setDepth?.(5200);
 
       if (!campaign || !wonChapter(campaign.chapter,campaign.world))
-        void fieldAudio.say(campaign ? story[campaign.chapter]! : 'ride',true);
+        fieldAudio.scene(this.narrative.intro(),true);
       this.wireStrategicControls();
       this.tuneHudReadability();
       this.updatePlayback();
@@ -796,9 +799,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.centre({x:5,y:16});
       const mission = chapters[next.chapter]!;
       this.royalGuideInstruction.setText(mission.title);
-      const line = story[next.chapter]!;
-      void fieldAudio.say(line,true);
-      showGuide({title:mission.title,lines:['Victoria · “'+dialogue[line]+'”',mission.goal,'Rival · '+mission.rival,'Your survivors are healed. Tap Mission to review your objective.']});
+      this.narrative = new BattleStory(next.chapter);
+      showGuide({story:true,title:mission.title,lines:[mission.goal,'Rival · '+mission.rival,'Your survivors are healed. Tap Mission to review your objective.']});
+      fieldAudio.scene(this.narrative.intro(),true);
     }
 
     private checkResult() {
@@ -813,11 +816,12 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const actions = [{label:'Return to title',run:()=>location.reload()}];
       if (run && won && !last) actions.unshift({label:'Next battle',run:()=>this.enterChapter(beginChapter(run.chapter+1,world))});
       if (run && !won) actions.unshift({label:'Retry chapter',run:()=>this.enterChapter({...run,world:run.start})});
-      if (won && last) void fieldAudio.say('home',true);
-      showGuide({required:true,title:won ? last ? 'Campaign complete' : 'Victory' : world.match.status==='draw'?'Draw':'Defeat',
-        lines:[...(won && last ? ['Victoria · “'+dialogue.home+'”'] : []),run ? chapters[run.chapter]!.title : 'Skirmish',survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
+
+      showGuide({story:true,required:true,title:won ? last ? 'Campaign complete' : 'Victory' : world.match.status==='draw'?'Draw':'Defeat',
+        lines:[run ? chapters[run.chapter]!.title : 'Skirmish',survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
           ...survivors.map(u=>u.kind+' · '+world.military[u.id]?.rank+' · '+world.military[u.id]?.kills+' kills'),
           ...(saveFailed ? ['Browser storage unavailable. Progress is temporary.'] : [])],actions});
+      if (run && (last || !won)) fieldAudio.scene(this.narrative.outcome(won),!won);
     }
     private guideButton: any;
     private rosterButton: any;
@@ -988,7 +992,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           const held = nodes.filter(n=>n.owner==='victoria' && !n.contested);
           const targets = nodes.filter(n=>!held.includes(n)).sort((a,b)=>a.center.x-b.center.x);
           const target = (campaign.chapter===1 && !held.some(n=>n.kind==='crown') ? targets.find(n=>n.kind==='crown') : targets[0]);
-          showGuide({title:mission.title,lines:['Victoria · “'+dialogue[story[campaign.chapter]!]+'”',mission.goal,held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
+          showGuide({title:mission.title,lines:['Tap either portrait to hear earlier dialogue.',mission.goal,held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
             'Defeat the Shadow King for immediate victory. Rival · '+mission.rival,
             saveFailed?'Saving unavailable on this browser.':'Autosaved after each commit. Leaving discards uncommitted changes.'],
             actions:[...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
@@ -1000,7 +1004,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.guideButton ??= self.add.text(0,0,'How to play',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
         showGuide({title:'Take the beacons',lines:[
           'Start with 10 Crown. Buy a pawn immediately or save for powers. Tap Crown for income and costs. Tap Speed during turns, or Replay afterwards.',
-          'Tap a unit, then a highlighted square. Queue up to four orders and commit. Drag to pan. Army finds your pieces.',
+          'Tap either portrait for dialogue history. Tap a unit, then a highlighted square. Queue up to four orders and commit. Drag to pan. Army finds your pieces.',
           'End a round on neutral land sharing an edge with crimson territory to claim it. Or use Build & deploy → Annex. Crossing a tile does not claim it.',
           'Hold the 3×3 area around a beacon uncontested with a non-king. Own a square touching its centre by an edge. Minor nodes pay 1 Crown per round, Crown nodes pay 2.',
           'Select a piece to see its gold supply line to home or a held Crown beacon. Disconnected pieces lose 10 HP each round starting on the third. Extend your line or retreat.',
@@ -1110,7 +1114,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.checkResult();
       this.updateTools();
       this.drawHealth();
-      if (cue && cue !== this.previousCue) this.sounds.begin(cue,self.controller.playback.replaying);
+      if (cue && cue !== this.previousCue) {
+        const replay = self.controller.playback.replaying;
+        fieldAudio.scene(this.narrative.react(cue,replay));
+        this.sounds.begin(cue,replay);
+      }
       if (cue) this.sounds.tick(elapsed);
       if (cue !== this.previousCue) {
         this.previousCue = cue;

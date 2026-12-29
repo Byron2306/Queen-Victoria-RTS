@@ -111,7 +111,7 @@ musicToggle?.addEventListener('click', async () => {
 
 document.getElementById('credits')!.onclick = () => showGuide({title:'Queen Victoria RTS',lines:[
   'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
-  'Victoria’s voice and battlefield sounds created with OpenAI Sound.',
+  'Victoria, the Shadow King and battlefield sounds created with OpenAI Sound.',
   'Royal campaign art created with OpenAI image generation.',
 ]})
 const campaignButton = document.getElementById('campaign')!
@@ -125,6 +125,7 @@ campaignButton.onclick = () => {
   showGuide({title:'Royal campaign · '+(chapter+1)+' / 3',lines:[
     mission.title+' · '+mission.rival,
     mission.goal+' Defeating the Shadow King always wins.',
+    'Tap either portrait during battle to replay dialogue.',
     'Survivors heal and keep their rank, kills and class. Reserves and Victoria’s XP travel with you. Each battle starts with 10 Crown.',
     'Progress saves on this browser after each commit. Uncommitted orders are temporary.',
   ],actions:saved ? [

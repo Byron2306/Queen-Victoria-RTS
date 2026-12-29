@@ -92,27 +92,59 @@ body:has(.field-guide[open]) { touch-action:pan-y; }
 #campaign:hover { filter:brightness(1.25); }
 #credits { position:absolute;left:44.6%;top:73.6%;width:22%;height:8%;background:transparent;border:0;cursor:pointer; }
 
+.queen { --glow:#ffbc58; --ink:#36141b; }
+.shadow { --glow:#d295ff; --ink:#26163d; }
+.royal-speaker {
+  position:fixed; top:6px; width:54px; height:59px; z-index:95;
+  background:transparent; border:0; padding:0; cursor:pointer;
+}
+.royal-speaker.queen { left:5px; }
+.royal-speaker.shadow { right:5px; }
+.royal-face {
+  display:block; flex:none; width:50px; height:56px;
+  background-repeat:no-repeat;
+  filter:drop-shadow(0 2px 3px #070309);
+}
+.royal-face.queen {
+  background-image:url('/assets/ui/victoria-status.png');
+  background-size:220% 105%; background-position:3% 0;
+}
+.royal-face.shadow {
+  background-image:url('/assets/ui/shadow-king-status.png');
+  background-size:240% 104%; background-position:99% 0;
+}
+.royal-speaker .royal-face { width:100%; height:100%; }
+.speaking .royal-face, .royal-caption .royal-face {
+  filter:brightness(calc(1.08 + var(--voice,0)*.36)) drop-shadow(0 0 5px var(--glow));
+  transform:scale(calc(1 + var(--voice,0)*.065));
+  transition:transform .09s, filter .09s;
+}
+.speaking { animation: address 2s ease-in-out infinite; }
+@keyframes address { 50% { transform:translateY(-2px) rotate(2deg); } }
 .royal-caption {
-  pointer-events: none;
-  position: fixed;
-  z-index: 100;
-  left: 50%;
-  bottom: 28%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 76vw;
-  padding: 6px 18px;
-  background: linear-gradient(90deg, #160a18cf, #2b111bfa, #160a18cf);
-  border-block: 1px solid #d29c53;
-  color: #fff3d6;
-  text-align: center;
-  font: italic clamp(14px,1.7vw,20px) Georgia,serif;
+  pointer-events:none; position:fixed; z-index:100; left:50%;
+  bottom:max(19%,114px); transform:translateX(-50%);
+  display:flex; align-items:center; gap:14px;
+  box-sizing:border-box; width:max-content; max-width:min(71vw,650px);
+  padding:4px 16px 4px 8px; border:1px solid var(--glow);
+  background:linear-gradient(110deg,var(--ink),#110c18f5);
+  box-shadow:0 4px 15px #0008,inset 0 0 0 3px #130e19;
+  color:#fff3d6; font:italic clamp(14px,1.65vw,19px)/1.22 Georgia,serif;
 }
-.royal-caption::before {
-  content: '♛  VICTORIA   ';
-  font: bold .78em Georgia,serif;
-  letter-spacing: .12em;
-  color: #ffd488;
-  margin-right: .6em;
+.royal-caption.shadow { flex-direction:row-reverse; text-align:right; padding:4px 8px 4px 16px; }
+.royal-caption strong {
+  display:block; text-transform:uppercase; margin-bottom:3px;
+  font: bold .74em Georgia,serif; letter-spacing:.15em; color:var(--glow);
 }
-body:has(dialog[open]) .royal-caption { visibility: hidden; }
+body:has(dialog[open]) > .royal-caption { visibility:hidden; }
+.story-panel .royal-caption { position:static; transform:none; width:100%; max-width:none; }
+.journal button:not(.dismiss) { display:flex; gap:12px; align-items:center; width:98%; text-align:left; }
+.journal .royal-face { width:36px; height:40px; }
+@media (max-height:480px) {
+  body > .royal-caption { max-width:71vw; font-size:14px; gap:9px; }
+  body > .royal-caption .royal-face { width:38px; height:43px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .speaking { animation:none; }
+  .speaking .royal-face, .royal-caption .royal-face { transform:none; transition:none; filter:drop-shadow(0 0 5px var(--glow)); }
+}
