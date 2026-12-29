@@ -91,3 +91,28 @@ body:has(.field-guide[open]) { touch-action:pan-y; }
 }
 #campaign:hover { filter:brightness(1.25); }
 #credits { position:absolute;left:44.6%;top:73.6%;width:22%;height:8%;background:transparent;border:0;cursor:pointer; }
+
+.royal-caption {
+  pointer-events: none;
+  position: fixed;
+  z-index: 100;
+  left: 50%;
+  bottom: 28%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 76vw;
+  padding: 6px 18px;
+  background: linear-gradient(90deg, #160a18cf, #2b111bfa, #160a18cf);
+  border-block: 1px solid #d29c53;
+  color: #fff3d6;
+  text-align: center;
+  font: italic clamp(14px,1.7vw,20px) Georgia,serif;
+}
+.royal-caption::before {
+  content: '♛  VICTORIA   ';
+  font: bold .78em Georgia,serif;
+  letter-spacing: .12em;
+  color: #ffd488;
+  margin-right: .6em;
+}
+body:has(dialog[open]) .royal-caption { visibility: hidden; }

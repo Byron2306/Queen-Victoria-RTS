@@ -1,3 +1,4 @@
+import {fieldAudio} from './render/field-audio'
 import './style.css'
 import {beginChapter, chapters, readCampaign, setCampaign, wonChapter} from './session/campaign'
 import {showGuide} from './hud/field-guide'
@@ -38,7 +39,7 @@ root.innerHTML = `
     <button
       id="music-toggle"
       type="button"
-      aria-label="Toggle music"
+      aria-label="Toggle all sound"
     >
       ♫
     </button>
@@ -110,6 +111,7 @@ musicToggle?.addEventListener('click', async () => {
 
 document.getElementById('credits')!.onclick = () => showGuide({title:'Queen Victoria RTS',lines:[
   'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
+  'Victoria’s voice and battlefield sounds created with OpenAI Sound.',
   'Royal campaign art created with OpenAI image generation.',
 ]})
 const campaignButton = document.getElementById('campaign')!
@@ -131,6 +133,7 @@ campaignButton.onclick = () => {
   ] : [{label:'Begin the march',run:startChapter}]})
 }
 start?.addEventListener('click', async () => {
+  fieldAudio.start(battleMusic, musicEnabled)
   await startBattleMusic()
 
   title?.remove()

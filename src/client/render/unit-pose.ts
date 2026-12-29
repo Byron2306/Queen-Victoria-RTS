@@ -30,6 +30,9 @@ export function unitPose(unit: UnitState, playback: OrderPlayback, projection: B
         const t = Math.min(1, (elapsed - start) / (cue.duration - start - 50));
         position.x = from.x + (to.x - from.x) * t;
         position.y = from.y + (to.y - from.y) * t;
+        const stride = unit.kind==='knight' ? 3 : 4;
+        const lift = unit.kind==='knight' ? 4 : heavy ? 1 : 2;
+        position.y -= lift * Math.abs(Math.sin(t*Math.PI*stride));
         column = t < 1 ? Math.floor((elapsed - start) / 110) % 4 : 0;
         return { sheet, frame: row * 8 + column, alpha, facing, position };
       }

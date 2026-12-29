@@ -1,3 +1,5 @@
+import { fieldAudio, dialogue, story } from '../render/field-audio';
+import { CueSounds, drawEffects } from '../render/battle-effects';
 import { campaign, chapters, checkpoint, beginChapter, setCampaign, saveFailed, wonChapter, type Campaign } from '../session/campaign';
 import { siegeDamage } from '../../sim/siege';
 import { treasury, powerCard, recruitCard, showGuide, supplyText } from '../hud/field-guide';
@@ -150,6 +152,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         strokeThickness: 3, align: 'center',
       }).setOrigin?.(0.5)?.setDepth?.(5200);
 
+      if (!campaign || !wonChapter(campaign.chapter,campaign.world))
+        void fieldAudio.say(campaign ? story[campaign.chapter]! : 'ride',true);
       this.wireStrategicControls();
       this.tuneHudReadability();
       this.updatePlayback();
@@ -792,7 +796,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.centre({x:5,y:16});
       const mission = chapters[next.chapter]!;
       this.royalGuideInstruction.setText(mission.title);
-      showGuide({title:mission.title,lines:[mission.goal,'Rival · '+mission.rival,'Your survivors are healed. Tap Mission to review your objective.']});
+      const line = story[next.chapter]!;
+      void fieldAudio.say(line,true);
+      showGuide({title:mission.title,lines:['Victoria · “'+dialogue[line]+'”',mission.goal,'Rival · '+mission.rival,'Your survivors are healed. Tap Mission to review your objective.']});
     }
 
     private checkResult() {
@@ -807,8 +813,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const actions = [{label:'Return to title',run:()=>location.reload()}];
       if (run && won && !last) actions.unshift({label:'Next battle',run:()=>this.enterChapter(beginChapter(run.chapter+1,world))});
       if (run && !won) actions.unshift({label:'Retry chapter',run:()=>this.enterChapter({...run,world:run.start})});
+      if (won && last) void fieldAudio.say('home',true);
       showGuide({required:true,title:won ? last ? 'Campaign complete' : 'Victory' : world.match.status==='draw'?'Draw':'Defeat',
-        lines:[run ? chapters[run.chapter]!.title : 'Skirmish',survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
+        lines:[...(won && last ? ['Victoria · “'+dialogue.home+'”'] : []),run ? chapters[run.chapter]!.title : 'Skirmish',survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
           ...survivors.map(u=>u.kind+' · '+world.military[u.id]?.rank+' · '+world.military[u.id]?.kills+' kills'),
           ...(saveFailed ? ['Browser storage unavailable. Progress is temporary.'] : [])],actions});
     }
@@ -821,6 +828,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     private healthBars: any;
     private xpMeter: any;
     private aura: any;
+    private particles: any;
+    private sounds = new CueSounds();
     private drawHealth(): void {
       const self = this as any;
       if (!self.add?.graphics) return;
@@ -844,6 +853,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const fx = this.aura ??= self.add.graphics().setDepth(1800);
       fx.clear();
       const projection = createResponsiveBattlefieldLayout(self.scale.width,self.scale.height).projection;
+      this.particles?.clear();
+      if (cue) drawEffects(this.particles ??= self.add.graphics().setDepth(27000),cue,elapsed,projection);
       if (cue?.highlight && elapsed >= cue.impact) {
         const t = (elapsed-cue.impact)/(cue.duration-cue.impact);
         for (const cell of cue.highlight) {
@@ -977,7 +988,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           const held = nodes.filter(n=>n.owner==='victoria' && !n.contested);
           const targets = nodes.filter(n=>!held.includes(n)).sort((a,b)=>a.center.x-b.center.x);
           const target = (campaign.chapter===1 && !held.some(n=>n.kind==='crown') ? targets.find(n=>n.kind==='crown') : targets[0]);
-          showGuide({title:mission.title,lines:[mission.goal,held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
+          showGuide({title:mission.title,lines:['Victoria · “'+dialogue[story[campaign.chapter]!]+'”',mission.goal,held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
             'Defeat the Shadow King for immediate victory. Rival · '+mission.rival,
             saveFailed?'Saving unavailable on this browser.':'Autosaved after each commit. Leaving discards uncommitted changes.'],
             actions:[...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
@@ -999,7 +1010,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           'Tap a recruit or power below for its cost and requirements. One recruit becomes ready at round end. Deploy at home for free.',
           'Shadow opponent · '+this.controller.world.ai.obsidian.profile,
           ...(!campaign && this.controller.world.turn.round===1 ? ['Choose a rival before the first commit. Conqueror expands the frontier. Architect fortifies it. Executioner hunts isolated pieces. Economist seeks Crown beacons. Strategist adapts to what it can see.'] : []),
-        ],actions:!campaign && this.controller.world.turn.round===1 ?
+        ],actions:[{label:fieldAudio.enabled?'Mute all sound':'Enable sound',run:()=>fieldAudio.toggle()},
+          ...(!campaign && this.controller.world.turn.round===1 ?
           (['balanced','conqueror','architect','executioner','economist','strategist'] as const).map(profile=>({
             label:profile[0]!.toUpperCase()+profile.slice(1),
             run:()=>{
@@ -1007,7 +1019,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
               this.controller.runtime.world = {...current,ai:{...current.ai,obsidian:{...current.ai.obsidian,profile}}};
               this.royalGuideInstruction.setText('Shadow opponent · '+profile);
             },
-          })) : []});
+          })) : [])]});
       }));
       this.guideButton.setPosition(6,board.y+46).setVisible(active);
       this.rosterButton ??= self.add.text(0,0,'Army',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
@@ -1098,6 +1110,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.checkResult();
       this.updateTools();
       this.drawHealth();
+      if (cue && cue !== this.previousCue) this.sounds.begin(cue,self.controller.playback.replaying);
+      if (cue) this.sounds.tick(elapsed);
       if (cue !== this.previousCue) {
         this.previousCue = cue;
         this.payout?.destroy();

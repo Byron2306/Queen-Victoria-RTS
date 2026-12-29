@@ -13,6 +13,9 @@ export interface Cue {
   target?: string | undefined;
   damage?: number | undefined;
   highlight?: readonly {x:number;y:number}[] | undefined;
+  action?: TacticalOrder['kind'];
+  faction?: TacticalOrder['faction'];
+  banners?: readonly {x:number;y:number}[];
   summary?: boolean;
   label: string;
   duration: number;
@@ -94,10 +97,12 @@ export class OrderPlayback {
     }
     const moving = order.kind === 'move';
     const side = order.faction === 'victoria' ? 'Royal' : 'Shadow';
-    this.queue.push({ before, after, actor, target, damage: target ? hit?.damage : undefined,
-      highlight: order.faction==='victoria' && 'cell' in order ? [order.cell] : undefined,
+    const cell = 'cell' in order ? order.cell :
+      'fortificationId' in order ? fortificationsFor(before)[order.fortificationId]?.cell : undefined;
+    this.queue.push({ before, after, actor, target, action:order.kind, faction:order.faction, damage: target ? hit?.damage : undefined,
+      highlight: order.faction==='victoria' && cell ? [cell] : undefined,
       label: side + ' · ' + (order.kind === 'ability' ? order.abilityId : order.kind).replaceAll('_', ' '),
-      duration: hit ? 1550 : moving ? 770 : 600, impact: hit ? 820 : moving ? 720 : 300 });
+      duration: hit ? 1550 : moving ? 770 : cell ? 980 : 600, impact: hit ? 820 : moving ? 720 : 300 });
   };
 
   readonly report: string[] = [];
@@ -137,12 +142,13 @@ export class OrderPlayback {
     }
     const messages = [];
     if (income) messages.push('+' + income + ' Crown');
+    if (flipped.length) messages.push('Banner flipped ×' + flipped.length);
     if (claimed.length) messages.push('+' + claimed.length + ' land');
     if (ready && after.production.ready.victoria.length > before.production.ready.victoria.length)
       messages.push(after.production.ready.victoria.at(-1)!.unitKind + ' ready');
     if (this.queue[0] && after.heroes.victoria.level > this.queue[0].before.heroes.victoria.level)
       messages.push('Victoria L' + after.heroes.victoria.level);
-    if (messages.length) this.queue.push({summary:true, highlight:claimed, before:snapshot, after, duration:1100, impact:0,
+    if (messages.length) this.queue.push({summary:true, banners:flipped, highlight:[...claimed,...flipped.filter(t=>!claimed.includes(t))], before:snapshot, after, duration:1100, impact:0,
       label:messages.join(' · ')});
     if (this.ledger.length) this.report.push(this.ledger.join(' · '));
   }
