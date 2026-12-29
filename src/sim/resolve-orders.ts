@@ -1,5 +1,7 @@
+import { interpretHeroCombat } from './hero';
+import { applyKillRewards } from './economy';
 import { resolveAbilityOrder } from './turn-abilities';
-import { canUnitAttackTarget, UNIT_COMBAT_PROFILES } from './combat';
+import { chebyshevDistance, canUnitAttackTarget, UNIT_COMBAT_PROFILES } from './combat';
 import {
   effectiveAttackRange,
   incomingHeroDamageBps,
@@ -7,7 +9,7 @@ import {
 } from './abilities';
 import { evaluatePositionalAttack } from './position';
 import { validateMoveGeometry } from './geometry';
-import { refreshAllIntelligence } from './intelligence';
+import { isTileObserved, refreshAllIntelligence } from './intelligence';
 import { targetIsObserved, validateMoveKnowledge } from './knowledge-legality';
 import {
   detectKnightFork,
@@ -31,6 +33,7 @@ import {
   removeBanner,
 } from './polarity';
 import {
+  damageFortification,
   buildFortification,
   fortificationsFor,
   repairFortification,
@@ -187,6 +190,7 @@ function resolveBuildFortification(
   world: WorldState,
   order: Extract<TacticalOrder, { kind: 'build_fortification' }>,
 ): SingleResolution {
+  if (world.occupancy[coordKey(order.cell)]) return refused(world,order.orderId,'occupied');
   const result = buildFortification(world, {
     id: order.fortificationId,
     faction: order.faction,
@@ -398,7 +402,10 @@ function resolveCombatOrder(
     }
   }
 
-  const sovereign = interpretSovereignDefeats(world, afterAttack, events);
+  const rewards = applyKillRewards(afterAttack, world, events);
+  const hero = interpretHeroCombat(world, rewards.state, events);
+  events.push(...rewards.events, ...hero.events);
+  const sovereign = interpretSovereignDefeats(world, hero.state, events);
   return {
     world: sovereign.state,
     outcome: { orderId: order.orderId, status: 'RESOLVED' },
@@ -521,6 +528,16 @@ export function resolveCommittedOrders(
       result = resolveRemoveBanner(current, order);
     } else if (order.kind === 'build_fortification') {
       result = resolveBuildFortification(current, order);
+    } else if (order.kind === 'siege') {
+      const actor = current.units[order.unitId];
+      const fort = fortificationsFor(current)[order.fortificationId];
+      if (!actor || actor.faction !== order.faction || !current.combat[actor.id]?.health ||
+          !fort || fort.faction === order.faction || !isTileObserved(current, order.faction, fort.cell) ||
+          chebyshevDistance(actor.position, fort.cell) > effectiveAttackRange(current, actor.id)) {
+        result = refused(current, order.orderId, 'illegal_siege');
+      } else {
+        result = resolvedWithoutMutation(damageFortification(current, fort.id, 1), order.orderId);
+      }
     } else if (order.kind === 'repair_fortification') {
       result = resolveRepairFortification(current, order);
     } else if (order.kind === 'annex_tile') {

@@ -209,6 +209,13 @@ export class ClientCommandBridge {
     });
   }
 
+  siege(world: WorldState, unitId: string, fortificationId: string): void {
+    const actor = world.units[unitId];
+    if (!actor || !this.canStageTactical(world, actor.faction)) return;
+    this.pendingTactical.push({ kind:'siege', unitId, fortificationId, faction:actor.faction,
+      orderId:this.tacticalOrderId(world,actor.faction), issuedRound:world.turn.round, commandCost:1 });
+  }
+
   repairFortification(
     world: WorldState,
     faction: Faction,

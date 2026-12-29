@@ -1,0 +1,98 @@
+import { HERO_ABILITY_CONFIG, qualifiesForSovereignLine } from '../../sim/abilities';
+import { POWER_ROUNDS, HERO_ABILITY_CROWN_COST } from '../../sim/turn-abilities';
+import { RECRUIT_UNLOCK_NODE_COUNT, CAPACITY_WEIGHT, PIECE_CAP, capacityUsage,
+  commandCapacity, ownedNodeCount, pieceCountWithQueue } from '../../sim/economy';
+import { RECRUITMENT_COST } from '../../sim/production';
+import { PROMOTION_COST } from '../../sim/promotion';
+import { supplyStatusForUnit } from '../../sim/supply';
+import type { WorldState, HeroAbilityId, RecruitableUnitKind } from '../../sim/types';
+import type { TacticalOrder } from '../../sim/orders';
+
+export const powerNames = {
+  royal_decree:'Royal Decree', hold_the_crown:'Hold the Crown',
+  sovereign_line:'Sovereign Line', imperial_gambit:'Imperial Gambit',
+};
+const effects = {
+  royal_decree:'Units within 4 squares deal 15% more damage. At level 4 this becomes 20% within 5 squares. Support pressure rises 15%.',
+  hold_the_crown:'Victoria takes half damage. Allies within 4 squares take 20% less, or 25% less from level 4. New forts gain 1 durability.',
+  sovereign_line:'Align two allies within 5 squares along ranks, files or diagonals from Victoria. Aligned allies gain 1 range and 10% damage, rising to 15% at level 4.',
+  imperial_gambit:'Units within 5 squares deal 30% more damage. Victoria also takes 30% more damage. Banners gain an extra step each round.',
+};
+export function powerCard(world:WorldState, id:HeroAbilityId, staged:readonly TacticalOrder[]) {
+  const hero = world.heroes.victoria;
+  const level = HERO_ABILITY_CONFIG[id].unlockLevel;
+  const {duration,cooldown} = POWER_ROUNDS[id];
+  const cost = HERO_ABILITY_CROWN_COST[id];
+  const reason = hero.status !== 'alive' ? 'Victoria must be alive'
+    : hero.level < level ? 'Unlock at level ' + level
+    : hero.activeAbility ? powerNames[hero.activeAbility] + ' active · ' + hero.abilities[hero.activeAbility].activeTicksRemaining + ' rounds left'
+    : hero.abilities[id].cooldownTicksRemaining ? 'Ready in ' + hero.abilities[id].cooldownTicksRemaining + ' rounds'
+    : staged.some(o=>o.kind==='ability') ? 'Power already queued'
+    : staged.reduce((n,o)=>n+o.commandCost,0) >= world.turn.royalCommandsRemaining.victoria ? 'No orders left'
+    : world.economy.crownPower.victoria < cost ? 'Earn Crown from nodes or kills'
+    : id === 'sovereign_line' && !qualifiesForSovereignLine(world,'victoria') ? 'Align two allies first' : '';
+  return {title:powerNames[id],reason,lines:[
+    'Victoria · level '+hero.level+' · '+hero.xp+' XP · unlock level '+level,
+    effects[id], cost+' Crown + 1 order · lasts '+duration+' rounds · cooldown '+cooldown+' rounds from casting',
+    'Queue before attacks or construction, then commit. Enemy kills within 5 squares earn XP. Levels 2–5 need 40 / 100 / 180 / 280 XP.',
+  ]};
+}
+
+export function recruitCard(world:WorldState, kind:RecruitableUnitKind, staged:readonly TacticalOrder[], pawn?:string) {
+  const promotion = !!pawn && kind !== 'pawn';
+  const cost = promotion ? PROMOTION_COST[kind] : RECRUITMENT_COST[kind];
+  const weight = CAPACITY_WEIGHT[kind] - Number(promotion);
+  const nodes = RECRUIT_UNLOCK_NODE_COUNT[kind];
+  const available = commandCapacity(world,'victoria') - capacityUsage(world,'victoria');
+  const crowns = world.economy.crownPower.victoria - staged.reduce((n,o)=>n+(o.kind==='ability'?HERO_ABILITY_CROWN_COST[o.abilityId]:0),0);
+  const reason = ownedNodeCount(world,'victoria') < nodes ? 'Hold '+nodes+' nodes to unlock'
+    : crowns < cost ? 'Need '+(cost-crowns)+' more Crown'
+    : weight > available ? 'Capture more nodes for army space'
+    : pieceCountWithQueue(world,'victoria',kind) >= PIECE_CAP[kind] ? 'Unit limit reached'
+    : promotion && world.promotions.pending.some(p=>p.pawnId===pawn) ? 'Promotion already queued' : '';
+  return {title:(promotion?'Promote to ':'Recruit ')+kind,reason,lines:[
+    cost+' Crown · '+weight+' army space · '+nodes+' nodes · limit '+PIECE_CAP[kind],
+    crowns+' spendable Crown · '+capacityUsage(world,'victoria')+'/'+commandCapacity(world,'victoria')+' army space used',
+    ...(available < weight ? ['Your army needs '+(weight-available)+' more capacity. Capture a minor beacon for +2.'] : []),
+    promotion ? 'Your pawn changes class at round end if still eligible.' :
+      'Pay now. One recruit becomes ready per round. Open Build & deploy, choose Deploy, then tap a green home square. Deployment costs no order.',
+    'Hold a minor node for +1 Crown and +2 capacity. A Crown node gives +2 Crown and +1 capacity. Kills also earn Crown.',
+  ]};
+}
+
+export function supplyText(world:WorldState,id:string) {
+  const rounds = world.supply.exposureRoundsByUnit[id] ?? 0;
+  if (supplyStatusForUnit(world,id)==='supplied') return 'Supplied';
+  return rounds >= 2 ? 'Unsupplied · −10 HP next round' : 'Cut off · '+(3-rounds)+' rounds to damage';
+}
+
+export interface GuidePage {
+  title:string;
+  lines:string[];
+  reason?:string;
+  actions?:{label:string; run:()=>void}[];
+}
+
+export function showGuide(page:GuidePage) {
+  const panel = document.createElement('dialog');
+  panel.className = 'field-guide';
+  const add = (tag:string, text:string) => {
+    const item = document.createElement(tag);
+    item.textContent = text;
+    panel.append(item);
+    return item;
+  };
+  const close = add('button','Close');
+  close.className = 'dismiss';
+  close.onclick = () => panel.close();
+  add('h2',page.title);
+  for (const line of page.lines) add('p',line);
+  if (page.reason) add('strong',page.reason);
+  else for (const action of page.actions ?? []) {
+    const button = add('button',action.label);
+    button.onclick = () => { panel.close(); action.run(); };
+  }
+  panel.onclose = () => panel.remove();
+  document.body.append(panel);
+  panel.showModal();
+}

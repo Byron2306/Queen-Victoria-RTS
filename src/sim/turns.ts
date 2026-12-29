@@ -1,6 +1,7 @@
-import { evaluateSovereignThreats } from './sovereign';
+import { refreshAllIntelligence } from './intelligence';
+import { interpretSovereignDefeats, evaluateSovereignThreats } from './sovereign';
 import { applyCrownIncome } from './economy';
-import { advanceHeroRespawn, attemptHeroRespawns } from './hero';
+import { interpretHeroCombat, advanceHeroRespawn, attemptHeroRespawns } from './hero';
 import { evaluateNodeControlForRound } from './nodes';
 import { resolvePromotions } from './promotion';
 import { deployReinforcements } from './production';
@@ -96,7 +97,19 @@ function resolveGeographyStage(world: WorldState): WorldState {
   // can immediately supply a node at this same round boundary.
   let working = resolveSettlement(world);
   working = evaluateNodeControlForRound(working).state;
-  working = resolveSupplyAttrition(working);
+  const supplied = resolveSupplyAttrition(working);
+  const losses = Object.keys(working.units).filter(id => !supplied.units[id]).map(unitId => ({
+    type:'unit.killed' as const, unitId, tick:working.tick, byUnitIds:[], positionalBonusApplied:false,
+  }));
+  // Environmental deaths carry no enemy kill rewards or XP.
+  for (const loss of losses) {
+    const faction = working.units[loss.unitId]!.faction;
+    if (working.heroes[faction].heroUnitId === loss.unitId) {
+      const updated = interpretHeroCombat(working, supplied, [loss]).state;
+      working = {...working, heroes:{...working.heroes, [faction]:updated.heroes[faction]}};
+    }
+  }
+  working = interpretSovereignDefeats(working, {...supplied,heroes:working.heroes}, losses).state;
   return applyCrownIncome(working).state;
 }
 
@@ -140,8 +153,8 @@ export function resolveReinforcementPhase(
   working = resolveForceDevelopmentStage(working);
   working = resolveHeroLifecycleStage(working);
 
-  return {
+  return refreshAllIntelligence({
     ...working,
     turn: transitionTurnPhase(working.turn, 'victoria_command'),
-  };
+  });
 }

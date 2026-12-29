@@ -78,6 +78,7 @@ export class BattlefieldSceneController {
 
   endTurn(): void {
     if (this.playback.cue) return;
+    this.playback.report.length = 0;
     let world =
       this.runtime.world;
 
@@ -224,8 +225,7 @@ export class BattlefieldSceneController {
     };
 
     this.runtime.world =
-      resolveReinforcementPhase(
-        world,
-      );
+      resolveReinforcementPhase(world);
+    this.playback.boundary(world, this.runtime.world);
   }
 }

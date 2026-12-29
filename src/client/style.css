@@ -58,3 +58,26 @@ body {
   font-size: 22px;
   cursor: pointer;
 }
+
+.field-guide {
+  width: min(500px, 84vw);
+  max-height: 78dvh;
+  padding: 16px 20px;
+  color: #fff3da;
+  background: linear-gradient(135deg,#321a27,#171321);
+  border: 1px solid #c59250;
+  border-radius: 8px;
+  font: 15px/1.4 Georgia,serif;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.field-guide::backdrop { background: #08050bc9; }
+.field-guide h2 { margin: 0 0 10px; color:#ffe0a4; font-size:21px; }
+.field-guide p { margin: 8px 0; }
+.field-guide strong { display:block; color:#ffbc81; }
+.field-guide button {
+  background:#632939; color:#ffedcd; border:1px solid #bc8957;
+  border-radius:4px; padding:9px; margin:3px; font: bold 14px Georgia,serif; cursor:pointer;
+}
+.field-guide .dismiss { float:right; margin-top:0; background:#231925; }
+body:has(.field-guide[open]) { touch-action:pan-y; }

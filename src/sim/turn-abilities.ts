@@ -24,6 +24,14 @@ export const HERO_ABILITY_CROWN_COST:
     imperial_gambit: 1,
   };
 
+// Tactical durations include the casting round. Legacy real-time combat keeps its tick timers.
+export const POWER_ROUNDS = {
+  royal_decree: { duration: 3, cooldown: 6 },
+  hold_the_crown: { duration: 2, cooldown: 6 },
+  sovereign_line: { duration: 3, cooldown: 7 },
+  imperial_gambit: { duration: 2, cooldown: 10 },
+} as const;
+
 export type AbilityResolutionResult =
   | Readonly<{
       status: 'RESOLVED';
@@ -117,11 +125,16 @@ export function resolveAbilityOrder(
     };
   }
 
+  const {duration, cooldown} = POWER_ROUNDS[order.abilityId];
+  const hero = activation.state.heroes[order.faction];
   return {
     status: 'RESOLVED',
 
     world: {
       ...activation.state,
+      heroes: { ...activation.state.heroes, [order.faction]: { ...hero, abilities: {
+        ...hero.abilities, [order.abilityId]: {activeTicksRemaining:duration, cooldownTicksRemaining:cooldown},
+      }} },
 
       economy: {
         crownPower: {
@@ -136,8 +149,8 @@ export function resolveAbilityOrder(
       },
     },
 
-    events:
-      activation.events,
+    events: activation.events.map(event => event.type === 'hero.ability.activated'
+      ? {...event,activeTicks:duration,cooldownTicks:cooldown} : event),
   };
 }
 

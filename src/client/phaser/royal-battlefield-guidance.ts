@@ -24,7 +24,7 @@ function productionGuidance(
     return {
       headline: 'YOUR TURN',
       instruction: `${unit} QUEUED`,
-      detail: `${feedback.cost} Crown committed · ${feedback.remainingCurrency} Crown remaining · deployment resolves at reinforcement.`,
+      detail: `${feedback.cost} Crown committed · ${feedback.remainingCurrency} Crown remaining · commit, then use Build & deploy to place your recruit.`,
     };
   }
 

@@ -1,3 +1,4 @@
+import { powerNames } from '../hud/field-guide';
 import { tilePolygon } from '../board/projection';
 import { getBattlefieldCameraState, zoomStoredBattlefieldCamera } from '../camera/battlefield-camera-store';
 import { applyBattlefieldHudLayout } from '../hud/responsive-layout';
@@ -758,12 +759,12 @@ export function createBattlefieldSceneClass<
 
       this.hudText.victoriaName
         ?.setText?.(
-          text.victoria.name,
+          'VICTORIA · L' + this.controller.displayWorld.heroes.victoria.level,
         );
 
       this.hudText.victoriaHealth
         ?.setText?.(
-          text.victoria.health,
+          text.victoria.health + ' · ' + this.controller.displayWorld.heroes.victoria.xp + ' XP',
         );
 
       this.hudText.enemyName
@@ -776,9 +777,14 @@ export function createBattlefieldSceneClass<
           text.enemy.health,
         );
 
+      const hero = this.controller.displayWorld.heroes.victoria;
+      if (hero.activeAbility) this.hudText.victoriaName?.setText?.(powerNames[hero.activeAbility] + ' · ' + hero.abilities[hero.activeAbility].activeTicksRemaining + 'r');
+      const production = this.controller.displayWorld.production;
+      const queue = production.queues.victoria.length;
+      const ready = production.ready.victoria.length;
       const promoting = hud.selectedUnit?.kind === 'pawn' &&
         inPromotionZone(this.controller.displayWorld, hud.selectedUnit.id);
-      this.hudText.deployLabel?.setText?.(promoting ? 'PAWN +  ·  PROMOTE' : 'RECRUIT');
+      this.hudText.deployLabel?.setText?.(promoting ? 'PAWN +  ·  PROMOTE' : queue || ready ? queue+' queued · '+ready+' ready' : 'RECRUIT');
       for (const kind of ['pawn', 'knight', 'bishop', 'rook'] as const) {
         this.hudText[`${kind}Cost`]?.setText?.(`${promoting && kind !== 'pawn' ? PROMOTION_COST[kind] : hud.deploy[kind].cost}`);
       }

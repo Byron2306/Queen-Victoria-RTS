@@ -124,7 +124,7 @@ export function repairFortification(
 
   const maxDurability =
     3 + strategicAbilityModifiers(world, current.faction).fortificationDurabilityBonus;
-  const durability = Math.min(maxDurability, current.durability + 1);
+  const durability = Math.max(current.durability, Math.min(maxDurability, current.durability + 1));
   if (durability === current.durability) {
     return { state: world, accepted: true };
   }

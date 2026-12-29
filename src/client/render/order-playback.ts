@@ -1,3 +1,5 @@
+import { SUPPLY_ATTRITION_DAMAGE } from '../../sim/supply';
+import { strategicTiles } from '../../sim/territory';
 import type { WorldState, SimEvent } from '../../sim/types';
 import type { TacticalOrder } from '../../sim/orders';
 import { createPresentedWorld } from '../intelligence/presented-world';
@@ -41,12 +43,60 @@ export class OrderPlayback {
     if (actor && order.kind === 'move' && order.faction === 'obsidian' &&
         !createPresentedWorld(after, 'victoria').units.some(u => u.id === actor)) return;
     if (order.kind === 'reinforce') return;
+    if (target && before.units[target]?.faction === 'victoria' && hit) {
+      const source = actor ? 'Shadow ' + before.units[actor]!.kind : 'unseen attacker';
+      const victim = before.units[target]!.kind;
+      const entry = victim + ' −' + hit.damage + ' HP · ' + source + ' · ' + hit.healthAfter + ' HP left';
+      if (hit.healthAfter === 0) this.report.unshift(victim + ' defeated by ' + source);
+      this.report.push(entry);
+    }
+    if (order.faction === 'victoria') {
+      const gold = after.economy.crownPower.victoria - before.economy.crownPower.victoria;
+      const xp = after.heroes.victoria.xp - before.heroes.victoria.xp;
+      if (gold > 0 || xp > 0) this.report.push('Kill · +' + gold + ' Crown · +' + xp + ' XP');
+      if (order.kind === 'annex_tile') this.report.push('Frontier extended');
+      if (order.kind === 'build_fortification') this.report.push(order.fortificationKind + ' built');
+      if (order.kind === 'siege') this.report.push('Enemy fort · −1 durability');
+    }
     const moving = order.kind === 'move';
     const side = order.faction === 'victoria' ? 'Royal' : 'Shadow';
     this.queue.push({ before, after, actor, target, damage: target ? hit?.damage : undefined,
-      label: side + ' · ' + order.kind.replaceAll('_', ' '),
+      label: side + ' · ' + (order.kind === 'ability' ? order.abilityId : order.kind).replaceAll('_', ' '),
       duration: hit ? 1550 : moving ? 770 : 600, impact: hit ? 820 : moving ? 720 : 300 });
   };
+
+  readonly report: string[] = [];
+
+  boundary(before: WorldState, after: WorldState) {
+    const previous = strategicTiles(before);
+    for (const node of Object.values(after.territory.nodes)) {
+      if (node.owner === 'victoria' && before.territory.nodes[node.id]?.owner !== 'victoria')
+        this.report.push('Beacon captured · +' + (node.kind === 'crown' ? 2 : 1) + ' Crown per round');
+    }
+    const changes = Object.values(strategicTiles(after));
+    const claimed = changes.filter(t => t.factionControl === 'victoria' && previous[t.id]?.factionControl !== 'victoria');
+    const flipped = changes.filter(t => t.factionControl === 'victoria' && previous[t.id]?.polarity !== t.polarity);
+    if (claimed.length) this.report.push('Claimed ' + claimed.length + (claimed.length === 1 ? ' tile' : ' tiles'));
+    if (flipped.length) this.report.push('Banner flipped ' + flipped.length + (flipped.length === 1 ? ' tile' : ' tiles'));
+    const ready = after.production.ready.victoria[0];
+    if (ready) this.report.push('Deploy ' + ready.unitKind + ' at home');
+    let snapshot = before;
+    for (const u of Object.values(before.units)) {
+      if (u.faction !== 'victoria') continue;
+      const hp = before.combat[u.id]?.health ?? 0;
+      const remaining = after.combat[u.id]?.health ?? 0;
+      if (hp <= remaining) continue;
+      const label = u.kind + ' · supply loss';
+      const damage = Math.min(hp, SUPPLY_ATTRITION_DAMAGE);
+      this.report.unshift(u.kind + (remaining ? ' −' + damage + ' HP' : ' lost') + ' · out of supply');
+      const units = {...snapshot.units}, combat = {...snapshot.combat};
+      if (remaining) combat[u.id] = after.combat[u.id]!;
+      else { delete units[u.id]; delete combat[u.id]; }
+      const next = {...snapshot, units, combat};
+      this.queue.push({before:snapshot,after:next,target:u.id,damage,label,duration:1250,impact:420});
+      snapshot = next;
+    }
+  }
 
   shadow(world: WorldState) {
     this.queue.push({before: world, after: world, label: 'Shadow turn', duration: 850, impact: 0});

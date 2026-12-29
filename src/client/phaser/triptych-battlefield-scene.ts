@@ -322,6 +322,7 @@ export function createTriptychBattlefieldSceneClass<
         camera.panX.toFixed(2),
         camera.panY.toFixed(2),
         camera.zoom.toFixed(3),
+        scene.controller.displayWorld.turn.round,
         ...overlay.banners.map((banner: any) =>
           `${banner.id}:${banner.faction}:${banner.anchor.x.toFixed(2)}:${banner.anchor.y.toFixed(2)}:${banner.roundsHeld}:${banner.contestedBy ?? 'clear'}`,
         ),
@@ -341,6 +342,7 @@ export function createTriptychBattlefieldSceneClass<
       const tileWidth = layout.boardRender.width / scene.controller.displayWorld.width;
 
       for (const banner of overlay.banners) {
+        if (banner.faction !== 'victoria' && scene.controller.displayWorld.intelligence.byFaction.victoria[banner.cell.x+','+banner.cell.y]?.visibility !== 'observed') continue;
         const art = bannerArtPresentation(banner.faction, tileWidth);
         const sprite = scene.add.image(
           banner.anchor.x,
@@ -477,18 +479,20 @@ export function createTriptychBattlefieldSceneClass<
     }
 
     private floor: any;
+    private floorMemory: unknown;
     private drawFloor(): void {
       const scene = this as any;
       if (!scene.add?.graphics) return;
-      const {layout} = this.currentPresentationRuntime();
+      const {layout, runtime} = this.currentPresentationRuntime();
+      this.floorMemory = scene.controller.displayWorld.intelligence.byFaction.victoria;
       const topology = topologyForWorld(scene.controller.displayWorld);
       scene.boardSprite?.setPosition(scene.scale.width / 2, scene.scale.height / 2)
         .setDisplaySize(scene.scale.width, scene.scale.height).setAlpha(.73);
       const floor = this.floor ??= scene.add.graphics().setDepth(1);
       floor.clear();
-      for (const cell of topology.allPlayableCells()) {
+      for (const {cell,polarity} of runtime.presented.tiles) {
         const points = tilePolygon(cell, layout.projection, topology.id);
-        const dark = (cell.x + cell.y) % 2;
+        const dark = polarity ? polarity === 'black' : (cell.x + cell.y) % 2;
         floor.fillStyle(dark ? 0x504657 : 0xc5af88, 1);
         floor.fillPoints(points, true);
         floor.lineStyle(1, 0x241c26, .9);
@@ -550,7 +554,7 @@ export function createTriptychBattlefieldSceneClass<
           if (Number.isFinite(x) && Number.isFinite(y)) {
             const { layout } = this.currentPresentationRuntime();
             if (y < layout.board.y || y >= layout.hud.y) return;
-            if ((this as any).ignoreTap) return;
+            if ((this as any).ignoreTap || (typeof document !== 'undefined' && document.querySelector('dialog[open]'))) return;
             this.cameraDragPoint = { x, y };
 
             publishLiveDebug(
@@ -653,6 +657,7 @@ export function createTriptychBattlefieldSceneClass<
       }
 
       super.update(time, delta);
+      if (this.floorMemory !== this.controller.displayWorld.intelligence.byFaction.victoria) this.drawFloor();
       const visible = this.enforceTriptychUnitPresentation();
       this.refreshBattlefieldIntelligence();
       this.refreshBannerSprites();

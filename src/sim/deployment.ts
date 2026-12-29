@@ -1,3 +1,4 @@
+import { getFortificationAt } from './fortifications';
 import { topologyForWorld } from './territory';
 import type {
   Coord,
@@ -97,7 +98,7 @@ export function canDeployReadyUnit(
     return { allowed: false, reason: 'unplayable_cell' };
   }
 
-  if (world.occupancy[`${cell.x},${cell.y}`]) {
+  if (world.occupancy[`${cell.x},${cell.y}`] || getFortificationAt(world, cell)) {
     return { allowed: false, reason: 'occupied_cell' };
   }
 

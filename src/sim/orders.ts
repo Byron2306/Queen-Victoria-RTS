@@ -100,6 +100,7 @@ export type TacticalOrder =
   | DeployBannerOrder
   | RemoveBannerOrder
   | BuildFortificationOrder
+  | (TacticalOrderBase & { kind: 'siege'; unitId: string; fortificationId: string })
   | RepairFortificationOrder
   | AnnexTileOrder;
 
