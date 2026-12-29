@@ -78,7 +78,7 @@ export class BattlefieldSceneController {
 
   endTurn(): void {
     if (this.playback.cue) return;
-    this.playback.report.length = 0;
+    this.playback.beginRound(this.world);
     let world =
       this.runtime.world;
 

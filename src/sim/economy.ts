@@ -22,7 +22,7 @@ export function isRecruitUnlocked(world: WorldState, faction: Faction, kind: Rec
 }
 
 export function commandCapacity(world: WorldState, faction: Faction): number {
-  let value = 6;
+  let value = world.startingCapacity ?? 6;
   for (const node of Object.values(world.territory.nodes)) {
     if (node.owner !== faction) continue;
     value += node.kind === 'crown' ? 1 : 2;
@@ -47,12 +47,17 @@ export function pieceCountWithQueue(world: WorldState, faction: Faction, kind: R
   return total;
 }
 
+export function projectedIncome(world: WorldState, faction: Faction): number {
+  return Object.values(world.territory.nodes).reduce((sum, node) =>
+    node.owner === faction ? sum + (node.kind === 'crown' ? 2 : 1) : sum, 0);
+}
+
 export function applyCrownIncome(world: WorldState): { state: WorldState; events: readonly SimEvent[] } {
   const crownPower = { ...world.economy.crownPower };
   const events: SimEvent[] = [];
   for (const faction of ['victoria', 'obsidian'] as const) {
     const sources = Object.values(world.territory.nodes).filter((node) => node.owner === faction).sort((a,b)=>a.id.localeCompare(b.id));
-    const amount = sources.reduce((sum, node) => sum + (node.kind === 'crown' ? 2 : 1), 0);
+    const amount = projectedIncome(world, faction);
     if (amount === 0) continue;
     crownPower[faction] += amount;
     events.push({ type: 'crown.income', tick: world.tick, faction, amount, resultingCrownPower: crownPower[faction], sourceNodeIds: sources.map((node)=>node.id) });

@@ -6,7 +6,8 @@ import type {
 import { refreshFactionIntelligence } from './intelligence';
 import { createFactionKnowledgeView, createFactionPlanningWorld } from './intelligence-view';
 import { targetIsObserved, validateMoveKnowledge } from './knowledge-legality';
-import { topologyForWorld } from './territory';
+import { canBuildFortification, fortificationsFor } from './fortifications';
+import { canFactionClaimTile, strategicTiles, topologyForWorld } from './territory';
 import { deployReadyUnit, legalDeploymentCells } from './deployment';
 
 function initialAI(enabled: boolean): AICommanderState {
@@ -568,7 +569,24 @@ function legalImmediateTarget(
     return heroId;
   }
 
+  if (shadowDoctrine(planning)==='executioner') {
+    const isolation = (id:string) => Object.values(planning.units).filter(u=>
+      u.faction==='victoria' && u.id!==id && distance(u.position,planning.units[id]!.position)<=2).length;
+    enemies.sort((a,b)=>isolation(a)-isolation(b) ||
+      planning.combat[a]!.health-planning.combat[b]!.health || a.localeCompare(b));
+  }
   return enemies[0] ?? null;
+}
+
+// The adaptive opponent evaluates only the faction's projected world.
+export function shadowDoctrine(planning:WorldState):AICommanderState['profile'] {
+  const profile = planning.ai.obsidian.profile;
+  if (profile!=='strategist') return profile;
+  if (planning.match.sovereigns.obsidian.threatened) return 'architect';
+  const seen = Object.values(planning.units).filter(u=>u.faction==='victoria');
+  if (seen.some(u=>!seen.some(v=>v.id!==u.id && distance(u.position,v.position)<=2))) return 'executioner';
+  if (seen.some(u=>u.position.x>=planning.width-9)) return 'architect';
+  return planning.economy.crownPower.obsidian<10 ? 'economist' : 'conqueror';
 }
 
 export function planShadowTurn(
@@ -771,17 +789,50 @@ export function planShadowTurn(
     return orders;
   }
 
+  const doctrine = shadowDoctrine(planning);
+  const topology = topologyForWorld(planning);
+  const tiles = Object.values(strategicTiles(planning));
+  const open = tiles.filter(t=>!planning.occupancy[t.id] &&
+    informed.intelligence.byFaction.obsidian[t.id]?.visibility==='observed');
+  if (doctrine==='architect') {
+    const forts = Object.values(fortificationsFor(informed)).filter(f=>f.faction===faction);
+    const damaged = forts.find(f=>f.durability<3);
+    if (damaged) push({kind:'repair_fortification',faction,fortificationId:damaged.id});
+    else if (forts.length<6) {
+      const site = open.find(t=>t.factionControl===faction &&
+        topology.orthogonalNeighbors(t.x,t.y).some(n=>strategicTiles(planning)[`${n.x},${n.y}`]?.factionControl==='neutral') &&
+        forts.every(f=>distance(f.cell,t)>1) && canBuildFortification(informed,faction,t).allowed);
+      if (site) push({kind:'build_fortification',faction,fortificationKind:'redoubt',
+        fortificationId:'shadow-outpost-'+informed.turn.round,cell:{x:site.x,y:site.y}});
+    }
+  }
+  if (doctrine==='conqueror' || doctrine==='economist') {
+    const nodes = Object.values(planning.territory.nodes).filter(n=>n.owner!==faction);
+    const score = (cell:Coord)=>Math.min(...nodes.map(n=>distance(cell,n.center) -
+      (doctrine==='economist' && n.kind==='crown'?4:0)));
+    const site = open.filter(t=>t.factionControl==='neutral' &&
+      canFactionClaimTile(planning,faction,t,'annex_command').allowed)
+      .sort((a,b)=>score(a)-score(b)||a.id.localeCompare(b.id))[0];
+    if (site && nodes.length) push({kind:'annex_tile',faction,cell:{x:site.x,y:site.y}});
+  }
+
   /*
    * Priorities 3-6:
    * use the existing deterministic
    * strategic scoring to choose
    * objective-progress movement.
    */
-  const intentions =
-    scoreStrategicIntentions(
-      informed,
-      faction,
-    );
+  const intentions = [...scoreStrategicIntentions(informed,faction)];
+  const priority = (candidate:ScoredStrategicIntention) => {
+    if (candidate.intention==='defend_king' || candidate.intention==='attack_king') return 3;
+    if (doctrine==='executioner' && candidate.intention==='pressure_position') return 2;
+    if (candidate.intention!=='capture_node') return 0;
+    const node = planning.territory.nodes[candidate.objectiveId]!;
+    if (doctrine==='economist') return node.kind==='crown'?2:1;
+    if (doctrine==='conqueror') return 2-nearestFriendlyDistance(planning,faction,node.center)/100;
+    return 0;
+  };
+  if (doctrine!=='balanced') intentions.sort((a,b)=>priority(b)-priority(a));
 
   for (
     const candidate of intentions

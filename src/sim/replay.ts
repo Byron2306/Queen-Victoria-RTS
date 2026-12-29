@@ -134,6 +134,7 @@ export function canonicalSnapshot(result: ReplayResult): string {
       tick: result.state.tick,
       width: result.state.width,
       height: result.state.height,
+      startingCapacity: result.state.startingCapacity,
       units,
       occupancy,
       combat,

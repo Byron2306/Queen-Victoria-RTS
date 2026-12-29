@@ -33,6 +33,16 @@ export function unitPose(unit: UnitState, playback: OrderPlayback, projection: B
         column = t < 1 ? Math.floor((elapsed - start) / 110) % 4 : 0;
         return { sheet, frame: row * 8 + column, alpha, facing, position };
       }
+      if (cue.damage && aim && (unit.kind==='pawn' || unit.kind==='knight' || unit.kind==='king')) {
+        const target = tileCenter(aim.position,projection,topology);
+        const reach = unit.kind==='knight' ? .72 : .36;
+        const phase = Math.max(0, Math.min(1, (elapsed-360)/(cue.impact-360)));
+        const retreat = Math.max(0, 1-Math.max(0,elapsed-cue.impact)/180);
+        const t = phase*phase*retreat;
+        position.x = from.x + (target.x-from.x)*t*reach;
+        position.y = from.y + (target.y-from.y)*t*reach - (unit.kind==='knight'?12:4)*Math.sin(t*Math.PI);
+        return {sheet,frame:row*8+(elapsed<420?4:elapsed<1030?5:0),alpha,facing,position};
+      }
       if (cue.damage) column = elapsed < 420 ? 4 : elapsed < 1030 ? 5 : elapsed < 1230 ? 4 : 0;
     }
   }

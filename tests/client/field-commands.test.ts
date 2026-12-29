@@ -68,7 +68,7 @@ it('awards nearby tactical kills and exposes real power and recruitment conditio
   expect(world.heroes.victoria.level).toBe(2);
   expect(world.economy.crownPower.victoria).toBeGreaterThanOrEqual(25);
   expect(powerCard(world,'hold_the_crown',[]).reason).toBe('');
-  expect(recruitCard(world,'pawn',[]).reason).toContain('army space');
+  expect(recruitCard(world,'pawn',[]).reason).toBe('');
   expect(recruitCard(world,'rook',[]).reason).toContain('4 nodes');
 });
 

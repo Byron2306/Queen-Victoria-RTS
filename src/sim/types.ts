@@ -64,6 +64,7 @@ export type ProductionQueueEntry = Readonly<{
   cost: number;
   capacityWeight: number;
   queuedTick: number;
+  queuedRound?: number;
 }>;
 export type ReadyDeployment = Readonly<{
   id: string;
@@ -187,7 +188,7 @@ export type SimCommand =
 export type ScheduledAICommand = Readonly<{ executeTick: number; command: SimCommand }>;
 export type AICommanderState = Readonly<{
   enabled: boolean;
-  profile: 'balanced';
+  profile: 'balanced' | 'conqueror' | 'architect' | 'executioner' | 'economist' | 'strategist';
   nextEvaluationTick: number;
   commitments: readonly StrategicCommitment[];
   pendingCommands: readonly ScheduledAICommand[];
@@ -253,6 +254,7 @@ export type SimEvent =
   | Readonly<{ type: 'command.rejected'; tick: number; sequence: number; unitId: string; commandType: MoveCommand['type'] | AttackCommand['type']; reason: 'match_ended' }>;
 
 export type WorldState = Readonly<{
+  startingCapacity?: number;
   tick: number;
   width: number;
   height: number;

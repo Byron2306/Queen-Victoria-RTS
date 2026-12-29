@@ -1,3 +1,4 @@
+import { projectedIncome } from '../../sim/economy';
 import { SUPPLY_ATTRITION_DAMAGE } from '../../sim/supply';
 import { strategicTiles } from '../../sim/territory';
 import type { WorldState, SimEvent } from '../../sim/types';
@@ -10,6 +11,8 @@ export interface Cue {
   actor?: string | undefined;
   target?: string | undefined;
   damage?: number | undefined;
+  highlight?: readonly {x:number;y:number}[] | undefined;
+  summary?: boolean;
   label: string;
   duration: number;
   impact: number;
@@ -19,6 +22,32 @@ export interface Cue {
 // and the AI still resolve exactly once). Never reveal a hidden attack origin.
 export class OrderPlayback {
   private queue: Cue[] = [];
+  private lastRound: Cue[] = [];
+  speed: 0.5 | 1 | 2 = 1;
+  replaying = false;
+  get canReplay() { return !this.cue && this.lastRound.length > 0; }
+
+  replay() {
+    if (!this.canReplay) return;
+    this.queue = this.lastRound.slice();
+    this.replaying = true;
+    this.elapsed = 0;
+  }
+
+  cycleSpeed() {
+    this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1;
+  }
+
+  readonly ledger: string[] = [];
+  beginRound(world:WorldState) {
+    this.lastRound = [];
+    this.report.length = 0;
+    this.ledger.length = 0;
+    for (const q of world.production.queues.victoria) {
+      if (q.queuedRound === world.turn.round) this.ledger.push(q.unitKind+' −'+q.cost);
+    }
+  }
+
   elapsed = 0;
   get cue(): Cue | undefined { return this.queue[0]; }
   get world() {
@@ -53,6 +82,7 @@ export class OrderPlayback {
     if (order.faction === 'victoria') {
       const gold = after.economy.crownPower.victoria - before.economy.crownPower.victoria;
       const xp = after.heroes.victoria.xp - before.heroes.victoria.xp;
+      if (gold) this.ledger.push((gold > 0 ? 'Kill +' : 'Power −') + Math.abs(gold));
       if (gold > 0 || xp > 0) this.report.push('Kill · +' + gold + ' Crown · +' + xp + ' XP');
       if (order.kind === 'annex_tile') this.report.push('Frontier extended');
       if (order.kind === 'build_fortification') this.report.push(order.fortificationKind + ' built');
@@ -61,6 +91,7 @@ export class OrderPlayback {
     const moving = order.kind === 'move';
     const side = order.faction === 'victoria' ? 'Royal' : 'Shadow';
     this.queue.push({ before, after, actor, target, damage: target ? hit?.damage : undefined,
+      highlight: order.faction==='victoria' && 'cell' in order ? [order.cell] : undefined,
       label: side + ' · ' + (order.kind === 'ability' ? order.abilityId : order.kind).replaceAll('_', ' '),
       duration: hit ? 1550 : moving ? 770 : 600, impact: hit ? 820 : moving ? 720 : 300 });
   };
@@ -68,6 +99,10 @@ export class OrderPlayback {
   readonly report: string[] = [];
 
   boundary(before: WorldState, after: WorldState) {
+    const income = projectedIncome(after, 'victoria');
+    const spent = before.economy.crownPower.victoria + income - after.economy.crownPower.victoria;
+    if (income) this.ledger.push('Beacons +' + income);
+    if (spent > 0) this.ledger.push('Promotion −' + spent);
     const previous = strategicTiles(before);
     for (const node of Object.values(after.territory.nodes)) {
       if (node.owner === 'victoria' && before.territory.nodes[node.id]?.owner !== 'victoria')
@@ -96,6 +131,16 @@ export class OrderPlayback {
       this.queue.push({before:snapshot,after:next,target:u.id,damage,label,duration:1250,impact:420});
       snapshot = next;
     }
+    const messages = [];
+    if (income) messages.push('+' + income + ' Crown');
+    if (claimed.length) messages.push('+' + claimed.length + ' land');
+    if (ready && after.production.ready.victoria.length > before.production.ready.victoria.length)
+      messages.push(after.production.ready.victoria.at(-1)!.unitKind + ' ready');
+    if (this.queue[0] && after.heroes.victoria.level > this.queue[0].before.heroes.victoria.level)
+      messages.push('Victoria L' + after.heroes.victoria.level);
+    if (messages.length) this.queue.push({summary:true, highlight:claimed, before:snapshot, after, duration:1100, impact:0,
+      label:messages.join(' · ')});
+    if (this.ledger.length) this.report.push(this.ledger.join(' · '));
   }
 
   shadow(world: WorldState) {
@@ -105,9 +150,11 @@ export class OrderPlayback {
   advance(delta: number) {
     if (!this.cue || !Number.isFinite(delta)) return;
     // Do not skip the entire reply after tab suspension.
-    this.elapsed += Math.max(0, Math.min(100, delta));
+    this.elapsed += Math.max(0, Math.min(100, delta)) * this.speed;
     if (this.elapsed >= this.cue.duration) {
+      if (!this.replaying) this.lastRound.push(this.cue);
       this.queue.shift();
+      if (!this.queue.length) this.replaying = false;
       this.elapsed = 0;
     }
   }

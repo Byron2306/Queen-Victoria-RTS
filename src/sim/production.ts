@@ -106,6 +106,7 @@ export function queueRecruitment(
     cost,
     capacityWeight: weight,
     queuedTick: world.tick,
+    queuedRound: world.turn.round,
   } as const;
   const crownPower = {
     ...world.economy.crownPower,

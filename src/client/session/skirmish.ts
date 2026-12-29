@@ -24,5 +24,6 @@ export function createPhase6SkirmishWorld(): WorldState {
   });
 
   world = applyTriptychOpeningTerritory(world);
+  world = { ...world, startingCapacity: 8, economy: { crownPower: { victoria: 10, obsidian: 10 } } };
   return refreshAllIntelligence(applyTriptychOpeningFortifications(world));
 }

@@ -1,6 +1,6 @@
 import { HERO_ABILITY_CONFIG, qualifiesForSovereignLine } from '../../sim/abilities';
 import { POWER_ROUNDS, HERO_ABILITY_CROWN_COST } from '../../sim/turn-abilities';
-import { RECRUIT_UNLOCK_NODE_COUNT, CAPACITY_WEIGHT, PIECE_CAP, capacityUsage,
+import { projectedIncome, KILL_REWARD, RECRUIT_UNLOCK_NODE_COUNT, CAPACITY_WEIGHT, PIECE_CAP, capacityUsage,
   commandCapacity, ownedNodeCount, pieceCountWithQueue } from '../../sim/economy';
 import { RECRUITMENT_COST } from '../../sim/production';
 import { PROMOTION_COST } from '../../sim/promotion';
@@ -64,6 +64,23 @@ export function supplyText(world:WorldState,id:string) {
   const rounds = world.supply.exposureRoundsByUnit[id] ?? 0;
   if (supplyStatusForUnit(world,id)==='supplied') return 'Supplied';
   return rounds >= 2 ? 'Unsupplied · −10 HP next round' : 'Cut off · '+(3-rounds)+' rounds to damage';
+}
+
+export function treasury(world:WorldState, ledger:readonly string[], staged:readonly TacticalOrder[]): GuidePage {
+  const nodes = Object.values(world.territory.nodes).filter(n => n.owner === 'victoria');
+  const minor = nodes.filter(n=>n.kind==='minor').length;
+  const reserved = staged.reduce((sum,o)=>sum+(o.kind==='ability'?HERO_ABILITY_CROWN_COST[o.abilityId]:0),0);
+  const gold = world.economy.crownPower.victoria;
+  return {title:'Royal treasury · '+gold+' Crown',lines:[
+    'Next income if held · +'+projectedIncome(world,'victoria')+' Crown per round',
+    minor+' minor × 1   /   '+(nodes.length-minor)+' Crown beacons × 2',
+    'Army '+capacityUsage(world,'victoria')+' / '+commandCapacity(world,'victoria')+' · Minor beacons add 2 spaces, Crown beacons add 1. Reserves count too.',
+    'Battle rewards · '+Object.entries(KILL_REWARD).filter(([,n])=>n).map(([kind,n])=>kind+' +'+n).join(', ')+'. Positional kills earn 25% extra, rounded down.',
+    'Last resolution · '+(ledger.join(' · ') || 'No change'),
+    ...world.production.queues.victoria.filter(q=>q.queuedRound===world.turn.round).map(q=>'Paid for '+q.unitKind+' · −'+q.cost+' Crown'),
+    (gold-reserved)+' available · '+reserved+' reserved for powers',
+    'Tap a recruit below to buy. Commit, then use Build & deploy → Deploy on a green home tile.',
+  ]};
 }
 
 export interface GuidePage {

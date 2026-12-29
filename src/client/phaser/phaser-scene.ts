@@ -1,3 +1,4 @@
+import { projectedIncome } from '../../sim/economy';
 import { powerNames } from '../hud/field-guide';
 import { tilePolygon } from '../board/projection';
 import { getBattlefieldCameraState, zoomStoredBattlefieldCamera } from '../camera/battlefield-camera-store';
@@ -691,10 +692,10 @@ export function createBattlefieldSceneClass<
         createHudTextModel(hud);
 
       this.hudText.crown
-        ?.setText?.(text.top.crown);
+        ?.setText?.(text.top.crown + ' (+' + projectedIncome(this.controller.displayWorld, 'victoria') + ') ▾');
 
       this.hudText.nodes
-        ?.setText?.(text.top.nodes);
+        ?.setText?.(text.top.nodes.replace('NODES','BEACONS'));
 
       this.hudText.command
         ?.setText?.(
@@ -709,9 +710,9 @@ export function createBattlefieldSceneClass<
       this.hudText.round
         ?.setText?.(text.top.round);
 
-      this.hudText.commitOrders?.setText?.(this.controller.playback.cue ? 'RESOLVING…' : 'COMMIT ORDERS');
+      this.hudText.commitOrders?.setText?.(this.controller.playback.replaying ? 'REPLAY' : this.controller.playback.cue ? 'RESOLVING…' : 'COMMIT ORDERS');
       this.hudText.phase
-        ?.setText?.(`${text.top.turnBanner} · ${text.top.round}`);
+        ?.setText?.(`${this.controller.playback.replaying ? 'REPLAY' : text.top.turnBanner} · ${text.top.round}`);
 
       this.hudText.turnBanner
         ?.setText?.(
@@ -754,7 +755,7 @@ export function createBattlefieldSceneClass<
 
       this.hudText.pendingOrders
         ?.setText?.(
-          pendingText,
+          this.controller.playback.cue ? this.controller.playback.speed+'× PLAYBACK' : pendingText,
         );
 
       this.hudText.victoriaName
@@ -790,7 +791,7 @@ export function createBattlefieldSceneClass<
       }
       const selected = hud.selectedUnit;
       this.hudText.selectedName?.setText?.(selected
-        ? selected.id === 'victoria-queen' ? 'VICTORIA · QUEEN' : selected.kind.toUpperCase()
+        ? selected.id === 'victoria-queen' ? 'VICTORIA · QUEEN' : selected.kind.toUpperCase() + ' · ' + (this.controller.displayWorld.military[selected.id]?.rank ?? 'recruit')
         : 'SELECT A UNIT');
       this.hudText.selectedHealth?.setText?.(selected
         ? `HP ${hud.selectedCombat?.health ?? 0}/${hud.selectedMaxHealth ?? 0}`
