@@ -1,3 +1,4 @@
+import { RoyalBoard } from '../render/royal-board';
 import { topologyForWorld } from '../../sim/territory';
 import { createRoyalBattlefieldSceneClass } from './royal-battlefield-scene';
 import { removeStaleUnitSprites } from './unit-sprite-lifecycle';
@@ -468,6 +469,8 @@ export function createTriptychBattlefieldSceneClass<
     preload(): void {
       super.preload();
       const scene = this as any;
+      scene.load?.image?.('royal-marble',assetUrl('assets/battlefield/marble.webp'));
+      scene.load?.image?.('royal-lion',assetUrl('assets/battlefield/lion.webp'));
       scene.load?.image?.(
         'royal-banner-victoria',
         assetUrl('assets/banners/banner-victoria.png'),
@@ -478,6 +481,7 @@ export function createTriptychBattlefieldSceneClass<
       );
     }
 
+    private readonly royalBoard = new RoyalBoard();
     private floor: any;
     private floorMemory: unknown;
     private drawFloor(): void {
@@ -488,6 +492,7 @@ export function createTriptychBattlefieldSceneClass<
       const topology = topologyForWorld(scene.controller.displayWorld);
       scene.boardSprite?.setPosition(scene.scale.width / 2, scene.scale.height / 2)
         .setDisplaySize(scene.scale.width, scene.scale.height).setAlpha(.73);
+      if (this.royalBoard.render(scene,runtime.presented.tiles,layout.projection,topology)) return;
       const floor = this.floor ??= scene.add.graphics().setDepth(1);
       floor.clear();
       for (const {cell,polarity} of runtime.presented.tiles) {

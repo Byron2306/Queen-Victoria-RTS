@@ -705,7 +705,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           });
         }
         const colour = territory.faction === 'victoria' ? 0xbe2033 : 0x792fc6;
-        const marker = this.drawTilePolygon(territory.polygon, colour, 0.36, territory.faction === 'victoria' ? 0xffac67 : 0xc998ff, 2, 40);
+        const marker = this.drawTilePolygon(territory.polygon, colour, 0.25, territory.faction === 'victoria' ? 0xffac67 : 0xc998ff, 2, 40);
         if (marker) this.royalStrategicMarkers.push(marker);
       }
 
