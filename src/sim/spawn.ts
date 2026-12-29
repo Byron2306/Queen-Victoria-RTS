@@ -1,3 +1,4 @@
+import { isFortificationBlockingCell } from './fortifications';
 import { topologyForWorld } from './territory';
 import type { Coord, Faction, WorldState } from './types';
 
@@ -35,7 +36,7 @@ export function findReinforcementSpawn(
 
     for (const candidate of candidates) {
       const key = `${candidate.x},${candidate.y}`;
-      if (!world.occupancy[key] && !nodeCenterKeys.has(key)) {
+      if (!world.occupancy[key] && !nodeCenterKeys.has(key) && !isFortificationBlockingCell(world,candidate)) {
         return candidate;
       }
     }

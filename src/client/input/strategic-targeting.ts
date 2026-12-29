@@ -12,6 +12,9 @@ export type StrategicTargetMode =
   | 'deploy_banner'
   | 'build_bastion'
   | 'build_redoubt'
+  | 'build_barracks'
+  | 'build_depot'
+  | 'build_battery'
   | 'annex_tile';
 
 function isLegalStrategicTarget(
@@ -27,7 +30,7 @@ function isLegalStrategicTarget(
     );
   }
 
-  if (mode === 'build_bastion' || mode === 'build_redoubt') {
+  if (mode.startsWith('build_')) {
     return canBuildFortification(world, faction, cell).allowed;
   }
 
@@ -56,10 +59,9 @@ export function stageStrategicTarget(
 
   if (mode === 'deploy_banner') {
     bridge.deployBanner(world, faction, cell);
-  } else if (mode === 'build_bastion') {
-    bridge.buildFortification(world, faction, 'bastion', cell);
-  } else if (mode === 'build_redoubt') {
-    bridge.buildFortification(world, faction, 'redoubt', cell);
+  } else if (mode !== 'annex_tile') {
+    const kind = {build_bastion:'bastion',build_redoubt:'redoubt',build_barracks:'barracks',build_depot:'depot',build_battery:'battery'} as const;
+    bridge.buildFortification(world, faction, kind[mode], cell);
   } else {
     bridge.annexTile(world, faction, cell);
   }

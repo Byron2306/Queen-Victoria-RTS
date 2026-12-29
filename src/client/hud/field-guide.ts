@@ -55,7 +55,7 @@ export function recruitCard(world:WorldState, kind:RecruitableUnitKind, staged:r
     crowns+' spendable Crown · '+capacityUsage(world,'victoria')+'/'+commandCapacity(world,'victoria')+' army space used',
     ...(available < weight ? ['Your army needs '+(weight-available)+' more capacity. Capture a minor beacon for +2.'] : []),
     promotion ? 'Your pawn changes class at round end if still eligible.' :
-      'Pay now. One recruit becomes ready per round. Open Build & deploy, choose Deploy, then tap a green home square. Deployment costs no order.',
+      'Pay now. One recruit becomes ready per round. Open Build & deploy, choose Deploy, then tap a green square at home or beside supplied barracks. Deployment costs no order.',
     'Hold a minor node for +1 Crown and +2 capacity. A Crown node gives +2 Crown and +1 capacity. Kills also earn Crown.',
   ]};
 }
@@ -79,7 +79,7 @@ export function treasury(world:WorldState, ledger:readonly string[], staged:read
     'Last resolution · '+(ledger.join(' · ') || 'No change'),
     ...world.production.queues.victoria.filter(q=>q.queuedRound===world.turn.round).map(q=>'Paid for '+q.unitKind+' · −'+q.cost+' Crown'),
     (gold-reserved)+' available · '+reserved+' reserved for powers',
-    'Tap a recruit below to buy. Commit, then use Build & deploy → Deploy on a green home tile.',
+    'Tap a recruit below to buy. Commit, then use Build & deploy → Deploy on a green home or barracks tile.',
   ]};
 }
 
@@ -87,6 +87,7 @@ export interface GuidePage {
   title:string;
   lines:string[];
   reason?:string;
+  required?:boolean;
   actions?:{label:string; run:()=>void}[];
 }
 
@@ -101,6 +102,10 @@ export function showGuide(page:GuidePage) {
   };
   const close = add('button','Close');
   close.className = 'dismiss';
+  if (page.required) {
+    close.hidden=true;
+    panel.oncancel=event=>event.preventDefault();
+  }
   close.onclick = () => panel.close();
   add('h2',page.title);
   for (const line of page.lines) add('p',line);

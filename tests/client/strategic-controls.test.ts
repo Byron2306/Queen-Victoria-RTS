@@ -13,13 +13,16 @@ const flat: BoardProjection = {
 };
 
 describe('Triptych strategic command controls', () => {
-  it('exposes the four canonical player-facing strategic modes', () => {
+  it('exposes the canonical player-facing strategic modes', () => {
     expect(STRATEGIC_COMMAND_BUTTONS.map(button => [button.label, button.mode]))
       .toEqual([
         ['BANNER', 'deploy_banner'],
         ['BASTION', 'build_bastion'],
         ['REDOUBT', 'build_redoubt'],
         ['ANNEX', 'annex_tile'],
+        ['BARRACKS', 'build_barracks'],
+        ['DEPOT', 'build_depot'],
+        ['BATTERY', 'build_battery'],
       ]);
   });
 

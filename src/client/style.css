@@ -81,3 +81,13 @@ body {
 }
 .field-guide .dismiss { float:right; margin-top:0; background:#231925; }
 body:has(.field-guide[open]) { touch-action:pan-y; }
+
+#campaign {
+  position:absolute; left:55.6%; top:68.3%; width:22%; height:9.5%; transform:translate(-50%,-50%);
+  color:#ffe5a5; font:bold clamp(13px,2.1vw,23px) Georgia,serif;
+  border:3px double #d5ac60; border-radius:5px; padding:0;
+  background:linear-gradient(#762637,#3f1221); box-shadow:0 3px 12px #000b;
+  cursor:pointer; white-space:nowrap;
+}
+#campaign:hover { filter:brightness(1.25); }
+#credits { position:absolute;left:44.6%;top:73.6%;width:22%;height:8%;background:transparent;border:0;cursor:pointer; }

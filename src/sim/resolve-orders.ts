@@ -1,7 +1,8 @@
 import { interpretHeroCombat } from './hero';
 import { applyKillRewards } from './economy';
 import { resolveAbilityOrder } from './turn-abilities';
-import { chebyshevDistance, canUnitAttackTarget, UNIT_COMBAT_PROFILES } from './combat';
+import { siegeDamage } from './siege';
+import { canUnitAttackTarget, UNIT_COMBAT_PROFILES } from './combat';
 import {
   effectiveAttackRange,
   incomingHeroDamageBps,
@@ -533,10 +534,10 @@ export function resolveCommittedOrders(
       const fort = fortificationsFor(current)[order.fortificationId];
       if (!actor || actor.faction !== order.faction || !current.combat[actor.id]?.health ||
           !fort || fort.faction === order.faction || !isTileObserved(current, order.faction, fort.cell) ||
-          chebyshevDistance(actor.position, fort.cell) > effectiveAttackRange(current, actor.id)) {
+          !siegeDamage(current,actor,fort)) {
         result = refused(current, order.orderId, 'illegal_siege');
       } else {
-        result = resolvedWithoutMutation(damageFortification(current, fort.id, 1), order.orderId);
+        result = resolvedWithoutMutation(damageFortification(current, fort.id, siegeDamage(current,actor,fort)), order.orderId);
       }
     } else if (order.kind === 'repair_fortification') {
       result = resolveRepairFortification(current, order);

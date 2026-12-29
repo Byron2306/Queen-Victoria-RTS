@@ -19,6 +19,9 @@ export const STRATEGIC_COMMAND_BUTTONS: readonly StrategicCommandButton[] = [
   { label: 'BASTION', mode: 'build_bastion' },
   { label: 'REDOUBT', mode: 'build_redoubt' },
   { label: 'ANNEX', mode: 'annex_tile' },
+  { label: 'BARRACKS', mode: 'build_barracks' },
+  { label: 'DEPOT', mode: 'build_depot' },
+  { label: 'BATTERY', mode: 'build_battery' },
 ];
 
 export function strategicTargetCellAtPoint(

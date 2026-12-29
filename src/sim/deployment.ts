@@ -1,4 +1,6 @@
-import { getFortificationAt } from './fortifications';
+import { deriveFactionSupply } from './supply';
+import { tileId } from './board-topology';
+import { fortificationsFor, getFortificationAt } from './fortifications';
 import { topologyForWorld } from './territory';
 import type {
   Coord,
@@ -66,6 +68,16 @@ export function deploymentZoneForFaction(
     }
   }
 
+  const barracks = Object.values(fortificationsFor(world)).filter(f=>f.faction===faction && f.kind==='barracks');
+  if (barracks.length) {
+    const supplied = new Set(deriveFactionSupply(world,faction).suppliedTileIds);
+    for (const post of barracks) {
+      if (!supplied.has(tileId(post.cell))) continue;
+      for (const cell of topologyForWorld(world).orthogonalNeighbors(post.cell.x,post.cell.y)) {
+        if (supplied.has(tileId(cell)) && !cells.some(c=>tileId(c)===tileId(cell))) cells.push(cell);
+      }
+    }
+  }
   return cells;
 }
 

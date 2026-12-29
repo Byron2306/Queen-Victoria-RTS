@@ -1,3 +1,4 @@
+import { campaign } from '../session/campaign';
 import { projectedIncome } from '../../sim/economy';
 import { powerNames } from '../hud/field-guide';
 import { tilePolygon } from '../board/projection';
@@ -187,6 +188,7 @@ export function createBattlefieldSceneClass<
 
       this.controller =
         new BattlefieldSceneController();
+      if (campaign) this.controller.runtime.world = campaign.world;
     }
 
     get turnHudText():

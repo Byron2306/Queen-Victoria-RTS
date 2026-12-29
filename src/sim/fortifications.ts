@@ -12,7 +12,7 @@ export type FortificationRejectReason =
   | 'not_friendly_territory'
   | 'already_fortified';
 
-export type FortificationKind = 'bastion' | 'redoubt';
+export type FortificationKind = 'bastion' | 'redoubt' | 'barracks' | 'depot' | 'battery';
 
 export type FortificationState = Readonly<{
   id: string;

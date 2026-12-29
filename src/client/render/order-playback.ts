@@ -1,3 +1,4 @@
+import { fortificationsFor } from '../../sim/fortifications';
 import { projectedIncome } from '../../sim/economy';
 import { SUPPLY_ATTRITION_DAMAGE } from '../../sim/supply';
 import { strategicTiles } from '../../sim/territory';
@@ -86,7 +87,10 @@ export class OrderPlayback {
       if (gold > 0 || xp > 0) this.report.push('Kill · +' + gold + ' Crown · +' + xp + ' XP');
       if (order.kind === 'annex_tile') this.report.push('Frontier extended');
       if (order.kind === 'build_fortification') this.report.push(order.fortificationKind + ' built');
-      if (order.kind === 'siege') this.report.push('Enemy fort · −1 durability');
+      if (order.kind === 'siege') {
+        const hp = (world:WorldState)=>fortificationsFor(world)[order.fortificationId]?.durability ?? 0;
+        this.report.push('Enemy fort · −'+(hp(before)-hp(after))+' durability');
+      }
     }
     const moving = order.kind === 'move';
     const side = order.faction === 'victoria' ? 'Royal' : 'Shadow';

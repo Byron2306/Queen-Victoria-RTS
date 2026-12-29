@@ -1,3 +1,4 @@
+import { fortificationsFor } from './fortifications';
 import { tileId, type TileId } from './board-topology';
 import { strategicTiles, topologyForWorld } from './territory';
 import { coordKey } from './world';
@@ -71,7 +72,8 @@ export function deriveFactionSupply(
   const homeRoots = topology.allPlayableCells()
     .filter((cell) => cell.x === edgeX);
 
-  const rootTileIds = [...homeRoots, ...crownRootCells(world, faction)]
+  const depots = Object.values(fortificationsFor(world)).filter(f=>f.faction===faction && f.kind==='depot');
+  const rootTileIds = [...homeRoots, ...crownRootCells(world, faction), ...depots.map(d=>d.cell)]
     .map(tileId)
     .filter((id, index, all) => all.indexOf(id) === index)
     .filter((id) => {

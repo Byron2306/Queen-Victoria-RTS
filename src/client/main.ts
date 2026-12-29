@@ -1,4 +1,6 @@
 import './style.css'
+import {beginChapter, chapters, readCampaign, setCampaign, wonChapter} from './session/campaign'
+import {showGuide} from './hud/field-guide'
 import { startPhaserGame } from './phaser/bootstrap'
 import { assetUrl } from './assets/base-url'
 import {
@@ -31,6 +33,8 @@ root.innerHTML = `
       aria-label="Start Skirmish"
     ></button>
 
+    <button id="credits" type="button" aria-label="Credits"></button>
+    <button id="campaign" type="button">Royal campaign</button>
     <button
       id="music-toggle"
       type="button"
@@ -104,6 +108,28 @@ musicToggle?.addEventListener('click', async () => {
   }
 })
 
+document.getElementById('credits')!.onclick = () => showGuide({title:'Queen Victoria RTS',lines:[
+  'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
+  'Royal campaign art created with OpenAI image generation.',
+]})
+const campaignButton = document.getElementById('campaign')!
+const saved = readCampaign()
+if (saved) campaignButton.textContent = 'Campaign · '+(saved.chapter+1)+'/3'
+campaignButton.onclick = () => {
+  const startChapter = () => {setCampaign(beginChapter()); start?.click()}
+  const reset = () => showGuide({title:'Restart campaign?',lines:['This replaces the campaign saved in this browser.'],actions:[{label:'Replace save',run:startChapter}]})
+  const chapter = saved?.chapter ?? 0
+  const mission = chapters[chapter]!
+  showGuide({title:'Royal campaign · '+(chapter+1)+' / 3',lines:[
+    mission.title+' · '+mission.rival,
+    mission.goal+' Defeating the Shadow King always wins.',
+    'Survivors heal and keep their rank, kills and class. Reserves and Victoria’s XP travel with you. Each battle starts with 10 Crown.',
+    'Progress saves on this browser after each commit. Uncommitted orders are temporary.',
+  ],actions:saved ? [
+    {label:wonChapter(chapter,saved.world)?'View victory':'Resume campaign',run:()=>{setCampaign(saved);start?.click()}},
+    {label:'New campaign',run:reset},
+  ] : [{label:'Begin the march',run:startChapter}]})
+}
 start?.addEventListener('click', async () => {
   await startBattleMusic()
 

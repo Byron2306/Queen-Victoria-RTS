@@ -1,0 +1,79 @@
+import { createPhase6SkirmishWorld } from './skirmish';
+import { refreshAllIntelligence } from '../../sim/intelligence';
+import { createWorld } from '../../sim/world';
+import { resolveRankUps } from '../../sim/rank';
+import { applyTriptychOpeningFortifications } from '../../sim/triptych-opening';
+import { applyTriptychOpeningTerritory } from '../../sim/triptych-territory';
+import { capacityUsage } from '../../sim/economy';
+import type { WorldState, UnitState } from '../../sim/types';
+
+export const chapters = [
+  {title:'The Western March', rival:'conqueror', goal:'Capture one beacon and hold it at round end.'},
+  {title:'The Iron Crossing', rival:'architect', goal:'Hold two beacons at round end, including a Crown beacon.'},
+  {title:'The Obsidian Throne', rival:'strategist', goal:'Defeat the Shadow King or hold four beacons at once.'},
+] as const;
+
+export interface Campaign {
+  chapter:number;
+  start:WorldState;
+  world:WorldState;
+}
+
+export function wonChapter(chapter:number, world:WorldState) {
+  if (world.match.status!=='active') return world.match.victor==='victoria';
+  const nodes = Object.values(world.territory.nodes).filter(n=>n.owner==='victoria' && !n.contested);
+  return chapter===0 ? nodes.length>=1 : chapter===1 ? nodes.length>=2 && nodes.some(n=>n.kind==='crown') : nodes.length>=4;
+}
+
+export function beginChapter(chapter=0, prior?:WorldState): Campaign {
+  const scenario = chapters[chapter]!;
+  let world = createPhase6SkirmishWorld();
+  if (prior) {
+    // Preserve identities (including promoted pawns) and rebuild opening occupancy
+    // from survivors. The sovereign and Victoria always return for the next map.
+    const opening = Object.values(world.units);
+    const troops = Object.values(prior.units).filter(u=>u.faction==='victoria' && u.kind!=='king' && u.kind!=='queen');
+    const positions = opening.filter(u=>u.faction==='victoria' && u.kind!=='king' && u.kind!=='queen').map(u=>u.position);
+    for (const x of [5,3,1]) for (let y=12;y<=19;y++) positions.push({x,y});
+    const units: UnitState[] = opening.filter(u=>u.faction==='obsidian' || u.kind==='king' || u.kind==='queen');
+    troops.forEach((u,i)=>units.push({...u,position:positions[i]!}));
+    const fresh = createWorld(units,{topologyId:'triptych-v2',heroIds:{victoria:'victoria-queen'},aiFactions:['obsidian']});
+    const military = {...fresh.military};
+    for (const u of units) if (u.faction==='victoria' && prior.military[u.id]) military[u.id]=prior.military[u.id]!;
+    const hero = prior.heroes.victoria;
+    const {queues,ready,nextEntryOrdinal} = prior.production;
+    world = resolveRankUps({
+      ...applyTriptychOpeningFortifications(applyTriptychOpeningTerritory(fresh)),
+      startingCapacity:Math.max(8,capacityUsage(prior,'victoria')),
+      military,
+      economy:{crownPower:{victoria:10,obsidian:10}},
+      production:{...fresh.production,queues:{victoria:queues.victoria.map(q=>({...q,queuedRound:0})),obsidian:[]},
+        ready:{victoria:ready.victoria,obsidian:[]},nextEntryOrdinal:{victoria:nextEntryOrdinal.victoria,obsidian:1}},
+      heroes:{...fresh.heroes,victoria:{...fresh.heroes.victoria,level:hero.level,xp:hero.xp}},
+    });
+  }
+  world = refreshAllIntelligence({...world,ai:{...world.ai,obsidian:{...world.ai.obsidian,profile:scenario.rival}}});
+  return {chapter,start:world,world};
+}
+
+const key='victoria.campaign.v1';
+export let campaign:Campaign|null = null;
+export let saveFailed = false;
+export function readCampaign():Campaign|null {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) || 'null') as Campaign|null;
+    if (!data || !Number.isInteger(data.chapter) || !chapters[data.chapter]) return null;
+    for (const w of [data.start,data.world]) {
+      if (w.width!==32 || w.height!==32 || !w.turn.round || !w.match || !w.production || !w.intelligence.byFaction.victoria) return null;
+    }
+    return data;
+  } catch {return null;}
+}
+export function setCampaign(next:Campaign) {
+  campaign=next;
+  try { localStorage.setItem(key,JSON.stringify(next)); saveFailed=false; }
+  catch {saveFailed=true;}
+}
+export function checkpoint(world:WorldState) {
+  if (campaign && campaign.world!==world) setCampaign({...campaign,world});
+}
