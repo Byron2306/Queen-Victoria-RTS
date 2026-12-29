@@ -25,13 +25,8 @@ import {
 import {
   UnitMotionTracker,
 } from '../render/unit-motion-tracker';
-import {
-  VICTORIA_WALK_FRAME_PATHS,
-  victoriaWalkFrameKey,
-} from '../render/victoria-walk';
-import {
-  CANONICAL_ASSET_PATHS,
-} from '../assets/canonical';
+import { unitPose } from '../render/unit-pose';
+import { inPromotionZone, PROMOTION_COST } from '../../sim/promotion';
 import {
   createResponsiveBattlefieldLayout,
 } from '../render/responsive-battlefield';
@@ -196,7 +191,7 @@ export function createBattlefieldSceneClass<
       readonly string[] {
       return createHudTurnText(
         createHudModel(
-          this.controller.world,
+          this.controller.displayWorld,
           this.selectedUnitId,
         ),
       );
@@ -207,32 +202,15 @@ export function createBattlefieldSceneClass<
 
       const runtime =
         createBattlefieldSceneRuntime(
-          this.controller.world,
+          this.controller.displayWorld,
           this.selectedUnitId,
         );
 
-      for (const texture of runtime.textures) {
-        scene.load.image(
-          texture.key,
-          texture.asset,
-        );
+      scene.load.image(runtime.frame.board.textureKey, assetUrl('assets/battlefield/citadel.webp'));
+      for (const key of ['royal', 'shadow', 'heavy', 'features']) {
+        scene.load.spritesheet(key, assetUrl('assets/units/' + key + '.webp'),
+          { frameWidth: 96, frameHeight: 96 });
       }
-
-      scene.load.image(
-        'victoria-idle',
-        CANONICAL_ASSET_PATHS.victoria,
-      );
-
-      VICTORIA_WALK_FRAME_PATHS.forEach(
-        (asset, index) => {
-          scene.load.image(
-            `victoria-walk-${String(
-              index + 1,
-            ).padStart(2, '0')}`,
-            asset,
-          );
-        },
-      );
 
       scene.load.image(
         'hud-top-status',
@@ -310,7 +288,7 @@ export function createBattlefieldSceneClass<
 
       const runtime =
         createBattlefieldSceneRuntime(
-          this.controller.world,
+          this.controller.displayWorld,
           this.selectedUnitId,
         );
 
@@ -326,46 +304,10 @@ export function createBattlefieldSceneClass<
           runtime.frame.board.depth,
         );
 
-      for (const node of runtime.frame.nodes) {
-        const nodeSprite = scene.add.circle(
-          node.x,
-          node.y,
-          node.kind === 'crown' ? 10 : 7,
-          node.owner === 'victoria'
-            ? 0xc9a227
-            : node.owner === 'obsidian'
-              ? 0x6d3fa0
-              : 0xd8d3c4,
-          0.7,
-        );
-
-        nodeSprite.setDepth?.(node.depth);
-      }
-
-      const textureKeys = new Map(
-        runtime.textures.map(
-          texture => [
-            texture.asset,
-            texture.key,
-          ],
-        ),
-      );
-
       for (const unit of runtime.frame.units) {
-        const textureKey =
-          textureKeys.get(unit.asset);
-
-        if (!textureKey) {
-          throw new Error(
-            `Missing loaded texture for ${unit.id}`,
-          );
-        }
-
-        const sprite = scene.add.image(
-          unit.x,
-          unit.y,
-          textureKey,
-        );
+        const pose = unitPose(this.controller.displayWorld.units[unit.id]!, this.controller.playback,
+          createResponsiveBattlefieldLayout(scene.scale.width, scene.scale.height).projection);
+        const sprite = scene.add.image(unit.x, unit.y, pose.sheet, pose.frame);
 
         sprite
           .setOrigin?.(0.5, 0.92)
@@ -409,8 +351,10 @@ export function createBattlefieldSceneClass<
       const input = (this as any).input;
 
       input?.on?.(
-        'pointerdown',
+        'pointerup',
         (pointer: {
+          downX?: number;
+          downY?: number;
           worldX?: number;
           worldY?: number;
           x?: number;
@@ -433,6 +377,7 @@ export function createBattlefieldSceneClass<
             return;
           }
 
+          if (Math.hypot(x - (pointer.downX ?? x), y - (pointer.downY ?? y)) > 6) return;
           this.handleBoardPointer({
             x,
             y,
@@ -737,7 +682,7 @@ export function createBattlefieldSceneClass<
 
       const hud =
         createHudModel(
-          this.controller.world,
+          this.controller.displayWorld,
           this.selectedUnitId,
         );
 
@@ -763,6 +708,7 @@ export function createBattlefieldSceneClass<
       this.hudText.round
         ?.setText?.(text.top.round);
 
+      this.hudText.commitOrders?.setText?.(this.controller.playback.cue ? 'RESOLVING…' : 'COMMIT ORDERS');
       this.hudText.phase
         ?.setText?.(`${text.top.turnBanner} · ${text.top.round}`);
 
@@ -830,9 +776,11 @@ export function createBattlefieldSceneClass<
           text.enemy.health,
         );
 
-      this.hudText.deployLabel?.setText?.('RECRUIT');
+      const promoting = hud.selectedUnit?.kind === 'pawn' &&
+        inPromotionZone(this.controller.displayWorld, hud.selectedUnit.id);
+      this.hudText.deployLabel?.setText?.(promoting ? 'PAWN +  ·  PROMOTE' : 'RECRUIT');
       for (const kind of ['pawn', 'knight', 'bishop', 'rook'] as const) {
-        this.hudText[`${kind}Cost`]?.setText?.(`${hud.deploy[kind].cost}`);
+        this.hudText[`${kind}Cost`]?.setText?.(`${promoting && kind !== 'pawn' ? PROMOTION_COST[kind] : hud.deploy[kind].cost}`);
       }
       const selected = hud.selectedUnit;
       this.hudText.selectedName?.setText?.(selected
@@ -849,8 +797,9 @@ export function createBattlefieldSceneClass<
     }
 
     private cancelLastStagedOrder(): void {
+      if (this.controller.playback.cue) return;
       if (
-        this.controller.world
+        this.controller.displayWorld
           .turn.phase !==
         'victoria_command'
       ) {
@@ -881,11 +830,13 @@ export function createBattlefieldSceneClass<
         );
 
       this.refreshHudText();
+      (this as any).redrawRoyalMoveMarkers?.();
+      (this as any).refreshRoyalGuidance?.();
     }
 
     private commitOrders(): void {
       if (
-        this.controller.world
+        this.controller.displayWorld
           .turn.phase !==
         'victoria_command'
       ) {
@@ -962,7 +913,7 @@ export function createBattlefieldSceneClass<
 
       const overlay =
         createBoardDebugOverlay(
-          this.controller.world,
+          this.controller.displayWorld,
           this.selectedUnitId,
           layout.projection,
         );
@@ -1045,7 +996,7 @@ export function createBattlefieldSceneClass<
 
       const runtime =
         createBattlefieldSceneRuntime(
-          this.controller.world,
+          this.controller.displayWorld,
           this.selectedUnitId,
           layout.projection,
         );
@@ -1068,7 +1019,7 @@ export function createBattlefieldSceneClass<
       return resolveBoardPointerCell(
         point,
         projection,
-        topologyForWorld(this.controller.world).id,
+        topologyForWorld(this.controller.displayWorld).id,
       );
     }
 
@@ -1104,13 +1055,13 @@ export function createBattlefieldSceneClass<
       }
 
       const occupantId =
-        this.controller.world.occupancy[
+        this.controller.displayWorld.occupancy[
           `${cell.x},${cell.y}`
         ];
 
       if (occupantId) {
         const occupant =
-          this.controller.world.units[
+          this.controller.displayWorld.units[
             occupantId
           ];
 
@@ -1141,7 +1092,7 @@ export function createBattlefieldSceneClass<
       }
 
       this.controller.runtime.commands.move(
-        this.controller.world,
+        this.controller.displayWorld,
         this.selectedUnitId,
         {
           x: cell.x,
@@ -1180,7 +1131,7 @@ export function createBattlefieldSceneClass<
 
       const overlay =
         createSelectionGeometryOverlay(
-          this.controller.world,
+          this.controller.displayWorld,
           this.selectedUnitId,
           layout.projection,
         );
@@ -1238,7 +1189,7 @@ export function createBattlefieldSceneClass<
       boardHeight: number,
     ): void {
       const boardY =
-        this.controller.world.units[
+        this.controller.displayWorld.units[
           unitId
         ]?.position.y ?? 0;
 
@@ -1299,7 +1250,7 @@ export function createBattlefieldSceneClass<
 
       const runtime =
         createBattlefieldSceneRuntime(
-          this.controller.world,
+          this.controller.displayWorld,
           this.selectedUnitId,
           layout.projection,
         );
@@ -1376,7 +1327,7 @@ export function createBattlefieldSceneClass<
 
       const runtime =
         createBattlefieldSceneRuntime(
-          this.controller.world,
+          this.controller.displayWorld,
           this.selectedUnitId,
           layout.projection,
         );
@@ -1387,48 +1338,31 @@ export function createBattlefieldSceneClass<
       for (const unit of runtime.frame.units) {
         liveUnitIds.add(unit.id);
 
-        const sprite =
-          this.unitSprites.get(unit.id);
-
+        const pose = unitPose(this.controller.displayWorld.units[unit.id]!,
+          this.controller.playback, layout.projection);
+        let sprite = this.unitSprites.get(unit.id);
         if (!sprite) {
-          continue;
+          if (!scene.add?.image) continue;
+          sprite = scene.add.image(unit.x, unit.y, pose.sheet, pose.frame);
+          this.unitSprites.set(unit.id, sprite!);
         }
+        const image = sprite as any;
+        if (image.texture?.key !== pose.sheet || image.frame?.name !== pose.frame) {
+          image.setTexture?.(pose.sheet, pose.frame);
+        }
+        image.setAlpha?.(pose.alpha);
+        image.poseFacing = pose.facing;
+        const visual = pose.position ?? {x: unit.x, y: unit.y};
+        this.motion.reset(unit.id, visual, presentationNow);
 
-        const visual =
-          this.motion.resolve(
-            unit.id,
-            {
-              x: unit.x,
-              y: unit.y,
-            },
-            presentationNow,
-          );
-
-        if (
-          unit.id === 'victoria-queen'
-        ) {
-          const moving =
-            this.motion.isMoving(
-              unit.id,
-              presentationNow,
-            );
-
-          const textureKey =
-            moving
-              ? victoriaWalkFrameKey(
-                  presentationNow,
-                )
-              : 'victoria-idle';
-
-          sprite.setTexture?.(
-            textureKey,
-          );
+        if (unit.id === 'victoria-queen') {
+          const moving = !!pose.position || this.motion.isMoving(unit.id, presentationNow);
 
           publishLiveDebug(
             'victoria',
             {
               logical:
-                this.controller.world
+                this.controller.displayWorld
                   .units[unit.id]
                   ?.position,
               authoritativeScreen: {
@@ -1440,16 +1374,16 @@ export function createBattlefieldSceneClass<
                 y: visual.y,
               },
               spriteScreen: {
-                x: sprite.x,
-                y: sprite.y,
+                x: image.x,
+                y: image.y,
               },
               moving,
               presentationNow,
               round:
-                this.controller.world
+                this.controller.displayWorld
                   .turn.round,
               phase:
-                this.controller.world
+                this.controller.displayWorld
                   .turn.phase,
               pendingOrders:
                 this.controller.runtime
@@ -1462,11 +1396,11 @@ export function createBattlefieldSceneClass<
 
         this.applyUnitVisualFootprint(
           unit.id,
-          sprite,
+          sprite!,
           layout.boardRender.height,
         );
 
-        sprite
+        sprite!
           .setPosition?.(
             visual.x,
             visual.y,
@@ -1490,7 +1424,7 @@ export function createBattlefieldSceneClass<
     ): void {
       const scene = this as any;
 
-      if (!frame.selection) {
+      if (!frame.selection || this.controller.playback.cue) {
         this.selectionMarker
           ?.setVisible?.(false);
 
@@ -1516,12 +1450,12 @@ export function createBattlefieldSceneClass<
           );
       }
 
-      const selected = this.controller.world.units[frame.selection.unitId];
+      const selected = this.controller.displayWorld.units[frame.selection.unitId];
       if (selected) {
         const layout = createResponsiveBattlefieldLayout(
           Number(scene.scale?.width) || 1600, Number(scene.scale?.height) || 900,
         );
-        const points = tilePolygon(selected.position, layout.projection, topologyForWorld(this.controller.world).id);
+        const points = tilePolygon(selected.position, layout.projection, topologyForWorld(this.controller.displayWorld).id);
         this.selectionMarker?.setDisplaySize?.(
           (Math.max(...points.map(p => p.x))-Math.min(...points.map(p => p.x)))*.82,
           (Math.max(...points.map(p => p.y))-Math.min(...points.map(p => p.y)))*.6,

@@ -53,6 +53,7 @@ export type FortificationOverlayRecord = Readonly<{
   id: string;
   faction: Faction;
   cell: Coord;
+  kind: FortificationState['kind'];
   durability: number;
   polygon: readonly ScreenPoint[];
   anchor: ScreenPoint;
@@ -183,6 +184,7 @@ export function createTriptychStrategicOverlay(
     id: fortification.id,
     faction: fortification.faction,
     cell: { ...fortification.cell },
+    kind: fortification.kind,
     durability: fortification.durability,
     polygon: tilePolygon(fortification.cell, projection, topologyId),
     anchor: tileCenter(fortification.cell, projection, topologyId),

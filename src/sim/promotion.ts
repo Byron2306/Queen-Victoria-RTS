@@ -7,9 +7,10 @@ export const PROMOTION_COST: Readonly<Record<PromotableUnitKind, number>> = {
 
 type PromotionRejectReason = Extract<SimEvent, { type: 'promotion.rejected' }>['reason'];
 
-function inPromotionZone(world: WorldState, pawnId: string): boolean {
+export function inPromotionZone(world: WorldState, pawnId: string): boolean {
   const pawn = world.units[pawnId];
   if (!pawn) return false;
+  if (world.width === 32) return pawn.faction === 'victoria' ? pawn.position.x >= world.width - 2 : pawn.position.x <= 1;
   return pawn.position.y <= 1 || pawn.position.y >= 14;
 }
 

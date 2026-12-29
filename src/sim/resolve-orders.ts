@@ -486,6 +486,7 @@ function tacticalBonusesForResolvedOrder(
 export function resolveCommittedOrders(
   world: WorldState,
   orders: readonly TacticalOrder[],
+  observe?: (before: WorldState, after: WorldState, order: TacticalOrder, events: readonly SimEvent[]) => void,
 ): OrderResolutionResult {
   let current = refreshAllIntelligence(world);
   const outcomes: OrderResolutionOutcome[] = [];
@@ -498,6 +499,7 @@ export function resolveCommittedOrders(
       continue;
     }
 
+    const before = current;
     let result: SingleResolution;
 
     if (order.kind === 'reinforce') {
@@ -534,6 +536,7 @@ export function resolveCommittedOrders(
     events.push(...result.events);
 
     if (result.outcome.status === 'RESOLVED') {
+      observe?.(before, current, order, result.events);
       for (const bonus of tacticalBonusesForResolvedOrder(current, order)) {
         events.push({
           type: 'tactical.bonus',

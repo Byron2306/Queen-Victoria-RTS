@@ -7,9 +7,7 @@ import {
 import {
   createTriptychBattlefieldSceneClass,
 } from './triptych-battlefield-scene';
-import {
-  createTitleSceneClass,
-} from './title-scene';
+
 
 type PhaserConstants = Readonly<{
   AUTO: number;
@@ -81,11 +79,6 @@ export async function startPhaserGame(): Promise<unknown> {
       sceneConfig?: unknown;
     };
 
-  const TitleScene =
-    createTitleSceneClass(
-      SceneBase,
-    );
-
   const BattlefieldScene =
     createTriptychBattlefieldSceneClass(
       SceneBase,
@@ -100,15 +93,7 @@ export async function startPhaserGame(): Promise<unknown> {
     BattlefieldScene,
   );
 
-  const config: PhaserGameConfigLike = {
-    ...baseConfig,
-    scene: [
-      TitleScene,
-      BattlefieldScene,
-    ],
-  };
-
   return new Phaser.Game(
-    config as Phaser.Types.Core.GameConfig,
+    baseConfig as Phaser.Types.Core.GameConfig,
   );
 }

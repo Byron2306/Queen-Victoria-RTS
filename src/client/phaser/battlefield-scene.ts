@@ -1,3 +1,4 @@
+import { OrderPlayback } from '../render/order-playback';
 import {
   executeShadowReadyDeployments,
   executeShadowStrategicEconomy,
@@ -41,6 +42,9 @@ export class BattlefieldSceneController {
     this.runtime = runtime;
   }
 
+  readonly playback = new OrderPlayback();
+  get displayWorld(): WorldState { return this.playback.world ?? this.world; }
+
   get world(): WorldState {
     return this.runtime.world;
   }
@@ -48,6 +52,7 @@ export class BattlefieldSceneController {
   update(
     deltaMs: number,
   ): RuntimeAdvanceResult {
+    this.playback.advance(deltaMs);
     return this.runtime.advance(
       deltaMs,
     );
@@ -72,6 +77,7 @@ export class BattlefieldSceneController {
   }
 
   endTurn(): void {
+    if (this.playback.cue) return;
     let world =
       this.runtime.world;
 
@@ -115,6 +121,7 @@ export class BattlefieldSceneController {
           world,
           'victoria',
         ),
+        this.playback.record,
       );
 
     world =
@@ -140,6 +147,7 @@ export class BattlefieldSceneController {
         ),
     };
 
+    this.playback.shadow(world);
     const shadowReady =
       executeShadowReadyDeployments(
         world,
@@ -189,6 +197,7 @@ export class BattlefieldSceneController {
           world,
           'obsidian',
         ),
+        this.playback.record,
       );
 
     world =

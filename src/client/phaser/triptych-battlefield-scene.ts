@@ -123,7 +123,7 @@ export function createTriptychBattlefieldSceneClass<
       const height = Number(scene.scale?.height) || 900;
       const layout = createResponsiveBattlefieldLayout(width, height);
       const runtime = createBattlefieldSceneRuntime(
-        this.controller.world,
+        this.controller.displayWorld,
         this.selectedUnitId,
         layout.projection,
       );
@@ -138,14 +138,14 @@ export function createTriptychBattlefieldSceneClass<
      * render model's exact tile centre; this method changes only sprite origin,
      * size, and facing, preserving movement interpolation.
      */
-    private enforceTriptychUnitPresentation(): void {
+    private enforceTriptychUnitPresentation() {
       const { layout, runtime } = this.currentPresentationRuntime();
-      const boardHeight = this.controller.world.height;
+      const boardHeight = this.controller.displayWorld.height;
       const cellHeight = layout.boardRender.height / boardHeight;
 
       for (const unit of runtime.frame.units) {
         const sprite = (this.unitSprites as Map<string, any>).get(unit.id);
-        const worldUnit = this.controller.world.units[unit.id];
+        const worldUnit = this.controller.displayWorld.units[unit.id];
         if (!sprite || !worldUnit) continue;
 
         const visualHeight = unitVisualHeightForRank({
@@ -156,7 +156,7 @@ export function createTriptychBattlefieldSceneClass<
         const rawWidth = Number(sprite.width) || visualHeight;
         const rawHeight = Number(sprite.height) || visualHeight;
         const footprint = unitDisplaySize(rawWidth, rawHeight, visualHeight,
-          tilePolygon(worldUnit.position, layout.projection, topologyForWorld(this.controller.world).id));
+          tilePolygon(worldUnit.position, layout.projection, topologyForWorld(this.controller.displayWorld).id));
 
         sprite
           .setOrigin?.(UNIT_SPRITE_ORIGIN.x, UNIT_SPRITE_ORIGIN.y)
@@ -164,8 +164,9 @@ export function createTriptychBattlefieldSceneClass<
 
         const scaleX = Math.abs(Number(sprite.scaleX) || 1);
         const scaleY = Math.abs(Number(sprite.scaleY) || 1);
-        sprite.setScale?.(scaleX * unit.scaleX, scaleY);
+        sprite.setScale?.(scaleX * (sprite.poseFacing ?? unit.scaleX), scaleY);
       }
+      return runtime.frame.units;
     }
 
     private refreshIntelligenceFrontier(force = false): void {
@@ -198,7 +199,7 @@ export function createTriptychBattlefieldSceneClass<
       }
 
       for (const visual of visuals) {
-        const points = tilePolygon(visual.cell, layout.projection, topologyForWorld(this.controller.world).id);
+        const points = tilePolygon(visual.cell, layout.projection, topologyForWorld(this.controller.displayWorld).id);
         const center = points.reduce(
           (sum, point) => ({
             x: sum.x + point.x / points.length,
@@ -218,6 +219,7 @@ export function createTriptychBattlefieldSceneClass<
           visual.alpha,
         );
 
+        marker?.setOrigin?.(0, 0);
         marker
           ?.setStrokeStyle?.(
             1,
@@ -236,7 +238,7 @@ export function createTriptychBattlefieldSceneClass<
       const ghosts = createGhostContactVisuals(
         runtime.presented,
         layout.projection,
-        topologyForWorld(this.controller.world).id,
+        topologyForWorld(this.controller.displayWorld).id,
       );
       const camera = getBattlefieldCameraState();
       const fingerprint = [
@@ -273,6 +275,7 @@ export function createTriptychBattlefieldSceneClass<
           ghost.opacity,
         );
 
+        marker?.setOrigin?.(0.5);
         marker
           ?.setStrokeStyle?.(2, 0xd8ccef, 0.7)
           ?.setDepth?.(ghost.depth);
@@ -309,7 +312,7 @@ export function createTriptychBattlefieldSceneClass<
       const height = Number(scene.scale?.height) || 900;
       const layout = createResponsiveBattlefieldLayout(width, height);
       const overlay = createTriptychStrategicOverlay(
-        scene.controller.world,
+        scene.controller.displayWorld,
         layout.projection,
       );
       const camera = getBattlefieldCameraState();
@@ -335,7 +338,7 @@ export function createTriptychBattlefieldSceneClass<
       for (const label of legacyLabels) label?.setVisible?.(false);
 
       if (!scene.add?.image) return;
-      const tileWidth = layout.boardRender.width / scene.controller.world.width;
+      const tileWidth = layout.boardRender.width / scene.controller.displayWorld.width;
 
       for (const banner of overlay.banners) {
         const art = bannerArtPresentation(banner.faction, tileWidth);
@@ -394,7 +397,7 @@ export function createTriptychBattlefieldSceneClass<
       const height = Number(scene.scale?.height) || 900;
       const layout = createResponsiveBattlefieldLayout(width, height);
       const runtime = createBattlefieldSceneRuntime(
-        scene.controller.world,
+        scene.controller.displayWorld,
         scene.selectedUnitId,
         layout.projection,
       );
@@ -418,7 +421,7 @@ export function createTriptychBattlefieldSceneClass<
       }
       scene.royalNodeSprites = [];
 
-      const tileWidth = layout.boardRender.width / scene.controller.world.width;
+      const tileWidth = layout.boardRender.width / scene.controller.displayWorld.width;
 
       for (const node of runtime.frame.nodes) {
         const art = nodeArtPresentation(
@@ -427,7 +430,8 @@ export function createTriptychBattlefieldSceneClass<
           node.contested,
           tileWidth,
         );
-        const groundY = node.y + art.displayWidth * 0.18;
+        const size = Math.min(art.displayWidth, tileWidth * (node.kind === 'crown' ? .72 : .48));
+        const groundY = node.y + size * 0.18;
 
         if (node.contested && node.kind === 'crown') {
           const contestedFloor = scene.add.image(
@@ -437,7 +441,7 @@ export function createTriptychBattlefieldSceneClass<
           );
           contestedFloor
             ?.setOrigin?.(0.5, 0.5)
-            ?.setDisplaySize?.(art.displayWidth * 1.15, art.displayWidth * 0.38)
+            ?.setDisplaySize?.(size * 1.15, size * 0.38)
             ?.setAlpha?.(0.84)
             ?.setDepth?.(42);
           scene.royalNodeSprites.push(contestedFloor);
@@ -452,7 +456,8 @@ export function createTriptychBattlefieldSceneClass<
         );
         sprite
           ?.setOrigin?.(art.origin.x, art.origin.y)
-          ?.setDisplaySize?.(art.displayWidth, art.displayHeight)
+          ?.setDisplaySize?.(size * sprite.width / art.crop.width, size * sprite.height / art.crop.width)
+          ?.setOrigin?.((art.crop.x + art.crop.width / 2) / sprite.width, (art.crop.y + art.crop.height) / sprite.height)
           ?.setDepth?.(45);
         scene.royalNodeSprites.push(sprite);
       }
@@ -471,8 +476,31 @@ export function createTriptychBattlefieldSceneClass<
       );
     }
 
+    private floor: any;
+    private drawFloor(): void {
+      const scene = this as any;
+      if (!scene.add?.graphics) return;
+      const {layout} = this.currentPresentationRuntime();
+      const topology = topologyForWorld(scene.controller.displayWorld);
+      scene.boardSprite?.setPosition(scene.scale.width / 2, scene.scale.height / 2)
+        .setDisplaySize(scene.scale.width, scene.scale.height).setAlpha(.73);
+      const floor = this.floor ??= scene.add.graphics().setDepth(1);
+      floor.clear();
+      for (const cell of topology.allPlayableCells()) {
+        const points = tilePolygon(cell, layout.projection, topology.id);
+        const dark = (cell.x + cell.y) % 2;
+        floor.fillStyle(dark ? 0x504657 : 0xc5af88, 1);
+        floor.fillPoints(points, true);
+        floor.lineStyle(1, 0x241c26, .9);
+        floor.strokePoints(points, true);
+        floor.lineStyle(1, 0xffdc92, .52);
+        floor.lineBetween(points[0]!.x, points[0]!.y, points[3]!.x, points[3]!.y);
+      }
+    }
+
     layoutBattlefield(): void {
       super.layoutBattlefield();
+      this.drawFloor();
 
       if (this.triptychPresentationReady) {
         this.enforceTriptychUnitPresentation();
@@ -481,6 +509,12 @@ export function createTriptychBattlefieldSceneClass<
     }
 
     create(): void {
+      const viewport = (this as any).scale;
+      if (viewport?.height <= 550) {
+        const {board} = createResponsiveBattlefieldLayout(viewport.width, viewport.height);
+        zoomStoredBattlefieldCamera(Math.min(1.55, board.height / (viewport.width * .15)));
+        panStoredBattlefieldCamera({x:0, y:board.height * .12});
+      }
       super.create();
 
       this.triptychPresentationReady = true;
@@ -516,6 +550,7 @@ export function createTriptychBattlefieldSceneClass<
           if (Number.isFinite(x) && Number.isFinite(y)) {
             const { layout } = this.currentPresentationRuntime();
             if (y < layout.board.y || y >= layout.hud.y) return;
+            if ((this as any).ignoreTap) return;
             this.cameraDragPoint = { x, y };
 
             publishLiveDebug(
@@ -618,12 +653,12 @@ export function createTriptychBattlefieldSceneClass<
       }
 
       super.update(time, delta);
-      this.enforceTriptychUnitPresentation();
+      const visible = this.enforceTriptychUnitPresentation();
       this.refreshBattlefieldIntelligence();
       this.refreshBannerSprites();
 
       const liveUnitIds = new Set<string>(
-        Object.keys(this.controller.world.units),
+        visible.map(unit => unit.id),
       );
 
       removeStaleUnitSprites(
