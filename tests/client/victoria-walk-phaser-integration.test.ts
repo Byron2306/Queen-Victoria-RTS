@@ -8,20 +8,20 @@ import { createWorld } from '../../src/sim';
 import { resolveCommittedOrders } from '../../src/sim/resolve-orders';
 
 describe('animated battlefield', () => {
-  it('loads the four sprite sheets without requesting nonexistent loose walk files', () => {
+  it('loads the twelve miniature sheets and the feature sprite sheets without requesting nonexistent loose walk files', () => {
     const sheets: string[] = [];
     const Scene = createBattlefieldSceneClass(class {
       load = {
         spritesheet(key:string, url:string, size:unknown) {
           expect(url).toContain(key + '.webp');
-          expect(size).toEqual({frameWidth:96,frameHeight:96});
+          const span=key==='features'?96:128; expect(size).toEqual({frameWidth:span,frameHeight:span});
           sheets.push(key);
         },
         image(_key:string,url:string) { expect(url).not.toContain('victoria-walk'); },
       };
     });
     new Scene().preload();
-    expect(sheets).toEqual(['royal','shadow','heavy','features']);
+    expect(new Set(sheets).size).toBe(13); expect(sheets).toContain('obsidian-knight');
   });
 
   it('keeps a committed walk in progress and ignores double commits until playback ends', () => {
@@ -38,12 +38,12 @@ describe('animated battlefield', () => {
       controller.update(100);
       frames.add(unitPose(queen,controller.playback,BATTLEFIELD_PROJECTION).frame);
     }
-    expect(frames.size).toBe(4);
+    expect(frames.size).toBe(7);
     controller.update(100);
     expect(controller.playback.cue?.label).toBe('Shadow turn');
     for (let i=0;i<200;i++) controller.update(100);
     expect(controller.displayWorld).toBe(result);
-    expect(unitPose(queen,controller.playback,BATTLEFIELD_PROJECTION).frame).toBe(24);
+    expect(unitPose(queen,controller.playback,BATTLEFIELD_PROJECTION).frame).toBe(0);
   });
 
   it('delays Shadow damage to contact and keeps a fallen unit until the last frame', () => {
@@ -61,9 +61,9 @@ describe('animated battlefield', () => {
     expect(playback.world?.combat.v?.health).toBe(1);
     playback.advance(50);
     expect(playback.world?.combat.v?.health).toBe(0);
-    expect(unitPose(before.units.v!,playback,BATTLEFIELD_PROJECTION).frame).toBe(6);
+    expect(unitPose(before.units.v!,playback,BATTLEFIELD_PROJECTION).frame).toBe(32);
     for(let i=0;i<3;i++) playback.advance(100);
-    expect(unitPose(before.units.v!,playback,BATTLEFIELD_PROJECTION).frame).toBe(7);
+    expect(unitPose(before.units.v!,playback,BATTLEFIELD_PROJECTION).frame).toBe(36);
     for(let i=0;i<5;i++) playback.advance(100);
     expect(playback.cue).toBeUndefined();
   });

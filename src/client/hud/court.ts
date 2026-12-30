@@ -1,3 +1,4 @@
+import { assetUrl } from '../assets/base-url';
 import { identity, type RecordEntry } from '../session/company';
 import { cameo } from '../render/company-lines';
 import { fieldAudio } from '../render/field-audio';
@@ -27,7 +28,8 @@ export function court(awards:RecordEntry[],letter?:string) {
       const label=add(row,'div','');
       add(label,'strong',soldier.name+' · '+r.rank);
       add(label,'small',r.medals!.join('  ◆  '));
-      add(row,'span','✦','insignia');
+      const salute=add(row,'span','','salute');
+      salute.style.backgroundImage='url("'+assetUrl('assets/units/living/victoria-'+r.kind+'.webp')+'")';
     }
     fieldAudio.scene(['crown']);
     void fieldAudio.play('clang',.45,1.2);

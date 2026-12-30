@@ -52,7 +52,7 @@ it('synchronizes rook recoil with launch and lands the hit on the clang',()=>{
   expect(soundTrack(cue).beats.find(b=>b.sound==='clang')?.at).toBe(cue.impact);
 });
 
-it('uses all four horse frames per stride and returns its hooves to the destination',()=>{
+it('uses all eight horse frames per stride and returns its hooves to the destination',()=>{
   const {before}=duel('knight');
   const unit=before.units.v!;
   const dest={x:6,y:18};
@@ -63,8 +63,63 @@ it('uses all four horse frames per stride and returns its hooves to the destinat
     playback.elapsed=ms;
     return unitPose(unit,playback,projection);
   };
-  expect([0,60,120,180].map(t=>pose(t).frame)).toEqual([8,9,10,11]);
+  expect([0,30,60,90,120,150,180,210].map(t=>pose(t).frame)).toEqual([8,9,10,11,12,13,14,15]);
   expect(pose(120).lift).toBeGreaterThan(0);
   expect(pose(240).lift).toBe(0);
   expect(pose(720).position).toEqual(tileCenter(dest,projection,'triptych-v2'));
+});
+
+it('uses the wounded gait at 35% health without changing the route or arrival time',()=>{
+  const {before}=duel('pawn');
+  const unit=before.units.v!;
+  const destination={x:4,y:18};
+  const playback=new OrderPlayback();
+  playback.record(before,{...before,units:{...before.units,v:{...unit,position:destination}}},
+    {kind:'move',destination,unitId:'v',faction:'victoria',orderId:'march',issuedRound:1,commandCost:1},[]);
+  const frame=(hp:number)=>unitPose(unit,playback,projection,0,false,hp);
+  playback.elapsed=90;
+  expect(frame(21).frame).toBe(50);
+  expect(frame(22).frame).toBe(10);
+  expect(frame(21).lift).toBeLessThan(frame(22).lift);
+  playback.elapsed=720;
+  expect(frame(21).position).toEqual(frame(22).position);
+  expect(frame(21).frame).toBe(30);
+});
+
+it('plays victory only for the winning side and replays it without changing health',()=>{
+  const {before}=duel('queen');
+  const playback=new OrderPlayback();
+  playback.celebrate(before,'obsidian');
+  const pose=(id:string)=>unitPose(before.units[id]!,playback,projection);
+  playback.elapsed=1200;
+  expect(pose('o').frame).toBe(47);
+  expect(pose('v').frame).toBe(0);
+  for(let i=0;i<3;i++) playback.advance(100);
+  playback.replay();
+  expect(pose('o').frame).toBe(40);
+  expect(playback.world).toBe(before);
+});
+
+it('runs a full clash and collapse for each class without invalid atlas coordinates',()=>{
+  for (const kind of ['king','queen','bishop','knight','rook','pawn'] as const) {
+    const before=duel(kind).playback.cue!.before;
+    const playback=new OrderPlayback();
+    const units={...before.units};
+    delete units.o;
+    playback.record(before,{...before,units},
+      {kind:'attack',unitId:'v',targetUnitId:'o',faction:'victoria',orderId:'kill',issuedRound:1,commandCost:1},
+      [{type:'unit.damaged',tick:0,unitId:'o',damage:9,healthBefore:9,healthAfter:0}]);
+    const frames=new Set<number>();
+    const fallen=new Set<number>();
+    for (let ms=0;ms<1550;ms+=10) {
+      playback.elapsed=ms;
+      frames.add(unitPose(before.units.v!,playback,projection).frame);
+      fallen.add(unitPose(before.units.o!,playback,projection).frame);
+    }
+    for(let i=0;i<8;i++){
+      expect(frames.has(16+i),kind+" strike "+i+" "+[...frames]).toBe(true);
+      expect(fallen.has(32+i),kind+" fall "+i+" "+[...fallen]).toBe(true);
+      expect(frames.has(40+i),kind+" salute "+i+" "+[...frames]).toBe(true);
+    }
+  }
 });

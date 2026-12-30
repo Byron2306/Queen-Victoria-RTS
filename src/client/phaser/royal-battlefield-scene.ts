@@ -1101,7 +1101,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         showGuide({title:'Take the beacons',lines:[
           'Start with 10 Crown. Buy a pawn immediately or save for powers. Tap Crown for income and costs. Tap Speed during turns, or Replay afterwards.',
           'Tap Orders at the top for War council. Preview damage, check visible threats, reorder or remove commands and read the last round.',
-          'Friends form after three rounds within two squares. Sworn companions share six watches. Select a soldier to mark their friend in teal. Army lists decorations.',
+          'Friends form after three rounds within two squares. Sworn companions share six watches. Select a soldier to mark their friend in teal. Army lists decorations. Open Parade ground there to preview both armies.',
           'Victoria awards medals at 2, 5, 9 and 14 kills and ribbons for victories. Weather changes every two rounds without changing combat.',
           'In campaign, the Shadow King remembers losses, observed works and beacon captures. Read his letters in Mission.',
           'Army opens your service records. Tap a name for memories and voice lines. The Roll of honour lists the fallen. Veterans leave keepsakes with a nearby survivor.',
@@ -1315,6 +1315,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const place=campaign?chapters[campaign.chapter]!.title:'Skirmish';
       const previous=this.company;
       const victory=campaign?wonChapter(campaign.chapter,after):after.match.victor==='victoria';
+      const winner=victory?'victoria':after.match.victor;
+      if (winner) this.controller.playback.celebrate(after,winner);
       this.company=chronicle(this.company,before,after,place,self.controller.playback.casualties,victory);
       const past=this.legacy;
       this.priorScars=past.scars;

@@ -13,7 +13,11 @@ export function soundTrack(cue:Cue) {
   const unit = cue.actor ? cue.before.units[cue.actor] : undefined;
   const {action,impact} = cue;
   let line:Line|undefined;
-  if (action==='move') {
+  if (cue.celebration) {
+    beat(0,'cloth',.55,1.04);
+    beat(395,'clang',.5,1.22);
+    beat(830,'clang',.4,1.5);
+  } else if (action==='move') {
     const {count,period,mounted}=gait(unit?.kind??'pawn',cue.impact);
     for(let i=0;i<count;i++) {
       const t=i*period;

@@ -18,6 +18,7 @@ export interface Cue {
   faction?: TacticalOrder['faction'];
   banners?: readonly {x:number;y:number}[];
   summary?: boolean;
+  celebration?: WorldState['match']['victor'];
   label: string;
   duration: number;
   impact: number;
@@ -158,6 +159,11 @@ export class OrderPlayback {
     if (messages.length) this.queue.push({summary:true, banners:flipped, highlight:[...claimed,...flipped.filter(t=>!claimed.includes(t))], before:snapshot, after, duration:1100, impact:0,
       label:messages.join(' · ')});
     if (this.ledger.length) this.report.push(this.ledger.join(' · '));
+  }
+
+  celebrate(world:WorldState,winner:NonNullable<WorldState['match']['victor']>) {
+    this.queue.push({before:world,after:world,celebration:winner,duration:1440,impact:0,
+      label:winner==='victoria'?'For the Crown!':'The Shadow host triumphs'});
   }
 
   shadow(world: WorldState) {

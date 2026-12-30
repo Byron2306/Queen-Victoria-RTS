@@ -293,12 +293,8 @@ body > .weather:is(.storm,.mist,.torchlight) {
   display:flex; align-items:center; gap:14px; padding:10px; margin:6px 0;
   background:linear-gradient(95deg,#1009179c,#6220335e); text-align:left; border-left:2px solid #f5bf63;
 }
-.court .insignia { margin-left:auto; color:#ffdb84; font-size:30px; text-shadow:0 0 13px #ff9c38; }
 .court button { display:block; margin:13px auto 0; }
-@media (prefers-reduced-motion:no-preference) {
-  .court .insignia { animation:investiture 1s ease-out; }
-  @keyframes investiture { from {transform:translateY(-16px) rotate(-90deg) scale(1.8);opacity:0} }
-}
+
 .court.missive { background:radial-gradient(ellipse at top,#493162,#171023 75%); border-color:#be9ce4; }
 .court.missive h2 { color:#e2c5ff; }
 .court.missive p { line-height:1.65; }
@@ -310,4 +306,28 @@ body > .weather:is(.storm,.mist,.torchlight) {
   .court .company-face { width:36px; height:36px; }
   .court p { margin:6px 0; }
   .court button { margin-top:7px; }
+}
+
+.court .salute {
+  flex:none; margin-left:auto; width:60px; height:60px;
+  background-size:800% 700%; background-position:100% 83.333333%;
+  filter:drop-shadow(0 2px 4px #09050c);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .court .salute { animation:royal-salute 1.3s steps(7,end) both; }
+  @keyframes royal-salute { from { background-position-x:0; } to { background-position-x:100%; } }
+}
+.parade { width:min(90vw,780px); text-align:center; max-height:88dvh; padding:10px 12px; }
+.parade h2 { margin:2px 0 8px; }
+.parade section { display:grid; grid-template-columns:repeat(6,1fr); clear:both; }
+.parade figure { margin:0; padding:3px; background:linear-gradient(#31141a,#703434); }
+.parade figure.obsidian { background:linear-gradient(#201830,#483365); }
+.parade figure span { display:block; margin:auto; width:min(13vw,20dvh,112px); aspect-ratio:1; background-size:800% 700%; }
+.parade figcaption { color:#ffe8ba; font-size:12px; text-transform:capitalize; }
+.parade nav { margin-top:6px; }
+.parade button { padding:6px 10px; }
+.parade button[aria-pressed=true] { color:#281421; background:#ffcd75; }
+@media (max-width:570px) {
+  .parade section { grid-template-columns:repeat(3,1fr); }
+  .parade figure span { width:min(24vw,12dvh); }
 }

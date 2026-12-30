@@ -1,3 +1,4 @@
+import { UNIT_COMBAT_PROFILES } from '../../sim/combat';
 import { tileCenter, tilePolygon, type BoardProjection, type ScreenPoint } from '../board/projection';
 import { topologyForWorld } from '../../sim/territory';
 import type { UnitState } from '../../sim/types';
@@ -14,26 +15,32 @@ export function gait(kind:UnitState['kind'],span:number) {
   return {mounted,count,period:span/count};
 }
 
-// The ground point stays separate from vertical lift so the shadow never jumps.
-export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardProjection,clock=0,selected=false) {
+export const miniatureSheets=['victoria','obsidian'].flatMap(side=>
+  ['pawn','knight','bishop','queen','rook','king'].map(kind=>side+'-'+kind));
+export const clips={watch:0,travel:8,strike:16,wound:24,fall:32,salute:40,limp:48} as const;
+
+export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardProjection,clock=0,selected=false,hp?:number) {
   const shadow=unit.faction==='obsidian';
   const kind=unit.kind;
   const heavy=kind==='king'||kind==='rook';
-  const sheet=heavy?'heavy':shadow?'shadow':'royal';
-  const row=heavy?Number(shadow)*2+Number(kind==='king'):['pawn','knight','bishop','queen'].indexOf(kind);
+  const sheet=unit.faction+'-'+kind;
   const {cue,elapsed}=playback;
+  const health=hp??cue?.before.combat[unit.id]?.health??Infinity;
+  const injured=health<=UNIT_COMBAT_PROFILES[kind].maxHealth*.35;
+  const offset=unit.id.charCodeAt(unit.id.length-1)*31+kind.charCodeAt(0)*83;
   let column=0, alpha=1, facing=shadow?-1:1, angle=0, lift=0, flash=0;
+  // Keep the shadow on the ground during a leap.
   let ground:ScreenPoint|null=null;
-  const pose=()=>({sheet,frame:row*8+column,alpha,facing,angle,lift,flash,
+  const pose=()=>({sheet,frame:column,alpha,facing,angle,lift,flash,
     position:ground?{x:ground.x,y:ground.y-lift}:null});
+  if (cue?.celebration===unit.faction) {
+    column=clips.salute+Math.min(7,Math.floor(Math.max(0,elapsed-offset%180)/135));
+    return pose();
+  }
   if (!cue || (cue.actor!==unit.id && cue.target!==unit.id)) {
-    if (clock) {
-      const offset=unit.id.charCodeAt(unit.id.length-1)*31+row*83;
-      const cycle=(clock+offset*17)%(kind==='knight'?2900:4400);
-      angle=Math.sin(clock*.002+offset)*(selected?1.7:.7);
-      if (selected && cycle<560) column=4;
-      else if (kind==='knight' && cycle<320) column=cycle<160?1:2;
-    }
+    const cycle=clock?Math.floor((clock+offset)/185)%8:0;
+    column=injured?clips.wound+5+Math.round(1-Math.cos(cycle*Math.PI/4)):clips.watch+cycle;
+    if (selected && clock && !injured && cycle===7) column=clips.strike+1;
     return pose();
   }
   const topology=topologyForWorld(cue.before).id;
@@ -56,13 +63,14 @@ export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardP
     const recoil=ease(age/96)*(dead?1:1-ease((age-96)/270));
     const push=recoil*size*(heavy ? .085 : .155);
     ground={x:from.x-push*dx/length,y:from.y-push*dy/length};
-    angle=-facing*recoil*(dead?20:10);
-    column=age<380?6:0;
-    if (dead && age>220) {
-      angle=facing*9*(1-ease((age-220)/145));
-      column=7;
-      alpha=clamp((cue.duration-elapsed)/270);
-    }
+    const wounded=(cue.after.combat[unit.id]?.health??0)<=UNIT_COMBAT_PROFILES[kind].maxHealth*.35;
+    column=dead?clips.fall+Math.min(7,Math.floor(age/71))
+      :age<440?clips.wound+Math.floor(age/55):wounded?clips.wound+6:clips.watch;
+    if (dead) alpha=clamp((cue.duration-elapsed)/180);
+    return pose();
+  }
+  if (cue.target && !cue.after.units[cue.target] && age>=335 && to.x===from.x && to.y===from.y) {
+    column=clips.salute+Math.min(7,Math.floor((age-335)/50));
     return pose();
   }
   const start=cue.damage?cue.impact+180:0;
@@ -76,7 +84,9 @@ export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardP
     ground={x:from.x+(to.x-from.x)*travel,y:from.y+(to.y-from.y)*travel};
     lift=size*(mounted ? .118 : heavy ? .032 : .057)*Math.sin(phase*Math.PI)**2;
     angle=facing*((mounted?4:heavy?1.8:2.6)*Math.sin(phase*2*Math.PI)+2*Math.sin(t*Math.PI));
-    column=t===1?0:Math.floor(stride*(mounted?4:2))%4;
+    const frame=Math.floor(stride*(mounted?8:4))%8;
+    column=t===1?(injured?clips.wound+6:clips.watch):(injured?clips.limp:clips.travel)+frame;
+    if (injured) lift*=.45;
     return pose();
   }
   if (cue.damage || cue.action==='siege' || cue.action==='ability') {
@@ -86,7 +96,9 @@ export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardP
     const drive=ease((elapsed-contact*.62)/(contact*.38));
     const recover=ease((elapsed-contact-85)/(cast?440:300));
     const thrust=(drive-.18*wind)*(1-recover);
-    column=elapsed<contact*.72?4:recover<.86?5:0;
+    column=elapsed<contact ? clips.strike+Math.floor(elapsed/contact*5)
+      : elapsed<contact+330 ? clips.strike+5+Math.floor((elapsed-contact)/110)
+      : injured ? clips.wound+6 : clips.watch;
     angle=facing*(drive*12-wind*6)*(1-recover);
     if (cast) {
       const kick=Math.sin(Math.PI*clamp((elapsed-contact)/240));

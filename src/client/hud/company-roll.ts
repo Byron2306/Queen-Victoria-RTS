@@ -1,3 +1,4 @@
+import { parade } from './parade';
 import type { WorldState } from '../../sim/types';
 import { identity, muster, type Company } from '../session/company';
 import { cameo, type ArmyLine } from '../render/company-lines';
@@ -17,6 +18,7 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
   close.className='dismiss';
   close.onclick=()=>panel.close();
   add(panel,'h2','The Queen’s Company');
+  add(panel,'button','Parade ground').onclick=parade;
   const production=world.production;
   add(panel,'p','Queued · '+(production.queues.victoria.map(q=>q.unitKind).join(', ')||'none')+
     '   /   Ready · '+(production.ready.victoria.map(q=>q.unitKind).join(', ')||'none'));

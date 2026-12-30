@@ -29,7 +29,7 @@ import {
 import {
   UnitMotionTracker,
 } from '../render/unit-motion-tracker';
-import { unitPose } from '../render/unit-pose';
+import { miniatureSheets, unitPose } from '../render/unit-pose';
 import { inPromotionZone, PROMOTION_COST } from '../../sim/promotion';
 import {
   createResponsiveBattlefieldLayout,
@@ -212,9 +212,9 @@ export function createBattlefieldSceneClass<
         );
 
       scene.load.image(runtime.frame.board.textureKey, assetUrl('assets/battlefield/citadel.webp'));
-      for (const key of ['royal', 'shadow', 'heavy', 'features']) {
-        scene.load.spritesheet(key, assetUrl('assets/units/' + key + '.webp'),
-          { frameWidth: 96, frameHeight: 96 });
+      scene.load.spritesheet('features',assetUrl('assets/units/features.webp'),{frameWidth:96,frameHeight:96});
+      for (const key of miniatureSheets) {
+        scene.load.spritesheet(key,assetUrl('assets/units/living/'+key+'.webp'),{frameWidth:128,frameHeight:128});
       }
 
       scene.load.image(
@@ -1349,7 +1349,8 @@ export function createBattlefieldSceneClass<
         liveUnitIds.add(unit.id);
 
         const pose = unitPose(this.controller.displayWorld.units[unit.id]!,
-          this.controller.playback, layout.projection, scene.reducedMotion?0:time, this.selectedUnitId===unit.id);
+          this.controller.playback, layout.projection, scene.reducedMotion?0:time, this.selectedUnitId===unit.id,
+          this.controller.displayWorld.combat[unit.id]?.health);
         let sprite = this.unitSprites.get(unit.id);
         if (!sprite) {
           if (!scene.add?.image) continue;
