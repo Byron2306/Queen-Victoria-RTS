@@ -1,3 +1,4 @@
+import { cameo, words, type ArmyLine } from './company-lines';
 import { dialogue, speaker, type Line } from './royal-dialogue';
 
 function portrait(line:Line) {
@@ -47,6 +48,19 @@ export class Speakers {
     panel.onclose = ()=>panel.remove();
     document.body.append(panel);
     panel.showModal();
+  }
+
+  troop({soldier,take}:ArmyLine) {
+    this.clear();
+    const caption=this.caption=document.createElement('div');
+    caption.className='royal-caption queen';
+    caption.setAttribute('role','status');
+    const name=document.createElement('strong');
+    name.textContent=soldier.name;
+    const text=document.createElement('span');
+    text.append(name,words[soldier.voice]![take]!);
+    caption.append(cameo(soldier),text);
+    this.dock();
   }
 
   show(line:Line) {

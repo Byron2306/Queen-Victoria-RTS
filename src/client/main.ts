@@ -111,7 +111,7 @@ musicToggle?.addEventListener('click', async () => {
 
 document.getElementById('credits')!.onclick = () => showGuide({title:'Queen Victoria RTS',lines:[
   'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
-  'Victoria, the Shadow King and battlefield sounds created with OpenAI Sound.',
+  'Victoria, the Shadow King, the royal company and battlefield sounds created with OpenAI Sound.',
   'Royal campaign art created with OpenAI image generation.',
 ]})
 const campaignButton = document.getElementById('campaign')!

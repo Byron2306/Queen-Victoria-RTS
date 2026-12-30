@@ -1,3 +1,4 @@
+import { member } from '../session/company';
 import type Phaser from 'phaser';
 import { topologyForWorld } from '../../sim/territory';
 import { tileCenter, type BoardProjection, type ScreenPoint } from '../board/projection';
@@ -52,7 +53,10 @@ export class CueSounds {
   begin(cue:Cue, replay:boolean) {
     this.current = soundTrack(cue);
     this.next = 0;
-    if (!replay && this.current.line) void fieldAudio.say(this.current.line);
+    if (replay || !this.current.line) return;
+    const soldier=cue.actor && member(cue.before.units[cue.actor]);
+    if (soldier) fieldAudio.troop({soldier,take:cue.action==='move'?2:1});
+    else fieldAudio.say(this.current.line);
   }
   tick(elapsed:number) {
     const beats = this.current?.beats;

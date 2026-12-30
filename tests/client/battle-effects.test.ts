@@ -9,7 +9,7 @@ it('plays pairs of hoofbeats once per stride and repeats only foley in replay',(
   const actor = Object.values(before.units).find(u=>u.kind==='knight' && u.faction==='victoria')!.id;
   const cue = {before,after:before,actor,faction:'victoria',action:'move',duration:770,impact:720,label:''} as const;
   const play = vi.spyOn(fieldAudio,'play').mockResolvedValue();
-  const say = vi.spyOn(fieldAudio,'say').mockResolvedValue();
+  const say = vi.spyOn(fieldAudio,'troop').mockImplementation(()=>{});
   try {
     const track = new CueSounds();
     for (const replay of [false,true]) {
@@ -18,6 +18,7 @@ it('plays pairs of hoofbeats once per stride and repeats only foley in replay',(
     }
     expect(play.mock.calls.map(b=>b[0])).toEqual(Array(12).fill('hoof'));
     expect(say).toHaveBeenCalledTimes(1);
+    expect(say.mock.calls[0]?.[0]).toMatchObject({take:2,soldier:{id:actor}});
     expect(soundTrack({...cue,action:'attack'}).beats.at(-1)).toMatchObject({at:720,sound:'clang'});
   } finally { vi.restoreAllMocks(); }
 });

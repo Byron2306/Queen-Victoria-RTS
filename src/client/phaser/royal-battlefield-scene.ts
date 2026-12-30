@@ -1,3 +1,5 @@
+import { showRoll } from '../hud/company-roll';
+import { chronicle, member, identity, muster, type Company } from '../session/company';
 import { setClimate, showOpening } from '../render/chapter-opening';
 import { BattleStory } from '../render/royal-dialogue';
 import { fieldAudio } from '../render/field-audio';
@@ -128,10 +130,18 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       for (const [key, path] of images) self.load.image(key, assetUrl(path));
     }
 
+    private company:Company = {};
+    private recalled = new Set<string>();
+    private memorialPlayed = false;
     private narrative = new BattleStory(campaign?.chapter);
 
     create(): void {
       super.create();
+      this.company = campaign?.company ?? muster(this.controller.world);
+      for (const u of Object.values(this.controller.world.units) as WorldState['units'][string][]) {
+        const soldier=member(u);
+        if (soldier) fieldAudio.prepareVoice(soldier.voice);
+      }
       const self = this as any;
       const width = Number(self.scale?.width) || 1600;
       const height = Number(self.scale?.height) || 1200;
@@ -180,6 +190,13 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
 
     selectUnit(unitId: string | null): void {
       super.selectUnit(unitId);
+      const soldier = unitId && member(this.controller.world.units[unitId]);
+      if (soldier && !this.controller.playback.cue) {
+        const record=this.company[soldier.id];
+        const remember=campaign && record?.battles.some(b=>b!==chapters[campaign!.chapter]!.title) && !this.recalled.has(soldier.id);
+        if (remember) this.recalled.add(soldier.id);
+        fieldAudio.troop({soldier,take:remember?3:0});
+      }
       this.lastProductionFeedback = null;
       this.refreshRoyalGuidance();
       this.redrawRoyalMoveMarkers();
@@ -791,6 +808,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     private enterChapter(next:Campaign) {
       this.objective=null;
       setCampaign(next);
+      this.company=next.company;
+      this.recalled.clear();
       this.controller.runtime.world=next.world;
       this.controller.runtime.commands.drainTactical();
       this.controller.playback.beginRound(next.world);
@@ -817,12 +836,13 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const last = run && run.chapter===chapters.length-1;
       const survivors = Object.values(world.units).filter(u=>u.faction==='victoria' && u.kind!=='queen' && u.kind!=='king');
       const actions = [{label:'Return to title',run:()=>location.reload()}];
-      if (run && won && !last) actions.unshift({label:'Next battle',run:()=>this.enterChapter(beginChapter(run.chapter+1,world))});
-      if (run && !won) actions.unshift({label:'Retry chapter',run:()=>this.enterChapter({...run,world:run.start})});
+      if (run && won && !last) actions.unshift({label:'Next battle',run:()=>this.enterChapter(beginChapter(run.chapter+1,world,this.company))});
+      if (run && !won) actions.unshift({label:'Retry chapter',run:()=>this.enterChapter({...run,world:run.start,company:run.openingCompany})});
 
       showGuide({story:true,required:true,title:won ? last ? 'Campaign complete' : 'Victory' : world.match.status==='draw'?'Draw':'Defeat',
         lines:[run ? chapters[run.chapter]!.title : 'Skirmish',survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
-          ...survivors.map(u=>u.kind+' · '+world.military[u.id]?.rank+' · '+world.military[u.id]?.kills+' kills'),
+          ...Object.values(this.company).filter(r=>r.lost).map(r=>'✦ '+identity(r.id).name+' · '+r.rank+' · fell at '+r.lost),
+          ...survivors.map(u=>identity(u.id).name+' · '+u.kind+' · '+world.military[u.id]?.rank+' · '+world.military[u.id]?.kills+' kills'),
           ...(saveFailed ? ['Browser storage unavailable. Progress is temporary.'] : [])],actions});
       if (run && (last || !won)) fieldAudio.scene(this.narrative.outcome(won),!won);
     }
@@ -935,6 +955,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           return;
         }
         runtime.world = refreshAllIntelligence(result.state);
+        fieldAudio.prepareVoice(identity('unit:'+ready.id).voice);
         this.selectUnit('unit:'+ready.id);
       } else {
         if (this.mode === 'repair') {
@@ -1008,6 +1029,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.guideButton ??= self.add.text(0,0,'How to play',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
         showGuide({title:'Take the beacons',lines:[
           'Start with 10 Crown. Buy a pawn immediately or save for powers. Tap Crown for income and costs. Tap Speed during turns, or Replay afterwards.',
+          'Army opens your service records. Tap a name for memories and voice lines. The Roll of honour lists the fallen. Veterans leave keepsakes with a nearby survivor.',
           'Tap either portrait for dialogue history. Tap a unit, then a highlighted square. Queue up to four orders and commit. Drag to pan. Army finds your pieces.',
           'End a round on neutral land sharing an edge with crimson territory to claim it. Or use Build & deploy → Annex. Crossing a tile does not claim it.',
           'Hold the 3×3 area around a beacon uncontested with a non-king. Own a square touching its centre by an edge. Minor nodes pay 1 Crown per round, Crown nodes pay 2.',
@@ -1032,14 +1054,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.guideButton.setPosition(6,board.y+46).setVisible(active);
       this.rosterButton ??= self.add.text(0,0,'Army',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
         const current = self.controller.world as WorldState;
-        const pieces = Object.values(current.units).filter(u=>u.faction==='victoria');
-        const queue = current.production.queues.victoria.map(q=>q.unitKind);
-        const reserves = current.production.ready.victoria.map(q=>q.unitKind);
-        showGuide({title:'Royal army · tap to locate',lines:[
-          'Queued · '+(queue.join(', ')||'none')+'   /   Ready · '+(reserves.join(', ')||'none'),
-          ...self.controller.playback.report,
-        ],actions:pieces.map(u=>({label:u.kind+' · '+current.military[u.id]?.rank+' · '+(current.military[u.id]?.kills??0)+' kills · '+current.combat[u.id]?.health+' HP · '+supplyText(current,u.id),
-          run:()=>{this.selectUnit(u.id);this.centre(u.position);}}))});
+        showRoll(current,this.company,campaign?chapters[campaign.chapter]!.title:"Skirmish",self.controller.playback.report,id=>{
+          this.selectUnit(id);
+          this.centre(current.units[id]!.position);
+        });
       }));
       this.rosterButton.setPosition(6,board.y+87).setVisible(active);
       const playback = this.controller.playback;
@@ -1119,6 +1137,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.updateTools();
       this.drawHealth();
       if (cue && cue !== this.previousCue) {
+        this.memorialPlayed=false;
         const replay = self.controller.playback.replaying;
         fieldAudio.scene(this.narrative.react(cue,replay));
         this.sounds.begin(cue,replay);
@@ -1161,7 +1180,14 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         }
       }
       if (cue?.target && elapsed >= cue.impact) {
-        const damage = cue.after.units[cue.target] ? '−' + cue.damage + ' HP' : 'Defeated';
+        const fallen = !cue.after.units[cue.target] && member(cue.before.units[cue.target]);
+        if (fallen && !this.memorialPlayed && !self.controller.playback.replaying) {
+          this.memorialPlayed=true;
+          const witnesses=Object.values(this.company).filter(r=>!r.lost && r.id!==fallen.id);
+          const witness=witnesses.find(r=>r.keepsake?.startsWith(fallen.name)) ?? witnesses.find(r=>r.kind==='pawn') ?? witnesses[0];
+          if (witness) fieldAudio.scene([{soldier:identity(witness.id),take:4}]);
+        }
+        const damage = fallen ? fallen.name+' fell' : cue.after.units[cue.target] ? '−' + cue.damage + ' HP' : 'Defeated';
         this.royalGuideInstruction.setText(cue.label + ' · ' + cue.before.units[cue.target].kind + ' ' + damage);
       }
       const target = cue?.target && self.unitSprites.get(cue.target);
@@ -1215,8 +1241,18 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.menuOpen = false;
       this.mode = null;
       this.objective=null;
+      const before=self.controller.world as WorldState;
       self.controller.endTurn();
-      checkpoint(self.controller.world);
+      const after=self.controller.world as WorldState;
+      const place=campaign?chapters[campaign.chapter]!.title:'Skirmish';
+      const previous=this.company;
+      this.company=chronicle(this.company,before,after,place,self.controller.playback.casualties);
+      for (const u of Object.values(before.units)) {
+        const record=this.company[u.id];
+        if (record?.keepsake && record.keepsake!==previous[u.id]?.keepsake) self.controller.playback.report.push(identity(u.id).name+' carries '+record.keepsake);
+        if (record?.lost) self.controller.playback.report.unshift('✦ '+identity(u.id).name+' · '+record.rank+' · '+record.kills+' kills · fallen');
+      }
+      checkpoint(after,this.company);
       self.refreshHudText?.();
       this.lastProductionFeedback = null;
       this.refreshRoyalGuidance();

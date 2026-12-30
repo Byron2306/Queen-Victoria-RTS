@@ -42,9 +42,11 @@ export class OrderPlayback {
     this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1;
   }
 
+  readonly casualties = new Map<string,WorldState>();
   readonly ledger: string[] = [];
   beginRound(world:WorldState) {
     this.lastRound = [];
+    this.casualties.clear();
     this.report.length = 0;
     this.ledger.length = 0;
     for (const q of world.production.queues.victoria) {
@@ -77,6 +79,7 @@ export class OrderPlayback {
         !createPresentedWorld(after, 'victoria').units.some(u => u.id === actor)) return;
     if (order.kind === 'reinforce') return;
     if (target && before.units[target]?.faction === 'victoria' && hit) {
+      if (!after.units[target]) this.casualties.set(target,before);
       const source = actor ? 'Shadow ' + before.units[actor]!.kind : 'unseen attacker';
       const victim = before.units[target]!.kind;
       const entry = victim + ' −' + hit.damage + ' HP · ' + source + ' · ' + hit.healthAfter + ' HP left';
@@ -130,6 +133,7 @@ export class OrderPlayback {
       const hp = before.combat[u.id]?.health ?? 0;
       const remaining = after.combat[u.id]?.health ?? 0;
       if (hp <= remaining) continue;
+      if (!remaining) this.casualties.set(u.id,before);
       const label = u.kind + ' · supply loss';
       const damage = Math.min(hp, SUPPLY_ATTRITION_DAMAGE);
       this.report.unshift(u.kind + (remaining ? ' −' + damage + ' HP' : ' lost') + ' · out of supply');

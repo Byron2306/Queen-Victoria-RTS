@@ -1,3 +1,4 @@
+import { muster, type Company } from './company';
 import { fortifyChapter } from './battlefields';
 import { createPhase6SkirmishWorld } from './skirmish';
 import { refreshAllIntelligence } from '../../sim/intelligence';
@@ -15,6 +16,8 @@ export const chapters = [
 ] as const;
 
 export interface Campaign {
+  company:Company;
+  openingCompany:Company;
   chapter:number;
   start:WorldState;
   world:WorldState;
@@ -26,7 +29,7 @@ export function wonChapter(chapter:number, world:WorldState) {
   return chapter===0 ? nodes.length>=1 : chapter===1 ? nodes.length>=2 && nodes.some(n=>n.kind==='crown') : nodes.length>=4;
 }
 
-export function beginChapter(chapter=0, prior?:WorldState): Campaign {
+export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company={}): Campaign {
   const scenario = chapters[chapter]!;
   let world = createPhase6SkirmishWorld();
   if (prior) {
@@ -55,7 +58,8 @@ export function beginChapter(chapter=0, prior?:WorldState): Campaign {
   }
   world = fortifyChapter(world,chapter);
   world = refreshAllIntelligence({...world,ai:{...world.ai,obsidian:{...world.ai.obsidian,profile:scenario.rival}}});
-  return {chapter,start:world,world};
+  const company=muster(world,priorCompany);
+  return {chapter,start:world,world,company,openingCompany:company};
 }
 
 const key='victoria.campaign.v1';
@@ -68,6 +72,8 @@ export function readCampaign():Campaign|null {
     for (const w of [data.start,data.world]) {
       if (w.width!==32 || w.height!==32 || !w.turn.round || !w.match || !w.production || !w.intelligence.byFaction.victoria) return null;
     }
+    data.openingCompany ??= muster(data.start);
+    data.company ??= muster(data.world);
     return data;
   } catch {return null;}
 }
@@ -76,6 +82,6 @@ export function setCampaign(next:Campaign) {
   try { localStorage.setItem(key,JSON.stringify(next)); saveFailed=false; }
   catch {saveFailed=true;}
 }
-export function checkpoint(world:WorldState) {
-  if (campaign && campaign.world!==world) setCampaign({...campaign,world});
+export function checkpoint(world:WorldState,company:Company) {
+  if (campaign && campaign.world!==world) setCampaign({...campaign,world,company});
 }

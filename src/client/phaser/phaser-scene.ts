@@ -1,3 +1,4 @@
+import { member } from '../session/company';
 import { campaign } from '../session/campaign';
 import { projectedIncome } from '../../sim/economy';
 import { powerNames } from '../hud/field-guide';
@@ -793,7 +794,7 @@ export function createBattlefieldSceneClass<
       }
       const selected = hud.selectedUnit;
       this.hudText.selectedName?.setText?.(selected
-        ? selected.id === 'victoria-queen' ? 'VICTORIA · QUEEN' : selected.kind.toUpperCase() + ' · ' + (this.controller.displayWorld.military[selected.id]?.rank ?? 'recruit')
+        ? selected.id === 'victoria-queen' ? 'VICTORIA · QUEEN' : (member(selected)?.name ?? selected.kind.toUpperCase()) + ' · ' + selected.kind
         : 'SELECT A UNIT');
       this.hudText.selectedHealth?.setText?.(selected
         ? `HP ${hud.selectedCombat?.health ?? 0}/${hud.selectedMaxHealth ?? 0}`
