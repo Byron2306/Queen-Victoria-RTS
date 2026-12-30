@@ -1,3 +1,5 @@
+import { campaign, chapters } from '../session/campaign';
+import { panorama } from '../render/chapter-opening';
 import { RoyalBoard } from '../render/royal-board';
 import { topologyForWorld } from '../../sim/territory';
 import { createRoyalBattlefieldSceneClass } from './royal-battlefield-scene';
@@ -469,6 +471,7 @@ export function createTriptychBattlefieldSceneClass<
     preload(): void {
       super.preload();
       const scene = this as any;
+      if (campaign) chapters.forEach((_,i)=>scene.load?.image?.('chapter-'+i,panorama(i)));
       scene.load?.image?.('royal-marble',assetUrl('assets/battlefield/marble.webp'));
       scene.load?.image?.('royal-lion',assetUrl('assets/battlefield/lion.webp'));
       scene.load?.image?.(
@@ -490,9 +493,14 @@ export function createTriptychBattlefieldSceneClass<
       const {layout, runtime} = this.currentPresentationRuntime();
       this.floorMemory = scene.controller.displayWorld.intelligence.byFaction.victoria;
       const topology = topologyForWorld(scene.controller.displayWorld);
-      scene.boardSprite?.setPosition(scene.scale.width / 2, scene.scale.height / 2)
+      const key = 'chapter-'+campaign?.chapter;
+      if (campaign && scene.textures?.exists?.(key)) {
+        const area = layout.board;
+        scene.boardSprite?.setTexture(key).setPosition(scene.scale.width/2,area.y+area.height/2)
+          .setDisplaySize(scene.scale.width,area.height).setAlpha(.81);
+      } else scene.boardSprite?.setPosition(scene.scale.width / 2, scene.scale.height / 2)
         .setDisplaySize(scene.scale.width, scene.scale.height).setAlpha(.73);
-      if (this.royalBoard.render(scene,runtime.presented.tiles,layout.projection,topology)) return;
+      if (this.royalBoard.render(scene,runtime.presented.tiles,layout.projection,topology,campaign?.chapter)) return;
       const floor = this.floor ??= scene.add.graphics().setDepth(1);
       floor.clear();
       for (const {cell,polarity} of runtime.presented.tiles) {

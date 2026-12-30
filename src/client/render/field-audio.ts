@@ -16,6 +16,7 @@ class FieldAudio {
   readonly speakers = new Speakers();
   private pending:Line[] = [];
   private talking = false;
+  private complete: (()=>void) | undefined;
   private timer?:number;
   enabled = true;
 
@@ -48,9 +49,10 @@ class FieldAudio {
     }
   }
 
-  scene(lines:readonly Line[], replace=false) {
+  scene(lines:readonly Line[], replace=false, complete?:()=>void) {
     if (typeof document==='undefined') return;
     if (replace) {
+      this.complete = complete;
       this.serial++;
       this.speech?.stop();
       delete this.speech;
@@ -72,7 +74,12 @@ class FieldAudio {
   private next() {
     const line = this.pending.shift();
     this.talking = !!line;
-    if (!line) return;
+    if (!line) {
+      const done = this.complete;
+      this.complete = undefined;
+      done?.();
+      return;
+    }
     this.quietUntil = performance.now()+4100;
     const token = ++this.serial;
     this.speakers.show(line);

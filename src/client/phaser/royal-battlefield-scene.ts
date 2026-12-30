@@ -1,3 +1,4 @@
+import { setClimate, showOpening } from '../render/chapter-opening';
 import { BattleStory } from '../render/royal-dialogue';
 import { fieldAudio } from '../render/field-audio';
 import { CueSounds, drawEffects } from '../render/battle-effects';
@@ -155,8 +156,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         strokeThickness: 3, align: 'center',
       }).setOrigin?.(0.5)?.setDepth?.(5200);
 
-      if (!campaign || !wonChapter(campaign.chapter,campaign.world))
-        fieldAudio.scene(this.narrative.intro(),true);
+      if (campaign) {
+        setClimate(campaign.chapter);
+        if (campaign.world===campaign.start) showOpening(campaign.chapter);
+      } else fieldAudio.scene(this.narrative.intro(),true);
       this.wireStrategicControls();
       this.tuneHudReadability();
       this.updatePlayback();
@@ -800,8 +803,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const mission = chapters[next.chapter]!;
       this.royalGuideInstruction.setText(mission.title);
       this.narrative = new BattleStory(next.chapter);
-      showGuide({story:true,title:mission.title,lines:[mission.goal,'Rival · '+mission.rival,'Your survivors are healed. Tap Mission to review your objective.']});
-      fieldAudio.scene(this.narrative.intro(),true);
+      setClimate(next.chapter);
+      showOpening(next.chapter);
     }
 
     private checkResult() {
@@ -996,6 +999,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
             'Defeat the Shadow King for immediate victory. Rival · '+mission.rival,
             saveFailed?'Saving unavailable on this browser.':'Autosaved after each commit. Leaving discards uncommitted changes.'],
             actions:[...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
+              {label:'Replay intro',run:()=>showOpening(campaign!.chapter)},
               {label:'Return to title',run:()=>location.reload()}]});
         }));
         this.missionButton.setPosition(width-80,board.y+46).setVisible(active)

@@ -89,7 +89,7 @@ function drawRail(ctx:Context,edges:Edge[],size:number,lion:Art,n:number) {
   ctx.restore();
 }
 
-function drawSlab(ctx:Context,atlas:Art,{points,frame}:Slab) {
+function drawSlab(ctx:Context,atlas:Art,{points,frame}:Slab, chapter?:number) {
   // The board is rotated in presentation. The top edge runs from 3 to 0.
   const [tr,br,bl,tl]=points as [ScreenPoint,ScreenPoint,ScreenPoint,ScreenPoint];
   const w=atlas.width/2,h=atlas.height/2;
@@ -108,6 +108,13 @@ function drawSlab(ctx:Context,atlas:Art,{points,frame}:Slab) {
   const bleed=Math.abs(top-bottom)/4+.25;
   ctx.drawImage(atlas,(frame%2)*w,Math.floor(frame/2)*h,w,h,
     -bleed,0,width+bleed*2,bl.y-tl.y);
+  if (chapter!==undefined) {
+    const dark=frame===1 || frame===2;
+    ctx.fillStyle = chapter===1 ? (dark?'#082e55a6':'#93dcff62')
+      : chapter===2 ? (dark?'#20073899':'#d896f049')
+      : (dark?'#7a260f40':'#ffaf3424');
+    ctx.fillRect(-bleed,0,width+bleed*2,bl.y-tl.y);
+  }
   ctx.restore();
 }
 
@@ -160,14 +167,14 @@ export class RoyalBoard {
   private sprite:any;
   private signature='';
   private origin={x:0,y:0};
-  render(scene:any,tiles:readonly PresentedTile[],projection:BoardProjection,topology:BattlefieldTopologyAuthority) {
+  render(scene:any,tiles:readonly PresentedTile[],projection:BoardProjection,topology:BattlefieldTopologyAuthority,chapter?:number) {
     if (!scene.textures?.exists?.('royal-marble') || !scene.textures.exists('royal-lion')) return false;
     const {width,height}=scene.scale;
     const pad=96;
     const scale=Math.min(1.5,2048/(Math.max(width,height)+2*pad));
     const w=Math.ceil((width+2*pad)*scale),h=Math.ceil((height+2*pad)*scale);
     const size=(projection.bottomRight.y-projection.topLeft.y)/topology.width;
-    const key=[width,height,topology.id,size.toFixed(5),tiles.map(marbleFrame).join('')].join('/');
+    const key=[width,height,chapter,topology.id,size.toFixed(5),tiles.map(marbleFrame).join('')].join('/');
     const dx=projection.topLeft.x-this.origin.x,dy=projection.topLeft.y-this.origin.y;
     if (this.signature===key && Math.max(Math.abs(dx),Math.abs(dy))<pad-2) {
       this.sprite.setPosition(dx-pad,dy-pad);
@@ -192,7 +199,7 @@ export class RoyalBoard {
     for (const slab of slabs) {
       const [tr,br,bl,tl]=slab.points as [ScreenPoint,ScreenPoint,ScreenPoint,ScreenPoint];
       if (tl.y>height+pad || bl.y< -pad || Math.min(tl.x,bl.x)>width+pad || Math.max(tr.x,br.x)< -pad) continue;
-      drawSlab(ctx,atlas,slab);
+      drawSlab(ctx,atlas,slab,chapter);
     }
     compass(ctx,projection,size,topology.width);
     ctx.restore();

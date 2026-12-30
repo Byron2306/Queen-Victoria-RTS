@@ -72,8 +72,11 @@ export class Speakers {
   dock() {
     const caption = this.caption;
     if (!caption) return;
-    const panel = document.querySelector('dialog.story-panel[open]');
-    if (panel) panel.querySelector('h2')!.after(caption);
+    const panel = document.querySelector<HTMLDialogElement>('dialog.story-panel[open]');
+    if (panel) {
+      panel.dataset.voice = caption.classList.contains('shadow') ? 'shadow' : 'queen';
+      panel.querySelector('h2')!.after(caption);
+    }
     else document.body.append(caption);
   }
 

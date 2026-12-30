@@ -1,3 +1,4 @@
+import { fortifyChapter } from './battlefields';
 import { createPhase6SkirmishWorld } from './skirmish';
 import { refreshAllIntelligence } from '../../sim/intelligence';
 import { createWorld } from '../../sim/world';
@@ -52,6 +53,7 @@ export function beginChapter(chapter=0, prior?:WorldState): Campaign {
       heroes:{...fresh.heroes,victoria:{...fresh.heroes.victoria,level:hero.level,xp:hero.xp}},
     });
   }
+  world = fortifyChapter(world,chapter);
   world = refreshAllIntelligence({...world,ai:{...world.ai,obsidian:{...world.ai.obsidian,profile:scenario.rival}}});
   return {chapter,start:world,world};
 }

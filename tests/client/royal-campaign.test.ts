@@ -71,3 +71,23 @@ it('sustains a disconnected pocket with a depot and boosts only adjacent siege c
   expect(siegeDamage(battery,pawn,target)).toBe(2);
   expect(siegeDamage(battery,w.units['victoria-pawn-b']!,target)).toBe(0);
 });
+
+it('gives each chapter distinct, legal fort lines without occupying survivor cells',()=>{
+  const march=beginChapter();
+  const crossing=beginChapter(1,march.world);
+  const throne=beginChapter(2,crossing.world);
+  for (const [index,run] of [march,crossing,throne].entries()) {
+    const forts=Object.values(fortificationsFor(run.world));
+    const cells=forts.map(f=>f.cell.x+','+f.cell.y);
+    expect(new Set(cells).size).toBe([6,10,12][index]);
+    for (const f of forts) {
+      expect(strategicTiles(run.world)[`${f.cell.x},${f.cell.y}`]?.factionControl).toBe(f.faction);
+      expect(Object.values(run.world.units).some(u=>u.position.x===f.cell.x && u.position.y===f.cell.y)).toBe(false);
+    }
+    const c=new BattlefieldSceneController(new FixedTickRuntime(run.world));
+    c.endTurn();
+    expect(c.world.turn.round).toBe(2);
+  }
+  expect(Object.values(fortificationsFor(crossing.world)).filter(f=>f.kind==='barracks')).toHaveLength(2);
+  expect(Object.values(fortificationsFor(throne.world)).filter(f=>f.kind==='battery')).toHaveLength(4);
+});
