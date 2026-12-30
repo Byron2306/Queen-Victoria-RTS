@@ -101,13 +101,14 @@ export class OrderPlayback {
       }
     }
     const moving = order.kind === 'move';
+    const strike = hit || order.kind==='siege';
     const side = order.faction === 'victoria' ? 'Royal' : 'Shadow';
     const cell = 'cell' in order ? order.cell :
       'fortificationId' in order ? fortificationsFor(before)[order.fortificationId]?.cell : undefined;
     this.queue.push({ before, after, actor, target, action:order.kind, faction:order.faction, damage: target ? hit?.damage : undefined,
       highlight: order.faction==='victoria' && cell ? [cell] : undefined,
       label: side + ' · ' + (order.kind === 'ability' ? order.abilityId : order.kind).replaceAll('_', ' '),
-      duration: hit ? 1550 : moving ? 770 : cell ? 980 : 600, impact: hit ? 820 : moving ? 720 : 300 });
+      duration: strike ? 1550 : moving ? 770 : cell ? 980 : 600, impact: strike ? 820 : moving ? 720 : 300 });
   };
 
   readonly report: string[] = [];

@@ -1,3 +1,4 @@
+import { gait } from './unit-pose';
 import { member } from '../session/company';
 import type Phaser from 'phaser';
 import { topologyForWorld } from '../../sim/territory';
@@ -13,17 +14,22 @@ export function soundTrack(cue:Cue) {
   const {action,impact} = cue;
   let line:Line|undefined;
   if (action==='move') {
-    if (unit?.kind==='knight') {
-      for (const t of [0,240,480]) {
+    const {count,period,mounted}=gait(unit?.kind??'pawn',cue.impact);
+    for(let i=0;i<count;i++) {
+      const t=i*period;
+      if (mounted) {
         beat(t,'hoof',.78,.79);
         beat(t+85,'hoof',.61,.97);
-      }
-    } else {
-      for (const t of [0,180,360,540]) beat(t,'boot',.38,(unit?.kind==='rook' ? .72 : 1.16)+(t%360 ? .09 : 0));
+      } else beat(t,'boot',.38,(unit?.kind==='rook' ? .72 : 1.16)+(i%2 ? .09 : 0));
     }
     line = 'onward';
   } else if (action==='attack' || action==='assault' || action==='siege') {
-    if (unit) beat(impact-340,'swing',.55,1);
+    if (unit?.kind==='knight') {
+      beat(impact-510,'hoof',.65,.82);
+      beat(impact-360,'hoof',.6,1);
+    }
+    if (unit?.kind==='rook') beat(impact-400,'hammer',.8,.68);
+    if (unit) beat(impact-(unit.kind==='bishop'||unit.kind==='queen'?420:205),'swing',.55,unit.kind==='king'?.75:1);
     beat(impact,'clang',.64,unit?.kind==='bishop'?1.32:.95);
     if (action==='siege' || (cue.target && !cue.after.units[cue.target])) beat(impact,'hammer',.8,.74);
     line = 'crown';
@@ -91,13 +97,15 @@ export function drawEffects(g:Ink,cue:Cue,ms:number,projection:BoardProjection) 
     const dest = cue.after.units[actor.id];
     if (!dest) return;
     const a = centre(actor.position), b = centre(dest.position);
-    const steps = actor.kind==='knight'?3:4;
+    const steps = gait(actor.kind,cue.impact).count;
     for (let i=0;i<steps;i++) {
       const age = (ms-i*cue.impact/steps)/260;
       if (age<0 || age>1) continue;
+      const t=i/steps;
+      const travel=t-Math.sin(t*2*Math.PI)*.035;
       for (let n=-2;n<=2;n++) {
-        g.fillStyle(0xf8d8a4,.52*(1-age)).fillCircle(a.x+(b.x-a.x)*i/steps+n*(2+4*age),
-          a.y+(b.y-a.y)*i/steps-age*(12-n*n),1.4+age*2);
+        g.fillStyle(0xf8d8a4,.52*(1-age)).fillCircle(a.x+(b.x-a.x)*travel+n*(2+4*age),
+          a.y+(b.y-a.y)*travel-age*(12-n*n),1.4+age*2);
       }
     }
     return;

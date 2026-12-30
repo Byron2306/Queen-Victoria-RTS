@@ -1,3 +1,4 @@
+import { Duel, weapon } from '../render/duel';
 import { court } from '../hud/court';
 import { scarArt } from '../render/field-scars';
 import { freshLegacy, remember, honours, friendshipNews } from '../session/legacy';
@@ -145,6 +146,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
 
     create(): void {
       super.create();
+      if (typeof window!=='undefined') {
+        (this as any).reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+        this.duel.enabled=!(this as any).reducedMotion;
+        try { this.duel.enabled=(localStorage.getItem('victoria.duels')??String(this.duel.enabled))==='true'; } catch {}
+      }
       this.company = campaign?.company ?? muster(this.controller.world);
       for (const u of Object.values(this.controller.world.units) as WorldState['units'][string][]) {
         const soldier=member(u);
@@ -907,7 +913,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     private aura: any;
     private particles: any;
     private sounds = new CueSounds();
-    private drawHealth(): void {
+    private drawHealth(layout:ReturnType<typeof createResponsiveBattlefieldLayout>): void {
       const self = this as any;
       if (!self.add?.graphics) return;
       const bars = this.healthBars ??= self.add.graphics().setDepth(28000);
@@ -927,9 +933,20 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         meter.fillStyle(0x554054,1).fillRect(54,58,width,3);
         meter.fillStyle(0xfac365,1).fillRect(54,58,width*progress,3);
       }
+      const shadows=this.shadows??=self.add.graphics().setDepth(874);
+      shadows.clear();
+      for (const [id,image] of self.unitSprites) {
+        if (!world.units[id] || !image.displayHeight || !shadows.fillEllipse) continue;
+        // The base scene temporarily uses the legacy 16-row footprint.
+        // Use the current tile here, before Triptych applies its final scale.
+        const corners=awaitlessTilePolygon(world.units[id]!.position,layout.projection,topologyForWorld(world).id);
+        const size=Math.abs(corners[2]!.x-corners[1]!.x)*.88;
+        image.actionSize=size;
+        shadows.fillStyle(0x160e1a,.52*(image.alpha??1)).fillEllipse(image.x,image.y+(image.poseLift??0)-1,size*.63,size*.17);
+      }
       const fx = this.aura ??= self.add.graphics().setDepth(1800);
       fx.clear();
-      const projection = createResponsiveBattlefieldLayout(self.scale.width,self.scale.height).projection;
+      const projection = layout.projection;
       this.particles?.clear();
       if (cue) drawEffects(this.particles ??= self.add.graphics().setDepth(27000),cue,elapsed,projection);
       if (cue?.highlight && elapsed >= cue.impact) {
@@ -980,7 +997,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     private supplyIcon: any;
     private previousCue: any;
     private feedback: any;
-    private bolt: any;
+    private duel=new Duel();
+    private shadows:any;
     private toolSignature = '';
 
     private targetAction(cell: Point): void {
@@ -1098,6 +1116,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           'Shadow opponent · '+this.controller.world.ai.obsidian.profile,
           ...(!campaign && this.controller.world.turn.round===1 ? ['Choose a rival before the first commit. Conqueror expands the frontier. Architect fortifies it. Executioner hunts isolated pieces. Economist seeks Crown beacons. Strategist adapts to what it can see.'] : []),
         ],actions:[{label:fieldAudio.enabled?'Mute all sound':'Enable sound',run:()=>fieldAudio.toggle()},
+          {label:this.duel.enabled?'Hide close-ups':'Show close-ups',run:()=>{
+            this.duel.enabled=!this.duel.enabled;
+            try { localStorage.setItem('victoria.duels',String(this.duel.enabled)); } catch {}
+          }},
           ...(!campaign && this.controller.world.turn.round===1 ?
           (['balanced','conqueror','architect','executioner','economist','strategist'] as const).map(profile=>({
             label:profile[0]!.toUpperCase()+profile.slice(1),
@@ -1201,7 +1223,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       }
       this.checkResult();
       this.updateTools();
-      this.drawHealth();
+      const actionLayout=createResponsiveBattlefieldLayout(self.scale.width,self.scale.height);
+      this.drawHealth(actionLayout);
       if (cue && cue !== this.previousCue) {
         this.memorialPlayed=false;
         const replay = self.controller.playback.replaying;
@@ -1214,8 +1237,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         this.payout?.destroy();
         this.payout = null;
         this.feedback?.destroy();
-        this.bolt?.destroy();
-        this.feedback = this.bolt = null;
+        this.feedback = null;
         if (!cue) {
           if (!self.controller.world.units[self.selectedUnitId]) self.selectedUnitId = null;
           self.refreshLegalDestinationMarkers();
@@ -1257,43 +1279,17 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         this.royalGuideInstruction.setText(cue.label + ' · ' + cue.before.units[cue.target].kind + ' ' + damage);
       }
       const target = cue?.target && self.unitSprites.get(cue.target);
-      if (!target) return;
-      const actor = cue.actor && self.unitSprites.get(cue.actor);
-      const t = cue.actor ? (elapsed - 420) / (cue.impact - 420) : Number(elapsed >= cue.impact);
-      if (actor && t >= 0 && t < 1) {
-        const kind = cue.before.units[cue.actor].kind;
-        const magic = kind==='bishop' || kind==='queen';
-        const siege = kind==='rook';
-        const colour = magic ? (cue.before.units[cue.actor].faction==='victoria' ? 0xffda78 : 0xcc89ff) : 0xff9143;
-        const arc = siege ? Math.sin(Math.PI*t)*36 : 0;
-        if (magic || siege) {
-          const x = actor.x+(target.x-actor.x)*t;
-          const y = actor.y+(target.y-actor.y)*t-12-arc;
-          const shot = this.bolt ??= self.add.graphics().setDepth(30000);
-          shot.clear();
-          for (let i=5;i>=0;i--) {
-            const f = Math.max(0,t-i*.045);
-            shot.fillStyle(colour,(6-i)*.12).fillCircle(actor.x+(target.x-actor.x)*f,
-              actor.y+(target.y-actor.y)*f-12-(siege?Math.sin(Math.PI*f)*36:0),7-i);
-          }
-          shot.fillStyle(magic?0xfff9e1:0x291e29,1).fillCircle(x,y,4);
-        } else {
-          this.bolt ??= self.add.image(0,0,'features',11).setDepth(30000).setDisplaySize(28,28);
-          this.bolt.setPosition(actor.x+(target.x-actor.x)*t,actor.y+(target.y-actor.y)*t-12)
-            .setRotation(Math.atan2(target.y-actor.y,target.x-actor.x)+Math.PI/4);
-        }
+      const actor = cue?.actor && self.unitSprites.get(cue.actor);
+      this.duel.draw(self,self.controller.playback,actionLayout,actor,target);
+      if (!cue) return;
+      const aim=target ?? (cue.action==='siege' && cue.highlight?.[0] ?
+        tileCenter(cue.highlight[0],actionLayout.projection,topologyForWorld(cue.before).id):null);
+      if (actor && aim && this.particles) {
+        const size=actor.actionSize??32;
+        weapon(this.particles,cue,elapsed,{x:actor.x,y:actor.y-size*.44},
+          {x:aim.x,y:aim.y-(aim.actionSize??size)*.4},size);
       }
-      if (t >= 1) {
-        this.bolt?.setVisible(false);
-        const burst = (elapsed-cue.impact)/320;
-        if (burst < 1 && this.aura) {
-          this.aura.lineStyle(2,0xffe7a9,1-burst);
-          for (let i=0;i<8;i++) {
-            const a = i*Math.PI/4, r = 9+burst*17;
-            this.aura.lineBetween(target.x+Math.cos(a)*r,target.y-12+Math.sin(a)*r,
-              target.x+Math.cos(a)*(r+7),target.y-12+Math.sin(a)*(r+7));
-          }
-        }
+      if (target && elapsed>=cue.impact) {
         const result = cue.after.units[cue.target] ? '−' + cue.damage + ' HP' : 'DEFEATED';
         this.feedback ??= self.add.text(0,0,result,{fontSize:'17px',color:'#ffdfad',stroke:'#440609',
           strokeThickness:4}).setDepth(30001).setOrigin(.5);

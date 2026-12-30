@@ -1349,7 +1349,7 @@ export function createBattlefieldSceneClass<
         liveUnitIds.add(unit.id);
 
         const pose = unitPose(this.controller.displayWorld.units[unit.id]!,
-          this.controller.playback, layout.projection);
+          this.controller.playback, layout.projection, scene.reducedMotion?0:time, this.selectedUnitId===unit.id);
         let sprite = this.unitSprites.get(unit.id);
         if (!sprite) {
           if (!scene.add?.image) continue;
@@ -1362,6 +1362,11 @@ export function createBattlefieldSceneClass<
         }
         image.setAlpha?.(pose.alpha);
         image.poseFacing = pose.facing;
+        image.poseLift = pose.lift;
+        image.setAngle?.(pose.angle);
+        if (pose.flash>.55) image.setTint?.(0xffb787);
+        else if (pose.flash>0) image.setTint?.(0xff9076);
+        else image.clearTint?.();
         const visual = pose.position ?? {x: unit.x, y: unit.y};
         this.motion.reset(unit.id, visual, presentationNow);
 
