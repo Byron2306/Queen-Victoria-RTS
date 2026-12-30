@@ -34,6 +34,7 @@ export function member(u:UnitState|undefined) {
 
 export interface RecordEntry {
   id:string; kind:string; rank:string; kills:number;
+  friend?:string; bond?:number; medals?:string[];
   keepsake?:string; battles:string[]; memories:string[]; lost?:string; mourns?:string;
 }
 export type Company=Record<string,RecordEntry>;
@@ -49,18 +50,19 @@ export function muster(world:WorldState, prior:Company={}):Company {
 
 // Record once at commit, never on a presentation frame. New entries are
 // immutable relative to the chapter checkpoint so retry restores the roll.
-export function chronicle(prior:Company,before:WorldState,after:WorldState,place:string,casualties=new Map<string,WorldState>()):Company {
+export function chronicle(prior:Company,before:WorldState,after:WorldState,place:string,casualties=new Map<string,WorldState>(),victory=false):Company {
   const roll=muster(before,prior);
   const round=before.turn.round;
   const fallen=Object.values(before.units).filter(u=>member(u) && !after.units[u.id]);
-  // A decorated casualty leaves a token with the nearest survivor.
+  // A decorated casualty leaves a token with a friend, then the nearest survivor.
   for (const lost of fallen) {
     const final=casualties.get(lost.id)??before;
     if (militaryRecordFor(final,lost.id).kills<5) continue;
     const cell=final.units[lost.id]?.position??lost.position;
     const distance=(u:UnitState)=>Math.abs(u.position.x-cell.x)+Math.abs(u.position.y-cell.y);
+    const friend=(roll[lost.id]?.bond??0)>=3?roll[lost.id]?.friend:undefined;
     const heir=Object.values(after.units).filter(u=>member(u) && roll[u.id])
-      .sort((a,b)=>distance(a)-distance(b)||a.id.localeCompare(b.id))[0];
+      .sort((a,b)=>Number(b.id===friend)-Number(a.id===friend)||distance(a)-distance(b)||a.id.localeCompare(b.id))[0];
     if (!heir) continue;
     const old=roll[heir.id]!;
     const token=identity(lost.id).name+'’s '+({rook:'mason’s square',knight:'spurs',bishop:'bell'}[lost.kind as string]??'shield clasp');
@@ -80,15 +82,54 @@ export function chronicle(prior:Company,before:WorldState,after:WorldState,place
       entry.lost=place+' · Round '+round;
       note('Fell in service to the Crown.');
     } else {
+      const medals=[...(old.medals??[])];
+      const award=(title:string)=>{
+        if (medals.includes(title)) return;
+        medals.push(title);
+        note('Victoria awarded the '+title+'.');
+      };
+      if (service.kills>=2) award('Copper Rose');
+      if (service.kills>=5) award('Order of the Crimson Sword');
+      if (service.kills>=9) award('Star of the March');
+      if (service.kills>=14) award('Royal Guard Collar');
+      if (victory) award('Ribbon of '+place);
+      if (medals.length) entry.medals=medals;
       const hp=after.combat[u.id]?.health;
       if (hp && hp<=10 && (before.combat[u.id]?.health??0)>10) note('Held on with '+hp+' HP.');
       for (const lost of fallen) {
-        entry.mourns=lost.id;
+        if (!entry.mourns || entry.mourns!==old.friend) entry.mourns=lost.id;
+        if ((old.bond??0)>=3 && old.friend===lost.id) note('I kept a place by the fire for '+identity(lost.id).name+'.');
         note('Lost '+identity(lost.id).name+' from our company.');
       }
     }
     entry.memories=entry.memories.slice(-12);
     roll[u.id]=entry;
+  }
+  // A pair grows together. Established friendships persist through separation
+  // and bereavement. Unfinished introductions require consecutive rounds.
+  const living=Object.values(after.units).filter(u=>member(u) && roll[u.id]).sort((a,b)=>a.id.localeCompare(b.id));
+  const paired=new Set<string>();
+  const pairs=living.flatMap((a,i)=>living.slice(i+1).map(b=>({a,b,
+    distance:Math.max(Math.abs(a.position.x-b.position.x),Math.abs(a.position.y-b.position.y)),
+    strength:roll[a.id]?.friend===b.id?roll[a.id]?.bond??0:0})))
+    .filter(p=>p.distance<=2).sort((a,b)=>b.strength-a.strength||a.distance-b.distance);
+  for (const {a,b,strength} of pairs) {
+    if ([a,b].some(u=>paired.has(u.id) || (!strength && (roll[u.id]?.bond??0)>=3))) continue;
+    for (const [u,v] of [[a,b],[b,a]] as const) {
+      paired.add(u.id);
+      const r=roll[u.id]!;
+      const bond=Math.min(strength+1,6);
+      r.friend=v.id;
+      r.bond=bond;
+      if (strength<bond && (bond===3 || bond===6)) {
+        r.memories.push(place+' · Round '+round+' · '+(bond===3?'Shared a watch with ':'Swore to bring home ')+identity(v.id).name+'.');
+        r.memories=r.memories.slice(-12);
+      }
+    }
+  }
+  for (const u of living) {
+    const r=roll[u.id]!;
+    if (!paired.has(u.id) && (r.bond??0)<3) { delete r.friend; delete r.bond; }
   }
   return roll;
 }

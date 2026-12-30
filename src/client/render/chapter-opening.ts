@@ -7,24 +7,37 @@ export function panorama(chapter:number) {
   return assetUrl('assets/battlefield/chapter-'+chapter+'.webp');
 }
 
-function weather(chapter:number) {
+const skies=[
+  ['leaves','mist','storm','torchlight'],
+  ['snow','storm','mist','torchlight'],
+  ['sparks','torchlight','storm','mist']
+] as const;
+export function sky(chapter:number,round:number) {
+  return skies[chapter]![Math.floor((round-1)/2)%4]!;
+}
+
+function weather(chapter:number,round=1) {
   const layer = document.createElement('div');
-  layer.className = 'weather '+['leaves','snow','sparks'][chapter];
+  const mode=sky(chapter,round);
+  layer.className = 'weather '+mode;
   layer.setAttribute('aria-hidden','true');
-  for (let i=0;i<22;i++) {
+  for (let i=0;i<(mode==='storm'?44:mode==='mist'?6:22);i++) {
     const fleck = document.createElement('i');
     fleck.style.left = (i*37%101)+'%';
-    fleck.style.animationDuration = (5+i%7)+'s';
+    fleck.style.animationDuration = (mode==='storm'?.62+i%5*.08:mode==='mist'?16+i:5+i%7)+'s';
+    if (mode==='mist') fleck.style.top=(i*16)+'%';
     fleck.style.animationDelay = -(i*1.73)+'s';
     layer.append(fleck);
   }
   return layer;
 }
 
-export function setClimate(chapter:number) {
+export function setClimate(chapter:number,round=1) {
   if (typeof document==='undefined') return;
-  document.querySelector('body > .weather')?.remove();
-  document.body.append(weather(chapter));
+  const old=document.querySelector('body > .weather');
+  if (old?.classList.contains(sky(chapter,round))) return;
+  old?.remove();
+  document.body.append(weather(chapter,round));
 }
 
 export function showOpening(chapter:number) {

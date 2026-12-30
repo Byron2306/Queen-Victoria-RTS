@@ -20,6 +20,7 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
   const production=world.production;
   add(panel,'p','Queued · '+(production.queues.victoria.map(q=>q.unitKind).join(', ')||'none')+
     '   /   Ready · '+(production.ready.victoria.map(q=>q.unitKind).join(', ')||'none'));
+  add(panel,'p','End three rounds together within two squares to become friends. Six shared watches forge a sworn bond.');
   const records=Object.values(muster(world,company));
   const lost=records.filter(r=>r.lost);
   const rows=add(panel,'section','');
@@ -44,6 +45,18 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
       rows.append(card);
       card.ontoggle=()=>{if (card.open) card.scrollIntoView({block:'nearest'});};
       add(card,'p',soldier.trait);
+      if (entry.friend) {
+        const friend=identity(entry.friend);
+        const other=company[entry.friend];
+        const bond=entry.bond??0;
+        const title=bond>=6?'Sworn companion':bond>=3?'Friend':'On watch';
+        add(card,'strong',title+' · '+friend.name+' · '+bond+'/6'+(other?.lost?' · Fallen':''));
+        if (!other?.lost && world.units[friend.id]) {
+          const find=add(card,'button','Find '+friend.name);
+          find.onclick=()=>{panel.close();locate(friend.id);};
+        }
+      }
+      for (const medal of entry.medals??[]) add(card,'strong','✦ '+medal);
       if (entry.keepsake) add(card,'strong','✦ Keepsake · '+entry.keepsake);
       add(card,'p','Service · '+(entry.battles.join(' → ')||'Awaiting first orders'));
       for (const note of entry.memories) add(card,'small',note);

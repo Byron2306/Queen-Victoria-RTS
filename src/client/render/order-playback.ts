@@ -27,6 +27,7 @@ export interface Cue {
 // and the AI still resolve exactly once). Never reveal a hidden attack origin.
 export class OrderPlayback {
   private queue: Cue[] = [];
+  get resolvedCues():readonly Cue[] { return this.queue; }
   private lastRound: Cue[] = [];
   speed: 0.5 | 1 | 2 = 1;
   replaying = false;

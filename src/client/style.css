@@ -256,3 +256,58 @@ body > .weather {
   .council article { flex-wrap:wrap; }
   .council aside { margin-left:auto; }
 }
+
+body > .weather:is(.storm,.mist,.torchlight) {
+  mask-image:none;
+  animation:sky-arrival 1.5s ease-out;
+}
+.weather.storm { background:linear-gradient(#23335b55,#393c6214); }
+.storm i {
+  width:1px; height:24px; background:linear-gradient(transparent,#bedaff);
+  animation-name:downpour;
+}
+.storm::after {
+  content:""; position:absolute; inset:0; background:linear-gradient(125deg,#cfdeff,transparent 65%);
+  animation:distant-light 9s ease-in-out infinite;
+}
+.mist i {
+  width:75vw; height:21dvh; animation-name:low-cloud;
+  background:radial-gradient(ellipse,#d3e4ea5c,transparent 70%);
+}
+.torchlight {
+  background:radial-gradient(ellipse at left center,#ff963659,transparent 26%),
+    radial-gradient(ellipse at right center,#ff853c69,transparent 26%),#17143852;
+}
+.torchlight i { width:3px; height:3px; border-radius:50%; box-shadow:0 0 7px #ff9a30; animation-direction:reverse; }
+@keyframes downpour { from {transform:rotate(14deg)} to {transform:translate(-24dvh,100dvh) rotate(14deg)} }
+@keyframes low-cloud { from {transform:translateX(-140vw)} to {transform:translateX(100vw)} }
+@keyframes distant-light { 0%,64%,74%,100% {opacity:0} 68% {opacity:.29} }
+@keyframes sky-arrival { from {opacity:0} }
+.court {
+  background:radial-gradient(ellipse at top,#732f36,#2b1726 56%,#100e1a);
+  text-align:center; border:3px double #efc273; box-shadow:0 12px 60px #070409;
+}
+.court .royal-face { margin:4px auto; width:68px; height:75px; }
+.court p { font-style:italic; white-space:pre-line; }
+.court article {
+  display:flex; align-items:center; gap:14px; padding:10px; margin:6px 0;
+  background:linear-gradient(95deg,#1009179c,#6220335e); text-align:left; border-left:2px solid #f5bf63;
+}
+.court .insignia { margin-left:auto; color:#ffdb84; font-size:30px; text-shadow:0 0 13px #ff9c38; }
+.court button { display:block; margin:13px auto 0; }
+@media (prefers-reduced-motion:no-preference) {
+  .court .insignia { animation:investiture 1s ease-out; }
+  @keyframes investiture { from {transform:translateY(-16px) rotate(-90deg) scale(1.8);opacity:0} }
+}
+.court.missive { background:radial-gradient(ellipse at top,#493162,#171023 75%); border-color:#be9ce4; }
+.court.missive h2 { color:#e2c5ff; }
+.court.missive p { line-height:1.65; }
+.court.missive button { background:#462a55; border-color:#ba8ae2; }
+@media (max-height:500px) {
+  .court { padding:10px 15px; }
+  .court .royal-face { width:44px; height:49px; }
+  .court article { padding:6px 10px; }
+  .court .company-face { width:36px; height:36px; }
+  .court p { margin:6px 0; }
+  .court button { margin-top:7px; }
+}

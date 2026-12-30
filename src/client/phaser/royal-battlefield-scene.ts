@@ -1,7 +1,10 @@
+import { court } from '../hud/court';
+import { scarArt } from '../render/field-scars';
+import { freshLegacy, remember, honours, friendshipNews } from '../session/legacy';
 import { warCouncil } from '../hud/war-council';
 import { showRoll } from '../hud/company-roll';
 import { chronicle, member, identity, muster, type Company } from '../session/company';
-import { setClimate, showOpening } from '../render/chapter-opening';
+import { setClimate, showOpening, sky } from '../render/chapter-opening';
 import { BattleStory } from '../render/royal-dialogue';
 import { fieldAudio } from '../render/field-audio';
 import { CueSounds, drawEffects } from '../render/battle-effects';
@@ -131,6 +134,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       for (const [key, path] of images) self.load.image(key, assetUrl(path));
     }
 
+    private legacy=campaign?.legacy??freshLegacy();
+    private priorScars=this.legacy.scars;
+    private dispatch:(()=>void)|null=null;
+    private climateRound=0;
     private company:Company = {};
     private recalled = new Set<string>();
     private memorialPlayed = false;
@@ -167,8 +174,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         strokeThickness: 3, align: 'center',
       }).setOrigin?.(0.5)?.setDepth?.(5200);
 
+      this.climateRound=this.controller.world.turn.round;
+      setClimate(campaign?.chapter??0,this.climateRound);
       if (campaign) {
-        setClimate(campaign.chapter);
         if (campaign.world===campaign.start) showOpening(campaign.chapter);
       } else fieldAudio.scene(this.narrative.intro(),true);
       this.wireStrategicControls();
@@ -619,6 +627,13 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         const game = this.controller.world;
         const route = supplyRoute(game,self.selectedUnitId);
         const projection = createResponsiveBattlefieldLayout(self.scale.width,self.scale.height).projection;
+        const record=this.company[self.selectedUnitId];
+        const friend=record?.friend && game.units[record.friend];
+        if (friend && (record.bond??0)>=3) {
+          const ring=this.drawTilePolygon(awaitlessTilePolygon(friend.position,projection,topologyForWorld(game).id),
+            0x4fedd2,.28,0x83ffed,3,877);
+          if (ring) this.royalMoveMarkers.push(ring);
+        }
         const trail = self.add?.graphics?.();
         if (trail) {
           trail.setDepth?.(876);
@@ -716,8 +731,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const world = self.controller.displayWorld as WorldState;
       const width = Number(self.scale?.width) || 1600;
       const height = Number(self.scale?.height) || 1200;
+      const scars=self.controller.playback.cue?this.priorScars:this.legacy.scars;
       const signature = JSON.stringify({
-        width, height,
+        width, height, scars,
         territory: (world.territory as any).tiles,
         banners: (world.territory as any).banners,
         fortifications: (world.territory as any).fortifications,
@@ -736,6 +752,15 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if (frontier) {
         frontier.setDepth?.(41);
         this.royalStrategicMarkers.push(frontier);
+      }
+      if (scars.length) {
+        const art=self.add.graphics();
+        art.setDepth(43);
+        this.royalStrategicMarkers.push(art);
+        for (const scar of scars) {
+          const point=tileCenter(scar.cell,layout.projection,topologyForWorld(world).id);
+          scarArt(art,scar,point,layout.boardRender.height/world.height);
+        }
       }
       const owned = new Set(overlay.territory.filter(t=>t.faction==='victoria').map(t=>t.cell.x+','+t.cell.y));
       for (const territory of overlay.territory) {
@@ -831,6 +856,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.objective=null;
       setCampaign(next);
       this.company=next.company;
+      this.legacy=next.legacy;
+      this.priorScars=next.legacy.scars;
+      this.climateRound=next.world.turn.round;
       this.recalled.clear();
       this.controller.runtime.world=next.world;
       this.controller.runtime.commands.drainTactical();
@@ -858,8 +886,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const last = run && run.chapter===chapters.length-1;
       const survivors = Object.values(world.units).filter(u=>u.faction==='victoria' && u.kind!=='queen' && u.kind!=='king');
       const actions = [{label:'Return to title',run:()=>location.reload()}];
-      if (run && won && !last) actions.unshift({label:'Next battle',run:()=>this.enterChapter(beginChapter(run.chapter+1,world,this.company))});
-      if (run && !won) actions.unshift({label:'Retry chapter',run:()=>this.enterChapter({...run,world:run.start,company:run.openingCompany})});
+      if (run && won && !last) actions.unshift({label:'Next battle',run:()=>this.enterChapter(beginChapter(run.chapter+1,world,this.company,this.legacy))});
+      if (run && !won) actions.unshift({label:'Retry chapter',run:()=>this.enterChapter({...run,world:run.start,company:run.openingCompany,legacy:run.openingLegacy})});
 
       showGuide({story:true,required:true,title:won ? last ? 'Campaign complete' : 'Victory' : world.match.status==='draw'?'Draw':'Defeat',
         lines:[run ? chapters[run.chapter]!.title : 'Skirmish',survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
@@ -1040,6 +1068,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           const target = (campaign.chapter===1 && !held.some(n=>n.kind==='crown') ? targets.find(n=>n.kind==='crown') : targets[0]);
           showGuide({title:mission.title,lines:['Tap either portrait to hear earlier dialogue.',mission.goal,held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
             'Defeat the Shadow King for immediate victory. Rival · '+mission.rival,
+            'Weather · '+sky(campaign.chapter,this.controller.world.turn.round)+' · visual only',
+            ...(this.legacy.response?['Shadow orders · '+this.legacy.response.profile+' · '+this.legacy.response.rounds+' rounds left']:[]),
+            ...this.legacy.letters,
             saveFailed?'Saving unavailable on this browser.':'Autosaved after each commit. Leaving discards uncommitted changes.'],
             actions:[...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
               {label:'Replay intro',run:()=>showOpening(campaign!.chapter)},
@@ -1052,6 +1083,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         showGuide({title:'Take the beacons',lines:[
           'Start with 10 Crown. Buy a pawn immediately or save for powers. Tap Crown for income and costs. Tap Speed during turns, or Replay afterwards.',
           'Tap Orders at the top for War council. Preview damage, check visible threats, reorder or remove commands and read the last round.',
+          'Friends form after three rounds within two squares. Sworn companions share six watches. Select a soldier to mark their friend in teal. Army lists decorations.',
+          'Victoria awards medals at 2, 5, 9 and 14 kills and ribbons for victories. Weather changes every two rounds without changing combat.',
+          'In campaign, the Shadow King remembers losses, observed works and beacon captures. Read his letters in Mission.',
           'Army opens your service records. Tap a name for memories and voice lines. The Roll of honour lists the fallen. Veterans leave keepsakes with a nearby survivor.',
           'Tap either portrait for dialogue history. Tap a unit, then a highlighted square. Queue up to four orders and commit. Drag to pan. Army finds your pieces.',
           'End a round on neutral land sharing an edge with crimson territory to claim it. Or use Build & deploy → Annex. Crossing a tile does not claim it.',
@@ -1156,6 +1190,15 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           align:'center',color:'#ffda73',stroke:'#260d17',strokeThickness:4}).setDepth(29000).setOrigin(.5,.8);
         this.objectivePin.setPosition(p.x,p.y).setVisible(true);
       } else this.objectivePin?.setVisible(false);
+      if (!cue && this.climateRound!==self.controller.world.turn.round) {
+        this.climateRound=self.controller.world.turn.round;
+        setClimate(campaign?.chapter??0,this.climateRound);
+      }
+      if (!cue && this.dispatch && typeof document!=='undefined' && !document.querySelector('dialog[open]')) {
+        const send=this.dispatch;
+        this.dispatch=null;
+        send();
+      }
       this.checkResult();
       this.updateTools();
       this.drawHealth();
@@ -1207,7 +1250,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         if (fallen && !this.memorialPlayed && !self.controller.playback.replaying) {
           this.memorialPlayed=true;
           const witnesses=Object.values(this.company).filter(r=>!r.lost && r.id!==fallen.id);
-          const witness=witnesses.find(r=>r.keepsake?.startsWith(fallen.name)) ?? witnesses.find(r=>r.kind==='pawn') ?? witnesses[0];
+          const witness=witnesses.find(r=>r.friend===fallen.id && (r.bond??0)>=3) ?? witnesses.find(r=>r.keepsake?.startsWith(fallen.name)) ?? witnesses.find(r=>r.kind==='pawn') ?? witnesses[0];
           if (witness) fieldAudio.scene([{soldier:identity(witness.id),take:4}]);
         }
         const damage = fallen ? fallen.name+' fell' : cue.after.units[cue.target] ? '−' + cue.damage + ' HP' : 'Defeated';
@@ -1265,13 +1308,28 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.mode = null;
       this.objective=null;
       const before=self.controller.world as WorldState;
+      const response=campaign && this.legacy.response;
+      if (response) self.controller.runtime.world={...before,ai:{...before.ai,obsidian:{...before.ai.obsidian,profile:response.profile}}};
       self.controller.endTurn();
+      if (response) {
+        const resolved=self.controller.world;
+        self.controller.runtime.world={...resolved,ai:{...resolved.ai,obsidian:{...resolved.ai.obsidian,profile:before.ai.obsidian.profile}}};
+      }
       const after=self.controller.world as WorldState;
       const place=campaign?chapters[campaign.chapter]!.title:'Skirmish';
       const previous=this.company;
-      this.company=chronicle(this.company,before,after,place,self.controller.playback.casualties);
+      const victory=campaign?wonChapter(campaign.chapter,after):after.match.victor==='victoria';
+      this.company=chronicle(this.company,before,after,place,self.controller.playback.casualties,victory);
+      const past=this.legacy;
+      this.priorScars=past.scars;
+      this.legacy=remember(past,self.controller.playback.resolvedCues,before,after,place);
+      const letter=campaign && this.legacy.letters!==past.letters ? this.legacy.letters[0] : undefined;
+      const medals=honours(previous,this.company);
+      if (medals.length || letter) this.dispatch=()=>court(medals,letter);
       const report=self.controller.playback.report as string[];
-      const homecoming:string[]=[];
+      const homecoming=friendshipNews(previous,this.company);
+      for (const r of medals) homecoming.push(identity(r.id).name+' · '+r.medals!.at(-1));
+      if (letter) homecoming.push(letter);
       for (const soldier of Object.values(this.company)) {
         const old=previous[soldier.id];
         if (!old || soldier.lost) continue;
@@ -1288,7 +1346,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         if (record?.keepsake && record.keepsake!==previous[u.id]?.keepsake) self.controller.playback.report.push(identity(u.id).name+' carries '+record.keepsake);
         if (record?.lost) self.controller.playback.report.unshift('✦ '+identity(u.id).name+' · '+record.rank+' · '+record.kills+' kills · fallen');
       }
-      checkpoint(after,this.company);
+      checkpoint(after,this.company,this.legacy);
       self.refreshHudText?.();
       this.lastProductionFeedback = null;
       this.refreshRoyalGuidance();

@@ -1,3 +1,4 @@
+import { freshLegacy, nextField, type Legacy } from './legacy';
 import { muster, type Company } from './company';
 import { fortifyChapter } from './battlefields';
 import { createPhase6SkirmishWorld } from './skirmish';
@@ -16,6 +17,8 @@ export const chapters = [
 ] as const;
 
 export interface Campaign {
+  legacy:Legacy;
+  openingLegacy:Legacy;
   company:Company;
   openingCompany:Company;
   chapter:number;
@@ -29,7 +32,7 @@ export function wonChapter(chapter:number, world:WorldState) {
   return chapter===0 ? nodes.length>=1 : chapter===1 ? nodes.length>=2 && nodes.some(n=>n.kind==='crown') : nodes.length>=4;
 }
 
-export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company={}): Campaign {
+export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company={}, history:Legacy=freshLegacy()): Campaign {
   const scenario = chapters[chapter]!;
   let world = createPhase6SkirmishWorld();
   if (prior) {
@@ -59,7 +62,8 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
   world = fortifyChapter(world,chapter);
   world = refreshAllIntelligence({...world,ai:{...world.ai,obsidian:{...world.ai.obsidian,profile:scenario.rival}}});
   const company=muster(world,priorCompany);
-  return {chapter,start:world,world,company,openingCompany:company};
+  const legacy=nextField(history);
+  return {legacy,openingLegacy:legacy,chapter,start:world,world,company,openingCompany:company};
 }
 
 const key='victoria.campaign.v1';
@@ -72,6 +76,8 @@ export function readCampaign():Campaign|null {
     for (const w of [data.start,data.world]) {
       if (w.width!==32 || w.height!==32 || !w.turn.round || !w.match || !w.production || !w.intelligence.byFaction.victoria) return null;
     }
+    data.legacy ??= freshLegacy();
+    data.openingLegacy ??= freshLegacy();
     data.openingCompany ??= muster(data.start);
     data.company ??= muster(data.world);
     return data;
@@ -82,6 +88,6 @@ export function setCampaign(next:Campaign) {
   try { localStorage.setItem(key,JSON.stringify(next)); saveFailed=false; }
   catch {saveFailed=true;}
 }
-export function checkpoint(world:WorldState,company:Company) {
-  if (campaign && campaign.world!==world) setCampaign({...campaign,world,company});
+export function checkpoint(world:WorldState,company:Company,legacy=campaign?.legacy??freshLegacy()) {
+  if (campaign && campaign.world!==world) setCampaign({...campaign,world,company,legacy});
 }
