@@ -329,10 +329,23 @@ export class ClientCommandBridge {
     return [...this.pendingTactical];
   }
 
+  shiftTactical(orderId:string, direction:-1|1):boolean {
+    const orders=this.pendingTactical;
+    const i=orders.findIndex(o=>o.orderId===orderId);
+    const other=orders[i+direction];
+    if (i<0 || !other || other.faction!==orders[i]!.faction) return false;
+    [orders[i],orders[i+direction]]=[other,orders[i]!];
+    return true;
+  }
+
   cancelTactical(orderId: string): boolean {
     const index = this.pendingTactical.findIndex(order => order.orderId === orderId);
     if (index < 0) return false;
     this.pendingTactical.splice(index, 1);
+    for (let i=this.pendingTactical.length-1;i>=0;i--) {
+      const order=this.pendingTactical[i]!;
+      if (order.kind==='reinforce' && order.rootOrderId===orderId) this.pendingTactical.splice(i,1);
+    }
     return true;
   }
 

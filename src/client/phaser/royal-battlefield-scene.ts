@@ -1,3 +1,4 @@
+import { warCouncil } from '../hud/war-council';
 import { showRoll } from '../hud/company-roll';
 import { chronicle, member, identity, muster, type Company } from '../session/company';
 import { setClimate, showOpening } from '../render/chapter-opening';
@@ -239,6 +240,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           self.controller.displayWorld.units[exact]?.faction === 'obsidian' &&
           canUnitAttackTarget(self.controller.displayWorld, self.selectedUnitId, exact)) {
         self.controller.runtime.commands.attack(self.controller.displayWorld, self.selectedUnitId, exact);
+        self.refreshHudText();
         this.refreshRoyalGuidance();
         this.redrawRoyalMoveMarkers();
         return;
@@ -342,6 +344,26 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           this.previewRecruit(DEPLOY_KINDS[index]!);
         });
       });
+
+      const openCouncil=()=>{
+        const {world,runtime,playback}=this.controller;
+        if (playback.cue || this.finished || document.querySelector('dialog[open]')) return;
+        warCouncil(world,runtime.commands,playback.report,()=>{
+          this.lastProductionFeedback=null;
+          self.refreshHudText();
+          this.refreshRoyalGuidance();
+          this.redrawRoyalMoveMarkers();
+        },id=>{
+          this.mode=null;
+          this.menuOpen=false;
+          this.selectUnit(id);
+          this.centre(world.units[id]!.position);
+        },()=>this.commitOrders());
+      };
+      for (const item of [self.hudText?.royalCommands,self.hudText?.pendingOrders]) {
+        item?.setColor?.('#ffda88');
+        item?.setInteractive?.({useHandCursor:true})?.on?.('pointerdown',openCouncil);
+      }
 
       self.hudText?.crown?.setColor?.('#ffd474');
       self.hudText?.crown?.setInteractive?.({useHandCursor:true})?.on?.('pointerdown',()=>{
@@ -463,7 +485,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const selectedId = self.selectedUnitId as string | null;
       if (!selectedId) return [];
       return Object.values(self.controller.displayWorld.units)
-        .filter((unit: any) => unit.faction === 'obsidian' &&
+        .filter((unit: any) => unit.faction === 'obsidian' && isTileObserved(self.controller.displayWorld,'victoria',unit.position) &&
           canUnitAttackTarget(self.controller.displayWorld, selectedId, unit.id))
         .map((unit: any) => unit.id)
         .sort();
@@ -1029,6 +1051,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.guideButton ??= self.add.text(0,0,'How to play',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
         showGuide({title:'Take the beacons',lines:[
           'Start with 10 Crown. Buy a pawn immediately or save for powers. Tap Crown for income and costs. Tap Speed during turns, or Replay afterwards.',
+          'Tap Orders at the top for War council. Preview damage, check visible threats, reorder or remove commands and read the last round.',
           'Army opens your service records. Tap a name for memories and voice lines. The Roll of honour lists the fallen. Veterans leave keepsakes with a nearby survivor.',
           'Tap either portrait for dialogue history. Tap a unit, then a highlighted square. Queue up to four orders and commit. Drag to pan. Army finds your pieces.',
           'End a round on neutral land sharing an edge with crimson territory to claim it. Or use Build & deploy → Annex. Crossing a tile does not claim it.',
@@ -1247,6 +1270,19 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const place=campaign?chapters[campaign.chapter]!.title:'Skirmish';
       const previous=this.company;
       this.company=chronicle(this.company,before,after,place,self.controller.playback.casualties);
+      const report=self.controller.playback.report as string[];
+      const homecoming:string[]=[];
+      for (const soldier of Object.values(this.company)) {
+        const old=previous[soldier.id];
+        if (!old || soldier.lost) continue;
+        const name=identity(soldier.id).name;
+        if (soldier.kind!==old.kind) homecoming.push(name+' promoted to '+soldier.kind);
+        if (soldier.rank!==old.rank) homecoming.push(name+' earned '+soldier.rank+' · '+soldier.kills+' kills');
+        const hp=after.combat[soldier.id]?.health;
+        if (hp && hp<=10 && (before.combat[soldier.id]?.health??0)>10)
+          homecoming.push(name+' survived with '+hp+' HP');
+      }
+      report.unshift(...homecoming);
       for (const u of Object.values(before.units)) {
         const record=this.company[u.id];
         if (record?.keepsake && record.keepsake!==previous[u.id]?.keepsake) self.controller.playback.report.push(identity(u.id).name+' carries '+record.keepsake);

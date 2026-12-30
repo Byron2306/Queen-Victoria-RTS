@@ -236,3 +236,23 @@ body > .weather {
 .company-roll summary strong { color:#ffdc91; }
 .company-roll details p:first-of-type { font-style:italic; }
 .company-roll details button { margin-top:9px; }
+
+.council { width:min(610px,88vw); padding:14px 18px; }
+.council article {
+  display:flex; align-items:center; gap:12px; margin:7px 0;
+  padding:9px 12px; border-left:2px solid #c48d46; background:#100d19af;
+}
+.council .company-face { width:38px; height:38px; }
+.council article div { flex:1; }
+.council article b { font-size:14px; color:#ffe5b2; }
+.council small { display:block; color:#9eddbb; }
+.council .issue { color:#ffab8c; }
+.council aside { display:flex; }
+.council aside button { padding:0; width:38px; height:38px; font-size:20px; }
+.council button:disabled { opacity:.36; cursor:default; }
+.council h3 { font-size:16px; margin:14px 0 4px; color:#ffdd98; }
+.council button.confirm { display:block; margin:12px 0 0; background:#7c3a23; width:100%; }
+@media (max-width:550px) {
+  .council article { flex-wrap:wrap; }
+  .council aside { margin-left:auto; }
+}

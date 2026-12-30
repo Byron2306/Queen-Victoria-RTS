@@ -749,12 +749,12 @@ export function createBattlefieldSceneClass<
 
       this.hudText.royalCommands
         ?.setText?.(
-          `ORDERS ${royalRemaining}/${hud.turn.royalCommandsMaximum}`,
+          `ORDERS ${royalRemaining}/${hud.turn.royalCommandsMaximum} ▾`,
         );
 
       const pendingText = stagedOrders.length === 0
-        ? 'NO ORDERS QUEUED'
-        : `${stagedOrders.length} ORDER${stagedOrders.length === 1 ? '' : 'S'} QUEUED`;
+        ? 'WAR COUNCIL'
+        : `${stagedOrders.length} QUEUED · REVIEW`;
 
       this.hudText.pendingOrders
         ?.setText?.(

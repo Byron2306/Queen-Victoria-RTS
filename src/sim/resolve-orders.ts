@@ -245,7 +245,7 @@ function resolveAnnexTile(
   };
 }
 
-function rootDamage(
+export function rootDamage(
   world: WorldState,
   attackerId: string,
   targetId: string,

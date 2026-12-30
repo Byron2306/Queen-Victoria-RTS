@@ -1,3 +1,4 @@
+import { member } from '../session/company';
 import { fortificationsFor } from '../../sim/fortifications';
 import { projectedIncome } from '../../sim/economy';
 import { SUPPLY_ATTRITION_DAMAGE } from '../../sim/supply';
@@ -81,7 +82,7 @@ export class OrderPlayback {
     if (target && before.units[target]?.faction === 'victoria' && hit) {
       if (!after.units[target]) this.casualties.set(target,before);
       const source = actor ? 'Shadow ' + before.units[actor]!.kind : 'unseen attacker';
-      const victim = before.units[target]!.kind;
+      const victim = (member(before.units[target])?.name??'Victoria')+' · '+before.units[target]!.kind;
       const entry = victim + ' −' + hit.damage + ' HP · ' + source + ' · ' + hit.healthAfter + ' HP left';
       if (hit.healthAfter === 0) this.report.unshift(victim + ' defeated by ' + source);
       this.report.push(entry);

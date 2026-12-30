@@ -125,6 +125,11 @@ export class BattlefieldSceneController {
         this.playback.record,
       );
 
+    victoria.outcomes.forEach((outcome,index)=>{
+      if (outcome.status!=='RESOLVED') this.playback.report.push(
+        'Order '+(index+1)+' · '+(outcome.reason??outcome.status).replaceAll('_',' '));
+    });
+
     world =
       clearPendingOrders(
         victoria.world,
