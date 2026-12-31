@@ -127,7 +127,7 @@ campaignButton.onclick = () => {
   showGuide({title:'Royal campaign · '+(chapter+1)+' / 3',lines:[
     mission.title+' · '+mission.rival,
     mission.goal+' Defeating the Shadow King always wins.',
-    'Open Court on the battlefield to rule on petitions. At 70 loyalty, swear one house for the battle. At 25 or less, watch for a plot.',
+    'Court → Whispers · Protect your adviser by round four. Each round allows one secret operation and public business.',
     'Tap either portrait during battle to replay dialogue.',
     'HP refills between battles. Untreated wounds, friendships, specialisations, rank, reserves and Victoria’s XP carry over. Start with 10 Crown.',
     'Progress saves on this browser after each commit. Uncommitted orders are temporary.',

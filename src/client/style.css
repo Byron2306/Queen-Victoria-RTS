@@ -452,3 +452,14 @@ body > .weather:is(.storm,.mist,.torchlight) {
   .audience .court-body {font-size:14px;}
 }
 @media(max-width:550px){.audience .oath {float:none;margin:0 0 8px;}}
+.audience .urgent-letter::after {content:' ✦';color:#ffac61;}
+.audience .case-file {display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+.case-file .court-review {margin-bottom:10px;}
+.case-file .spy-actions button {width:100%;text-align:left;margin:5px 0 0;background:linear-gradient(115deg,#542034,#241523);padding:8px 12px;}
+.case-file .spy-actions button:hover:enabled {border-color:#ffdc96;background:#702532;}
+.case-file .spy-actions>small:last-child {margin-top:8px;}
+.audience details summary {cursor:pointer;color:#e1ba75;margin:5px 0;}
+@media(max-width:620px) {
+  .audience .case-file {grid-template-columns:1fr;gap:10px;}
+  .audience nav button {font-size:12px;padding:5px 1px;}
+}

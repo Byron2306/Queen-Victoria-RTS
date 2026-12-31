@@ -1,3 +1,4 @@
+import {intrigue,network,rememberVote,recall,web,type Move,type Network} from './intrigue';
 import type {WorldState} from './types';
 
 export const houses=['Ashford','Vale','Mere','Vesper'] as const;
@@ -14,11 +15,12 @@ export interface Writ {
 interface Petition {id:string; title:string; text:string; choices:Writ[]}
 interface Decision {chapter:number; round:number; title:string; ruling:string; outcome:string}
 export interface Council {
+  network?:Network;
   chapter:number; loyalty:Record<House,number>; history:Decision[];
   resolved:string[]; next:number; plot?:House; favour?:House;
 }
 export function convene(chapter:number,prior?:Council):Council {
-  return {chapter,loyalty:prior?.loyalty??{Ashford:50,Vale:50,Mere:50,Vesper:50},
+  return {chapter,network:network(chapter,prior?.network),loyalty:prior?.loyalty??{Ashford:50,Vale:50,Mere:50,Vesper:50},
     history:prior?.history??[],resolved:[],next:1,...(prior?.plot?{plot:prior.plot}:{})};
 }
 const petition=(id:string,title:string,text:string,...choices:Writ[]):Petition=>({id,title,text,choices});
@@ -87,16 +89,17 @@ export function terms(choice:Writ,enemyFunds:number) {
   return [[choice.crown,'Crown'],[choice.spirit,'troop morale'],[Math.max(-enemyFunds,choice.enemy??0),'Shadow Crown']]
     .filter(([v])=>v).map(([v,label])=>signed(Number(v))+' '+label).join(' · ');
 }
-export type Seal={petition:string;house:House}|{invoke:House};
+export type Seal=Move|{petition:string;house:House}|{invoke:House};
 export function seal(w:WorldState,action:Seal):WorldState|null {
   const c=w.council;
   if(!c || w.turn.phase!=='victoria_command' || w.match.status!=='active') return null;
+  if('scheme' in action) return intrigue(w,action);
   const stamp={round:w.turn.round,chapter:c.chapter};
   if('invoke' in action) {
     const h=action.invoke;
-    if(!houses.includes(h)||c.loyalty[h]<70||c.favour) return null;
+    if(web(c).silenced===h||!houses.includes(h)||c.loyalty[h]<70||c.favour) return null;
     const record={...stamp,title:'House '+h,ruling:'Oath of service',outcome:advisers[h][3]};
-    return {...w,council:{...c,favour:h,history:[record,...c.history]}};
+    return {...w,council:{...c,favour:h,network:recall(web(c),h,6,'You trusted me with the public oath.'),history:[record,...c.history]}};
   }
   const p=audience(w);
   const choice=p?.choices.find(o=>o.house===action.house);
@@ -106,7 +109,7 @@ export function seal(w:WorldState,action:Seal):WorldState|null {
   if(victoria<0) return null;
   const {loyalty,plot,changes}=ruling(c,p,choice);
   const record={...stamp,title:p.title,ruling:choice.label,outcome:[terms(choice,power.obsidian),...changes].join(' · ')};
-  const council:Council={...c,loyalty,next:w.turn.round+2,resolved:[...c.resolved,p.id],history:[record,...c.history]};
+  const council:Council={...c,network:rememberVote(c,p.choices.map(o=>o.house),choice.house,p.title),loyalty,next:w.turn.round+2,resolved:[...c.resolved,p.id],history:[record,...c.history]};
   delete council.plot;
   if(plot) council.plot=plot;
   const records={...w.brotherhood?.records};

@@ -1,3 +1,4 @@
+import {network} from '../../sim/intrigue';
 import {convene} from '../../sim/council';
 import { newField } from '../../sim/wildfire';
 import { waterways } from '../../sim/rivers';
@@ -99,6 +100,10 @@ export function readCampaign():Campaign|null {
     }
     if(!data.world.council) data.world={...data.world,council:convene(data.chapter)};
     if(!data.start.council) data.start={...data.start,council:convene(data.chapter)};
+    for(const key of ['start','world'] as const) {
+      const w=data[key],c=w.council!;
+      if(!c.network) data[key]={...w,council:{...c,network:{...network(data.chapter),due:w.turn.round+3}}};
+    }
     data.legacy ??= freshLegacy();
     data.openingLegacy ??= freshLegacy();
     data.openingCompany ??= muster(data.start);

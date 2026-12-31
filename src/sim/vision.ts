@@ -1,3 +1,4 @@
+import {favour} from './intrigue';
 import { climate } from './wildfire';
 import { terrainAt, peak, clearShot } from './terrain';
 import {
@@ -172,8 +173,10 @@ export function computeFactionVisibleCells(
     const combat = world.combat[id];
     if (combat && combat.health <= 0) continue;
     add(unit.position);
-    if((faction==='victoria'?world.council?.favour:world.council?.plot)==='Vesper') {
-      for(const cell of localBeaconCells(world,unit.position,3)) add(cell);
+    const scouts=faction==='victoria'?(world.council?.network?.agent?4:favour(world.council)==='Vesper'?3:
+      world.council?.network?.pact==='Vesper'?2:0):world.council?.network?.leak?4:world.council?.plot==='Vesper'?3:0;
+    if(scouts) {
+      for(const cell of localBeaconCells(world,unit.position,scouts)) add(cell);
     }
     for (const cell of visibleCellsForUnit(world, unit)) add(cell);
   }

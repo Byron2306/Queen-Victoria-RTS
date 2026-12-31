@@ -1,3 +1,4 @@
+import {nightfall,web} from '../../sim/intrigue';
 import {openCourt} from '../hud/audience';
 import {audience,seal} from '../../sim/council';
 import {hall,rememberFallen} from '../hud/vigil';
@@ -1296,7 +1297,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if (campaign) {
         this.courtButton ??= self.add.text(0,0,'',style).setDepth(190001).setOrigin(.5,0).setInteractive().on('pointerdown',()=>click(()=>this.summonCourt()));
         const supplyAlert=Object.keys(world.supply.exposureRoundsByUnit).some(id=>world.units[id]?.faction==='victoria' && world.supply.exposureRoundsByUnit[id]!>0);
-        this.courtButton.setText(world.council?.plot?'Court · Plot':audience(world)?'Court · ✦':'Court')
+        const danger=world.council && !web(world.council).ending;
+        this.courtButton.setText(danger?'Court · '+Math.max(1,web(world.council!).due-world.turn.round+1)+' left':world.council?.plot?'Court · Plot':audience(world)?'Court · ✦':'Court')
           .setPosition(width-(supplyAlert?276:80),board.y+5).setVisible(active && !!world.council && (!supplyAlert || width>=600));
         this.missionButton ??= self.add.text(0,0,'',style).setDepth(190001).setOrigin(.5,0).setInteractive().on('pointerdown',()=>click(()=>{
           if (!campaign) return;
@@ -1573,7 +1575,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const previous=this.company;
       const victory=campaign?wonChapter(campaign.chapter,after):after.match.victor==='victoria';
       const winner=victory?'victoria':after.match.victor;
-      after=settleSpirit(before,after,victory);
+      const dusk=nightfall(after,before.turn.round,victory);
+      after=settleSpirit(before,dusk===after?after:refreshAllIntelligence(dusk),victory);
       if (winner) this.controller.playback.celebrate(after,winner);
       this.company=chronicle(this.company,before,after,place,self.controller.playback.casualties,victory);
       const dead=rememberFallen(previous,this.company);
@@ -1622,6 +1625,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           homecoming.push(name+' survived with '+hp+' HP');
       }
       if(audience(after) && !audience(before)) homecoming.unshift('Royal Court · '+audience(after)!.title);
+      if(after.council && before.council) {
+        const n=web(after.council);
+        if(n.silenced && !web(before.council).silenced) homecoming.unshift(n.ending!);
+        if(!n.ending && !victory) homecoming.unshift('Court · Whispers · Protect '+n.target+' by round '+n.due);
+      }
       report.unshift(...homecoming);
       for (const u of Object.values(before.units)) {
         const record=this.company[u.id];
