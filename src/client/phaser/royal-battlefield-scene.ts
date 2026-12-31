@@ -50,7 +50,7 @@ import type {
   WorldState,
 } from '../../sim/types';
 
-const structureFrames:Record<string,number> = {barracks:0,depot:1,battery:2};
+import { fortFrame, fortKinds } from '../render/fort-art';
 type PhaserSceneBase = new (config?: any) => object;
 type Destroyable = Readonly<{ destroy?: () => void }>;
 type Point = Readonly<{ x: number; y: number }>;
@@ -118,6 +118,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     preload(): void {
       super.preload();
       const self = this as any;
+      self.load.spritesheet?.('forts',assetUrl('assets/battlefield/forts.webp'),{frameWidth:192,frameHeight:192});
       self.load.spritesheet?.('campaign-art',assetUrl('assets/units/campaign.webp'),{frameWidth:144,frameHeight:144});
       const images: ReadonlyArray<readonly [string, string]> = [
         ['royal-tile-neutral', 'assets/highlights/tile-neutral.png'],
@@ -712,8 +713,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         if (!order.cell) continue;
         const anchor = tileCenter(order.cell, layout.projection, topologyForWorld(self.controller.world).id);
         const icon = order.kind === 'deploy_banner' ? self.add.image(anchor.x,anchor.y,'royal-banner-victoria')
-          : order.fortificationKind in structureFrames ? self.add.image(anchor.x,anchor.y,'campaign-art',structureFrames[order.fortificationKind])
-          : self.add.image(anchor.x,anchor.y,'features',order.kind === 'annex_tile' ? 8 : Number(order.fortificationKind === 'redoubt'));
+          : order.kind === 'build_fortification' ? self.add.image(anchor.x,anchor.y,'forts',fortFrame(order.fortificationKind ?? 'bastion','victoria'))
+          : self.add.image(anchor.x,anchor.y,'features',8);
         icon.setDisplaySize(24,24).setAlpha(.8).setDepth(20000);
         this.royalMoveMarkers.push(icon);
       }
@@ -743,6 +744,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         territory: (world.territory as any).tiles,
         banners: (world.territory as any).banners,
         fortifications: (world.territory as any).fortifications,
+        observedForts: Object.values(fortificationsFor(world)).filter(f=>f.faction==='obsidian' && isTileObserved(world,'victoria',f.cell)).map(f=>f.id),
         military: world.military,
         visible: Array.from(self.unitSprites.keys()),
         units: world.units,
@@ -796,32 +798,21 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           fortification.polygon, colour, 0.26, colour, 4, 1600,
         );
         if (marker) this.royalStrategicMarkers.push(marker);
-        const size = layout.boardRender.height / world.height * 1.18;
-        const frame = structureFrames[fortification.kind];
-        const art = frame !== undefined ? self.add.image(fortification.anchor.x,fortification.anchor.y,'campaign-art',frame)
-          : self.add.image(fortification.anchor.x, fortification.anchor.y, 'features',
-          (fortification.faction === 'obsidian' ? 2 : 0) + Number(fortification.kind === 'redoubt'));
-        art.setDisplaySize(size, size).setOrigin(.5,.78).setDepth(1601);
+        const xs = fortification.polygon.map(p => p.x);
+        const ys = fortification.polygon.map(p => p.y);
+        const height = Math.max(...ys)-Math.min(...ys);
+        const size = Math.min((Math.max(...xs)-Math.min(...xs))*.98, height*1.32);
+        const frame = fortFrame(fortification.kind,fortification.faction,fortification.durability);
+        const art = self.add.image(fortification.anchor.x,fortification.anchor.y,'forts',frame);
+        art.setDisplaySize(size,size).setOrigin(.5,1-height*.43/size).setDepth(1601);
         this.royalStrategicMarkers.push(art);
         const label = self.add.text?.(
           fortification.anchor.x,
-          fortification.anchor.y,
+          fortification.anchor.y + height*.29,
           String(fortification.durability),
-          { fontFamily: 'Georgia, serif', fontSize: '13px', fontStyle: 'bold', color: '#fff0b5', stroke: '#1b0c08', strokeThickness: 3 },
+          { fontFamily: 'Georgia, serif', fontSize: '13px', fontStyle: 'bold', color: fortification.durability===1 ? '#ff9162' : '#fff0b5', stroke: '#1b0c08', strokeThickness: 3 },
         );
         label?.setOrigin?.(0.5)?.setDepth?.(1602);
-        if (label) this.royalStrategicMarkers.push(label);
-      }
-
-      for (const banner of overlay.banners) {
-        if (banner.faction !== 'victoria' && !isTileObserved(world,'victoria',banner.cell)) continue;
-        const label = self.add.text?.(
-          banner.anchor.x,
-          banner.anchor.y - 20,
-          `⚑ ${banner.contestedBy ? 'CONTESTED' : `${banner.roundsHeld}/2`}`,
-          { fontFamily: 'Georgia, serif', fontSize: '12px', fontStyle: 'bold', color: banner.faction === 'victoria' ? '#ffd46a' : '#c99cff', stroke: '#160907', strokeThickness: 3 },
-        );
-        label?.setOrigin?.(0.5)?.setDepth?.(1750);
         if (label) this.royalStrategicMarkers.push(label);
       }
 
@@ -1174,9 +1165,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         const row = Math.min(38,Math.floor((board.height-44)/3));
         const x = 6 + (i%columns)*stride, y = board.y + 44 + Math.floor(i/columns)*row;
         const button = self.add.text(x,y,label,{...style,padding:{left:35,right:1,top:Math.max(1,(row-16)/2),bottom:0}}).setFixedSize(stride-1,row-1).setDepth(190002);
-        const icon = i === 0 ? self.add.image(x+17,y+row/2,'royal-banner-victoria')
-          : i>=4 && i<=6 ? self.add.image(x+17,y+row/2,'campaign-art',i-4)
-          : self.add.image(x+17,y+row/2,'features',[0,0,1,8,0,0,0,0,6][i]);
+        const kind = fortKinds.find(k => mode === 'build_'+k);
+        const icon = mode === 'deploy_banner' ? self.add.image(x+17,y+row/2,'royal-banner-victoria')
+          : mode === 'repair' ? self.add.image(x+17,y+row/2,'forts',fortFrame('bastion','victoria',1))
+          : kind ? self.add.image(x+17,y+row/2,'forts',fortFrame(kind,'victoria'))
+          : self.add.image(x+17,y+row/2,'features',mode==='annex_tile' ? 8 : 6);
         icon.setDisplaySize(28,28).setDepth(190003);
         this.menu.push(button,icon);
         if (mode === 'ready' && !ready.length) { button.setAlpha(.6); return; }

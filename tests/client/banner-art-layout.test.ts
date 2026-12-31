@@ -1,26 +1,28 @@
-import { describe, expect, it } from 'vitest';
-import { bannerArtPresentation } from '../../src/client/render/banner-art-layout';
+import { expect, it } from 'vitest';
+import { bannerArtPresentation, bannerFrame } from '../../src/client/render/banner-art-layout';
+import { fortFrame, fortKinds } from '../../src/client/render/fort-art';
 
-describe('Triptych banner art layout', () => {
-  it('maps each faction to its recovered standard and bottom-centre anchor', () => {
-    expect(bannerArtPresentation('victoria', 64)).toMatchObject({
-      textureKey: 'royal-banner-victoria',
-      origin: { x: 0.5, y: 1 },
-    });
-    expect(bannerArtPresentation('obsidian', 64)).toMatchObject({
-      textureKey: 'royal-banner-shadow',
-      origin: { x: 0.5, y: 1 },
-    });
-  });
+it('fits both square flag frames inside the tile and keeps the pole planted', () => {
+  for (const side of ['victoria','obsidian'] as const) {
+    const art = bannerArtPresentation(side,80);
+    expect(art.textureKey).toBe(side==='victoria'?'royal-banner-victoria':'royal-banner-shadow');
+    expect(art.displayHeight).toBeCloseTo(70.4);
+    expect(art.displayWidth).toBe(art.displayHeight);
+    expect(art.origin).toEqual({x:.5,y:.86});
+  }
+  expect([0,1,2,3,4,5,6].map(bannerFrame)).toEqual([0,1,2,3,2,1,0]);
+});
 
-  it('preserves source aspect ratios while scaling from current tile width', () => {
-    const victoria = bannerArtPresentation('victoria', 80);
-    const shadow = bannerArtPresentation('obsidian', 80);
-
-    expect(victoria.displayHeight).toBeCloseTo(86.4);
-    expect(victoria.displayWidth / victoria.displayHeight)
-      .toBeCloseTo(63 / 137, 6);
-    expect(shadow.displayWidth / shadow.displayHeight)
-      .toBeCloseTo(72 / 137, 6);
-  });
+it('uses each fort frame and restores the correct faction after repair', () => {
+  const frames=new Set<number>();
+  for (const side of ['victoria','obsidian'] as const) {
+    for (const kind of fortKinds) {
+      const normal=fortFrame(kind,side);
+      expect(fortFrame(kind,side,1)).toBe(normal+10);
+      expect(fortFrame(kind,side,2)).toBe(normal);
+      frames.add(normal);
+      frames.add(normal+10);
+    }
+  }
+  expect(frames).toEqual(new Set(Array.from({length:20},(_,i)=>i)));
 });

@@ -318,7 +318,8 @@ body > .weather:is(.storm,.mist,.torchlight) {
   @keyframes royal-salute { from { background-position-x:0; } to { background-position-x:100%; } }
 }
 .parade { width:min(90vw,780px); text-align:center; max-height:88dvh; padding:10px 12px; }
-.parade h2 { margin:2px 0 8px; }
+.parade h2 { display:inline-block; margin:2px 12px 8px 0; }
+.parade [hidden] { display:none; }
 .parade section { display:grid; grid-template-columns:repeat(6,1fr); clear:both; }
 .parade figure { margin:0; padding:3px; background:linear-gradient(#31141a,#703434); }
 .parade figure.obsidian { background:linear-gradient(#201830,#483365); }

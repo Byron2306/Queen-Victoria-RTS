@@ -1,6 +1,7 @@
 import { campaign, chapters } from '../session/campaign';
 import { panorama } from '../render/chapter-opening';
 import { RoyalBoard } from '../render/royal-board';
+import { isTileObserved } from '../../sim/intelligence';
 import { topologyForWorld } from '../../sim/territory';
 import { createRoyalBattlefieldSceneClass } from './royal-battlefield-scene';
 import { removeStaleUnitSprites } from './unit-sprite-lifecycle';
@@ -35,7 +36,7 @@ import {
   nodeArtPresentation,
 } from '../render/node-art-layout';
 import {
-  bannerArtPresentation,
+  bannerArtPresentation, bannerFrame,
 } from '../render/banner-art-layout';
 import {
   createTriptychStrategicOverlay,
@@ -318,6 +319,17 @@ export function createTriptychBattlefieldSceneClass<
         scene.controller.displayWorld,
         layout.projection,
       );
+      const world: import('../../sim/types').WorldState = this.controller.displayWorld;
+      const banners = overlay.banners.filter(b => b.faction==='victoria' || isTileObserved(world,'victoria',b.cell));
+      const occupied = new Set<string>();
+      if (banners.length) {
+        for (const u of Object.values(world.units)) {
+          if (u.faction==='victoria' || isTileObserved(world,'victoria',u.position)) occupied.add(u.position.x+','+u.position.y);
+        }
+        for (const f of overlay.fortifications) {
+          if (f.faction==='victoria' || isTileObserved(world,'victoria',f.cell)) occupied.add(f.cell.x+','+f.cell.y);
+        }
+      }
       const camera = getBattlefieldCameraState();
       const fingerprint = [
         width,
@@ -326,7 +338,8 @@ export function createTriptychBattlefieldSceneClass<
         camera.panY.toFixed(2),
         camera.zoom.toFixed(3),
         scene.controller.displayWorld.turn.round,
-        ...overlay.banners.map((banner: any) =>
+        ...occupied,
+        ...banners.map(banner =>
           `${banner.id}:${banner.faction}:${banner.anchor.x.toFixed(2)}:${banner.anchor.y.toFixed(2)}:${banner.roundsHeld}:${banner.contestedBy ?? 'clear'}`,
         ),
       ].join('|');
@@ -337,19 +350,17 @@ export function createTriptychBattlefieldSceneClass<
       for (const sprite of this.bannerSprites) sprite?.destroy?.();
       this.bannerSprites = [];
 
-      const legacyLabels = (scene.royalStrategicMarkers ?? [])
-        .filter((marker: any) => typeof marker?.text === 'string' && marker.text.startsWith('⚑ '));
-      for (const label of legacyLabels) label?.setVisible?.(false);
-
       if (!scene.add?.image) return;
-      const tileWidth = layout.boardRender.width / scene.controller.displayWorld.width;
-
-      for (const banner of overlay.banners) {
-        if (banner.faction !== 'victoria' && scene.controller.displayWorld.intelligence.byFaction.victoria[banner.cell.x+','+banner.cell.y]?.visibility !== 'observed') continue;
-        const art = bannerArtPresentation(banner.faction, tileWidth);
+      for (const banner of banners) {
+        const corners = tilePolygon(banner.cell,layout.projection,topologyForWorld(world).id);
+        const tileWidth = Math.abs(corners[2]!.x-corners[1]!.x);
+        const shared = occupied.has(banner.cell.x+','+banner.cell.y);
+        const art = bannerArtPresentation(banner.faction, tileWidth*(shared ? .62 : 1));
+        const x = banner.anchor.x+(shared ? tileWidth*.32 : 0);
+        const y = banner.anchor.y-(shared ? tileWidth*.25 : 0);
         const sprite = scene.add.image(
-          banner.anchor.x,
-          banner.anchor.y,
+          x,
+          y,
           art.textureKey,
         );
         sprite
@@ -363,8 +374,8 @@ export function createTriptychBattlefieldSceneClass<
             ? 'CONTESTED'
             : `${banner.roundsHeld}/2`;
           const label = scene.add.text(
-            banner.anchor.x,
-            banner.anchor.y - art.displayHeight - 5,
+            x,
+            y - art.displayHeight * art.origin.y - 2,
             status,
             {
               fontFamily: 'Georgia, serif',
@@ -474,14 +485,9 @@ export function createTriptychBattlefieldSceneClass<
       if (campaign) chapters.forEach((_,i)=>scene.load?.image?.('chapter-'+i,panorama(i)));
       scene.load?.image?.('royal-marble',assetUrl('assets/battlefield/marble.webp'));
       scene.load?.image?.('royal-lion',assetUrl('assets/battlefield/lion.webp'));
-      scene.load?.image?.(
-        'royal-banner-victoria',
-        assetUrl('assets/banners/banner-victoria.png'),
-      );
-      scene.load?.image?.(
-        'royal-banner-shadow',
-        assetUrl('assets/banners/banner-shadow.png'),
-      );
+      for (const side of ['victoria','shadow']) {
+        scene.load.spritesheet?.('royal-banner-'+side,assetUrl('assets/banners/'+side+'.webp'),{frameWidth:160,frameHeight:160});
+      }
     }
 
     private readonly royalBoard = new RoyalBoard();
@@ -674,6 +680,13 @@ export function createTriptychBattlefieldSceneClass<
       const visible = this.enforceTriptychUnitPresentation();
       this.refreshBattlefieldIntelligence();
       this.refreshBannerSprites();
+      const still = (this as any).reducedMotion;
+      for (const sprite of this.bannerSprites) {
+        if (sprite.type !== 'Image') continue;
+        const beat = Math.floor(time/145) + Math.abs(Math.floor(sprite.x/19));
+        const frame = still ? 0 : bannerFrame(beat);
+        if (sprite.frame?.name !== frame) sprite.setFrame(frame);
+      }
 
       const liveUnitIds = new Set<string>(
         visible.map(unit => unit.id),

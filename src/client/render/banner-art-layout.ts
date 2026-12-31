@@ -1,24 +1,17 @@
 import type { Faction } from '../../sim/types';
 
-export interface BannerArtPresentation {
-  textureKey: 'royal-banner-victoria' | 'royal-banner-shadow';
-  displayWidth: number;
-  displayHeight: number;
-  origin: Readonly<{ x: 0.5; y: 1 }>;
+export function bannerArtPresentation(faction: Faction, tileWidth: number) {
+  const side = tileWidth * .88;
+  return {
+    textureKey: faction === 'victoria' ? 'royal-banner-victoria' : 'royal-banner-shadow',
+    displayWidth: side,
+    displayHeight: side,
+    origin: { x: 0.5, y: 0.86 },
+  } as const;
 }
 
-export function bannerArtPresentation(
-  faction: Faction,
-  tileWidth: number,
-): BannerArtPresentation {
-  const source = faction === 'victoria'
-    ? { textureKey: 'royal-banner-victoria' as const, width: 63, height: 137 }
-    : { textureKey: 'royal-banner-shadow' as const, width: 72, height: 137 };
-  const displayHeight = Math.max(42, tileWidth * 1.08);
-  return {
-    textureKey: source.textureKey,
-    displayWidth: displayHeight * source.width / source.height,
-    displayHeight,
-    origin: { x: 0.5, y: 1 },
-  };
+// The silk billows and settles while the pole stays planted.
+const flutter = [0, 1, 2, 3, 2, 1] as const;
+export function bannerFrame(beat: number) {
+  return flutter[beat % flutter.length]!;
 }
