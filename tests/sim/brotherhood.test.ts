@@ -31,7 +31,9 @@ it('reserves the slot, holds kill credit and permits two command phases',()=>{
   expect(strike(start).events.some(e=>e.type==='unit.killed')).toBe(false);
   const last=boundary(down);
   expect(care(last,rescue)).not.toBeNull();
-  const expired=boundary(last);
+  const occupancy:Record<string,string>={...last.occupancy,'12,15':'raid'};
+  delete occupancy['6,14'];
+  const expired=boundary({...last,occupancy,units:{...last.units,raid:{...last.units.raid!,position:{x:12,y:15}}}});
   expect(care(expired,rescue)).toBeNull();
   expect(expired.military.raid?.kills).toBe(1);
   expect(expire(expired).military.raid?.kills).toBe(1);
@@ -117,4 +119,73 @@ it('plans a rescue using the reach of a surgeon trained earlier in the queue',()
     faction:'victoria',commandCost:1,issuedRound:2,orderId:'train'}]);
   expect(care(preview,action)?.combat[kit]?.health).toBe(44);
   expect(service(down,oswin).path).toBeUndefined();
+});
+
+const captive=boundary(boundary(down));
+const camp=captive.brotherhood!.down[kit]!.camp!;
+const royal={unitId:queen,patient:kit};
+const offer={...royal,kind:'parley'} as const;
+const pay={...royal,kind:'ransom'} as const;
+const nextRound=(w:WorldState)=>({...w,turn:{...w.turn,round:w.turn.round+1}});
+
+it('imprisons without kill rewards or grief and retains the gate through reload',()=>{
+  expect(camp.captor).toBe('raid');
+  expect(captive.military.raid?.kills).toBe(0);
+  expect(captive.units[kit]).toBeUndefined();
+  expect(capacityUsage(captive,'victoria')).toBe(capacityUsage(start,'victoria'));
+  expect(expire(captive).brotherhood).toEqual(captive.brotherhood);
+  const company=chronicle(run.company,down,captive,'March');
+  expect(company[kit]?.lost).toBeUndefined();
+  expect(company[kit]?.memories.join()).toContain(camp.title);
+  expect(company[oswin]?.mourns).toBeUndefined();
+  vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify({...run,world:captive,company})});
+  try {expect(readCampaign()?.world.brotherhood).toEqual(captive.brotherhood);} finally {vi.unstubAllGlobals();}
+  const next=beginChapter(1,captive,company);
+  expect(next.world.military[kit]?.kills).toBe(6);
+  expect(service(next.world,kit)).toMatchObject({trauma:true,wound:'ribs'});
+  expect(service(next.world,kit).vendetta).toBeUndefined();
+});
+it('requires Victoria, one counteroffer, time and funds, then transfers the exact price once',()=>{
+  expect(care(captive,{...offer,unitId:oswin})).toBeNull();
+  expect(care(captive,pay)).toBeNull();
+  const order={...offer,issuedRound:captive.turn.round,commandCost:1,orderId:'counter',faction:'victoria' as const};
+  expect(forecast(captive,[order]).rows[0]?.detail).toContain('−4');
+  const deal=resolveCommittedOrders(captive,[order]).world;
+  expect(care(deal,offer)).toBeNull();
+  expect(care(deal,pay)).toBeNull();
+  const home=care(nextRound(deal),pay)!;
+  expect(home.economy.crownPower.victoria).toBe(captive.economy.crownPower.victoria-camp.price+4);
+  expect(home.economy.crownPower.obsidian).toBe(captive.economy.crownPower.obsidian+camp.price-4);
+  expect(home.military[kit]).toEqual(start.military[kit]);
+  expect(care(home,pay)).toBeNull();
+  expect(care(home,rescue)).toBeNull();
+  expect(service(home,kit)).toMatchObject({trauma:true,vendetta:'raid',wound:'ribs'});
+  expect(companyDamage(home,kit,'raid',10)).toBe(13);
+  expect(companyDamage(home,kit,'other',10)).toBe(8);
+  const calm=care(home,{...royal,kind:'rally'})!;
+  expect(companyDamage(calm,kit,'raid',10)).toBe(15);
+  expect(service(calm,kit).wound).toBe('ribs');
+  const units={...home.units};
+  delete units.raid;
+  const settled=casualties(home,{...home,units},kit);
+  expect(service(settled,kit).trauma).toBeUndefined();
+  expect(service(settled,kit).vendetta).toBeUndefined();
+});
+it('requires two raid stages at the gate and returns the original soldier beside the raider',()=>{
+  const breach={kind:'breach',patient:kit,unitId:'scout'} as const;
+  const extract={...breach,kind:'breakout'} as const;
+  expect(care(captive,{...breach,unitId:queen})).toBeNull();
+  const mission=placeUnit(captive,{id:'scout',faction:'victoria',kind:'knight',position:camp.cell});
+  expect(care(mission,extract)).toBeNull();
+  const open=care(mission,breach)!;
+  expect(care(open,breach)).toBeNull();
+  expect(care(open,extract)).toBeNull();
+  const free=care(nextRound(open),extract)!;
+  expect(free.economy).toEqual(mission.economy);
+  expect(free.units[kit]).toBeDefined();
+  expect(free.brotherhood?.down[kit]).toBeUndefined();
+  expect(service(free,'scout').rescues).toBe(1);
+  const roll=chronicle(run.company,open,free,'March');
+  expect(roll.scout?.medals).toContain('Breaker of Chains');
+  expect(roll[kit]?.friend).toBe('scout');
 });

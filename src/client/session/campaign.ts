@@ -57,6 +57,9 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
       const copy={...r};
       delete copy.recovered;
       delete copy.savedBy;
+      delete copy.release;
+      delete copy.ralliedBy;
+      delete copy.vendetta;
       records[id]=copy;
     }
     const hero = prior.heroes.victoria;

@@ -30,6 +30,7 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
   add(help,'p','At 40% HP or less, injuries last until treated. Each action costs one order. Treatment also costs 3 Crown unless a surgeon helps. A soldier may treat themselves.');
   add(help,'p','Rescue a fallen troop within two turns. Friends and surgeons reach two squares. A sworn rescuer adds 10 HP. A second fall in the same battle is final. Win the field to evacuate anyone still alive.');
   add(help,'p','Five kills or two rescues unlock a permanent choice of Sentinel, Vanguard or Surgeon. The king and Victoria can help but keep their royal roles.');
+  add(help,'p','Prisoners of the Crown · An enemy within one square at the rescue deadline takes your soldier captive. Clear the camp, buy their freedom or win the battle. A rescued prisoner still needs treatment.');
   const priority=(id:string)=>world.brotherhood?.down[id]?3:service(world,id).wound?2:eligible(world,id)?1:0;
   const records=Object.values(muster(world,company)).sort((a,b)=>priority(b.id)-priority(a.id));
   const lost=records.filter(r=>r.lost);
@@ -52,15 +53,16 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
       const label=add(head,'span','');
       add(label,'strong',soldier.name+' · '+entry.kind);
       const status=service(world,entry.id);
-      if(!fallen && (down || status.wound || status.path || eligible(world,entry.id))) {
+      if(!fallen && (down || status.trauma || status.wound || status.path || eligible(world,entry.id))) {
         head.append(badge(down?4:status.wound?5:status.path?['sentinel','vanguard','surgeon'].indexOf(status.path):3));
-        add(label,'small',down?'RESCUE · by round '+down.until:status.wound?'Wounded':status.path??'Choose specialisation');
+        add(label,'small',down?.camp?'CAPTIVE · '+down.camp.title:down?'RESCUE · by round '+down.until:status.wound?'Wounded':status.trauma?'Night terrors':status.path??'Choose specialisation');
       }
-      add(label,'small',entry.rank+' · '+entry.kills+' kills · '+(entry.lost ?? (down?'Down':undefined) ??
+      add(label,'small',entry.rank+' · '+entry.kills+' kills · '+(entry.lost ?? (down?.camp?'Held for '+down.camp.price+' Crown':down?'Down':undefined) ??
         (world.combat[entry.id]?.health+' HP · '+supplyText(world,entry.id))));
       card.append(head);
       rows.append(card);
-      card.ontoggle=()=>{if (card.open) card.scrollIntoView({block:'nearest'});};
+      card.ontoggle=()=>{if (card.open) card.scrollIntoView({block:'start'});};
+      if(down?.camp) add(card,'button','Find camp').onclick=()=>{panel.close();locate(entry.id);};
       if(!fallen && queue) aidCard(preview,entry.id,card,queue);
       if(!fallen && (focus===entry.id || (!focus && down))) card.open=true;
       add(card,'p',soldier.trait);
@@ -79,7 +81,7 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
       if (entry.keepsake) add(card,'strong','✦ Keepsake · '+entry.keepsake);
       add(card,'p','Service · '+(entry.battles.join(' → ')||'Awaiting first orders'));
       for (const note of entry.memories) add(card,'small',note);
-      if (!fallen) add(card,'button',down?'Find lantern':'Locate').onclick=()=>{panel.close();locate(entry.id);};
+      if (!fallen && !down?.camp) add(card,'button',down?'Find lantern':'Locate').onclick=()=>{panel.close();locate(entry.id);};
       const hear=(label:string,take:ArmyLine['take'])=>{
         add(card,'button','▶ '+label).onclick=()=>{panel.close();fieldAudio.troop({soldier,take},true);};
       };

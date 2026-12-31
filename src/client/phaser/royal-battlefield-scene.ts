@@ -129,6 +129,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       self.load.spritesheet?.('forts',assetUrl('assets/battlefield/forts.webp'),{frameWidth:192,frameHeight:192});
       self.load.spritesheet?.('campaign-art',assetUrl('assets/units/campaign.webp'),{frameWidth:144,frameHeight:144});
       const images: ReadonlyArray<readonly [string, string]> = [
+        ['prison-camp','assets/battlefield/gaol.webp'],
         ['royal-tile-neutral', 'assets/highlights/tile-neutral.png'],
         ['royal-tile-victoria', 'assets/highlights/tile-victoria.png'],
         ['royal-tile-shadow', 'assets/highlights/tile-shadow.png'],
@@ -239,7 +240,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const cell = this.resolvePointerCell(point, layout.projection);
       if(cell && !this.mode && typeof document!=='undefined') {
         const down=Object.values(this.controller.world.brotherhood?.down??{}) as import('../../sim/brotherhood').Casualty[];
-        const patient=down.find(d=>d.unit.position.x===cell.x && d.unit.position.y===cell.y);
+        const patient=down.find(d=>(d.camp?.cell??d.unit.position).x===cell.x && (d.camp?.cell??d.unit.position).y===cell.y);
         if(patient && !this.controller.world.occupancy[cell.x+','+cell.y] && !self.selectedUnitId) {
           this.openCompany(patient.unit.id);
           return;
@@ -818,7 +819,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const height = Number(self.scale?.height) || 1200;
       const scars=self.controller.playback.cue?this.priorScars:this.legacy.scars;
       const signature = JSON.stringify({
-        width, height, scars,
+        width, height, scars, camps:world.brotherhood?.down,
         territory: (world.territory as any).tiles,
         banners: (world.territory as any).banners,
         fortifications: (world.territory as any).fortifications,
@@ -870,6 +871,15 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         if (marker) this.royalStrategicMarkers.push(marker);
       }
 
+      for(const {camp} of Object.values(world.brotherhood?.down??{})) {
+        if(!camp) continue;
+        const poly=awaitlessTilePolygon(camp.cell,layout.projection,topologyForWorld(world).id);
+        const point=tileCenter(camp.cell,layout.projection,topologyForWorld(world).id);
+        const span=Math.hypot(poly[2]!.x-poly[1]!.x,poly[2]!.y-poly[1]!.y);
+        const art=self.add.image(point.x,point.y,'prison-camp');
+        art.setDisplaySize(span*1.14,span*1.03).setOrigin(.5,.66).setDepth(1601);
+        this.royalStrategicMarkers.push(art);
+      }
       for (const fortification of overlay.fortifications) {
         if (fortification.faction !== 'victoria' && !isTileObserved(world,'victoria',fortification.cell)) continue;
         const colour = fortification.faction === 'victoria' ? 0xe1b956 : 0x8b5ac9;
@@ -959,7 +969,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const preview=plannedCompany(current,commands.peekTactical());
       showRoll(current,this.company,campaign?chapters[campaign.chapter]!.title:'Skirmish',this.controller.playback.report,id=>{
         this.selectUnit(current.units[id]?id:null);
-        const pos=current.units[id]?.position??current.brotherhood?.down[id]?.unit.position;
+        const pos=current.units[id]?.position??current.brotherhood?.down[id]?.camp?.cell??current.brotherhood?.down[id]?.unit.position;
         if(pos) this.centre(pos);
       },action=>{
         const pending:readonly TacticalOrder[]=commands.peekTactical();
@@ -1115,9 +1125,20 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         fx.lineStyle(3,0xffdc76,1-t).strokeCircle(queen.x,queen.y,14+110*t);
       }
       for(const d of Object.values(world.brotherhood?.down??{})) {
-        const p=tileCenter(d.unit.position,projection,topologyForWorld(world).id);
+        const p=tileCenter(d.camp?.cell??d.unit.position,projection,topologyForWorld(world).id);
         const x=p.x,y=p.y-6;
         const pulse=self.reducedMotion?0:Math.sin((self.time?.now??0)/145);
+        if(d.camp) {
+          const gold=d.camp.breach?0x87ffbf:0xffcf76;
+          const poly=awaitlessTilePolygon(d.camp.cell,projection,topologyForWorld(world).id);
+          const span=Math.hypot(poly[2]!.x-poly[1]!.x,poly[2]!.y-poly[1]!.y);
+          bars.lineStyle(2,gold,.85).strokeEllipse(x,p.y+span*.25,span+3*pulse,span*.33);
+          const top=p.y-span*.72;
+          bars.fillStyle(0x38173f,1).fillCircle(x,top,10);
+          bars.lineStyle(1,gold,1).strokeCircle(x,top,10);
+          for(const dx of [-5,0,5]) if(!d.camp.breach || dx!==0) bars.fillStyle(gold,1).fillRect(x+dx-1,top-6,2,12);
+          continue;
+        }
         bars.fillStyle(0xff911d,.25).fillCircle(x,y,16+2*pulse);
         bars.fillStyle(0x470f1a,1).fillCircle(x,y,11);
         bars.lineStyle(2,d.until<=world.turn.round?0xff5031:0xffdc81,1).strokeCircle(x,y,11);
@@ -1135,6 +1156,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           fx.fillStyle(colour,.28).fillEllipse(sprite.x,sprite.y,span,span*.38);
           fx.lineStyle(2,colour,.95).strokeEllipse(sprite.x,sprite.y,span,span*.38);
           if (ability==='sovereign_line' && queen) fx.lineBetween(queen.x,queen.y,sprite.x,sprite.y);
+        }
+        if(unit.faction==='obsidian' && isTileObserved(world,'victoria',unit.position) &&
+          Object.values(world.brotherhood?.records??{}).some(r=>r.vendetta===id)) {
+          bars.lineStyle(2,0xff633d,1).strokeCircle(sprite.x+12,sprite.y-12,7);
+          bars.fillStyle(0xffce87,1).fillCircle(sprite.x+12,sprite.y-12,3);
         }
         if(service(world,id).wound) {
           bars.fillStyle(0x8b1f26,1).fillCircle(sprite.x-14,sprite.y-8,6);
@@ -1277,7 +1303,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       }
       this.guideButton ??= self.add.text(0,0,'How to play',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
         showGuide({title:'Take the beacons',lines:[
-          'Open Army to treat wounds, rescue troops and choose veteran specialisations. A gold cross marks a casualty. Red means the final turn.',
+          'Open Army to treat wounds, rescue troops and choose veteran specialisations. A gold cross marks a casualty. Red means the final turn. Enemies beside a casualty can take prisoners. Tap the barred gate to plan a raid or ransom.',
           ...(world.field?['Tap the weather for a forecast and active fires. Gold outlines warn of spread. Select a unit and tap adjacent woods to fell, ignite, douse or restore.']:[]),
           ...(world.terrain?['Open Terrain to scout the passes and jump to any square.',...Object.values(benefits)]:[]),
           'Start with 10 Crown. Buy a pawn immediately or save for powers. Tap Crown for income and costs. Tap Speed during turns, or Replay afterwards.',
@@ -1315,9 +1341,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.rosterButton ??= self.add.text(0,0,'Army',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
         this.openCompany();
       }));
-      const urgent=Object.keys(world.brotherhood?.down??{}).length;
+      const patients=Object.values(world.brotherhood?.down??{});
+      const urgent=patients.filter(d=>!d.camp).length;
+      const held=patients.length-urgent;
       const wounded=Object.keys(world.units).filter(id=>service(world,id).wound).length;
-      this.rosterButton.setText(urgent?'Rescue · '+urgent:wounded?'Army · '+wounded+' hurt':
+      this.rosterButton.setText(urgent?'Rescue · '+urgent:held?'Captive · '+held:wounded?'Army · '+wounded+' hurt':
         Object.keys(world.units).some(id=>eligible(world,id))?'Army · ✦':'Army');
       this.rosterButton.setPosition(6,board.y+87).setVisible(active);
       const playback = this.controller.playback;
@@ -1526,6 +1554,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         if(eligible(after,id) && !eligible(before,id)) homecoming.push(identity(id).name+' · Choose a path in Army');
       }
       for(const id of Object.keys(before.brotherhood?.down??{})) {
+        if(after.brotherhood?.down[id]?.camp && !before.brotherhood?.down[id]?.camp) homecoming.unshift(identity(id).name+' taken prisoner · Open Army');
         if(after.units[id]) homecoming.push(identity(id).name+' returned wounded');
         else if(!after.brotherhood?.down[id]) {
           homecoming.unshift(identity(id).name+' · The lantern went out.');

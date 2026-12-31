@@ -357,3 +357,9 @@ body > .weather:is(.storm,.mist,.torchlight) {
   background:linear-gradient(115deg,#562233,#241625);
 }
 .company-roll .roll-close { position:sticky; top:0; z-index:3; }
+.company-roll .camp-banner {
+  display:flex; align-items:end; padding:10px 14px; min-height:clamp(64px,17vh,142px);
+  margin-top:8px; background-size:cover; background-position:center 58%;
+  border:1px solid #c59553; border-radius:6px; color:#ffdfa3;
+  font:bold 17px Georgia,serif; text-shadow:0 2px 3px #170d19;
+}

@@ -94,7 +94,7 @@ export class OrderPlayback {
     if (order.faction === 'victoria') {
       const gold = after.economy.crownPower.victoria - before.economy.crownPower.victoria;
       const xp = after.heroes.victoria.xp - before.heroes.victoria.xp;
-      if (gold) this.ledger.push((gold > 0 ? 'Kill +' : order.kind==='treat'?'Care −':'Power −') + Math.abs(gold));
+      if (gold) this.ledger.push((gold > 0 ? 'Kill +' : order.kind==='ransom'?'Ransom −':order.kind==='treat'?'Care −':'Power −') + Math.abs(gold));
       if (gold > 0 || xp > 0) this.report.push('Kill · +' + gold + ' Crown · +' + xp + ' XP');
       if (order.kind === 'annex_tile') this.report.push('Frontier extended');
       if (order.kind === 'build_fortification') this.report.push(order.fortificationKind + ' built');
@@ -108,14 +108,14 @@ export class OrderPlayback {
     if(order.kind==='demolish' || order.kind==='rebuild') this.report.push(waterLabel(after,order.cell));
     if('patient' in order) {
       const who=member(before.units[order.unitId])?.name??'Victoria';
-      const patient=member(after.units[order.patient])?.name;
-      this.report.unshift(who+(order.kind==='rescue'?' rescued ':' treated ')+patient);
+      const patient=member(after.units[order.patient]??before.brotherhood?.down[order.patient]?.unit)?.name;
+      this.report.unshift(who+' · '+order.kind+' · '+patient);
     }
     if(order.kind==='specialise') this.report.push(member(after.units[order.unitId])?.name+' · '+order.path);
     const moving = order.kind === 'move';
     const strike = hit || order.kind==='siege';
     const side = order.faction === 'victoria' ? 'Royal' : 'Shadow';
-    const cell = 'patient' in order ? after.units[order.patient]?.position :
+    const cell = 'patient' in order ? after.units[order.patient]?.position??before.brotherhood?.down[order.patient]?.camp?.cell :
       'cell' in order ? order.cell :
       'fortificationId' in order ? fortificationsFor(before)[order.fortificationId]?.cell : undefined;
     this.queue.push({ before, after, actor, target, action:order.kind, faction:order.faction, damage: target ? hit?.damage : undefined,
@@ -142,7 +142,7 @@ export class OrderPlayback {
       else if(!active.length && Object.values(before.field?.patches??{}).some(p=>p.kind==='fire')) this.report.push('Last flames extinguished');
     }
     for(const [id,d] of Object.entries(after.brotherhood?.down??{})) {
-      this.report.unshift(member(d.unit)?.name+' · Rescue by round '+d.until+' · Open Army');
+      this.report.unshift(member(d.unit)?.name+(d.camp?' · Captive at '+d.camp.title:' · Rescue by round '+d.until)+' · Open Army');
     }
     const income = projectedIncome(after, 'victoria');
     const spent = before.economy.crownPower.victoria + income - after.economy.crownPower.victoria;

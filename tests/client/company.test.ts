@@ -18,6 +18,14 @@ it('retains a fallen veteran and surviving comrades across chapter changes and r
   expect(company[id]?.lost).toBeUndefined();
   expect(c.world.brotherhood?.down[id]?.until).toBe(3);
   expect(Object.values(company).some(r=>r.keepsake)).toBe(false);
+  // The attacker retreats. No guard remains to take the wounded veteran.
+  const {raid,...units}=c.world.units;
+  const occupancy={...c.world.occupancy};
+  delete occupancy[raid!.position.x+','+raid!.position.y];
+  const combat={...c.world.combat},military={...c.world.military};
+  delete combat.raid;
+  delete military.raid;
+  c.runtime.world={...c.world,units,occupancy,combat,military};
   for(let i=0;i<2;i++) {
     while(c.playback.cue)c.update(100);
     const prior=c.world;

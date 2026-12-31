@@ -1,4 +1,4 @@
-import {care,eligible,injuries,nearbyBond,paths,service,type Care,type Path} from '../../sim/brotherhood';
+import {gaoler,care,eligible,injuries,nearbyBond,paths,service,type Care,type Path} from '../../sim/brotherhood';
 import type {WorldState} from '../../sim/types';
 import {assetUrl} from '../assets/base-url';
 import {identity} from '../session/company';
@@ -31,6 +31,37 @@ export function aidCard(w:WorldState,id:string,card:HTMLElement,queue:(action:Ca
     };
     card.append(b);
   }
+  const camp=down?.camp;
+  if(camp) {
+    const queen='victoria-queen';
+    const banner=document.createElement('div');
+    banner.className='camp-banner';
+    banner.style.backgroundImage='linear-gradient(transparent 20%,#140b1beb),url("'+assetUrl('assets/ui/gaol.webp')+'")';
+    banner.textContent=camp.title+'  ·  '+camp.cell.x+', '+camp.cell.y+'  ·  '+gaoler(camp.captor);
+    card.append(banner);
+    const ransom:Care={kind:'ransom',patient:id,unitId:queen};
+    const parley:Care={...ransom,kind:'parley'};
+    add(camp.terms?'“Four crowns less. That is my last word.”':'“Even a brave heart has a price, Victoria.”');
+    if(care(w,ransom)) choice('Pay ransom · '+camp.price+' Crown',ransom);
+    else add((camp.terms??0)>w.turn.round?'Envoy returns round '+camp.terms:'Ransom · '+camp.price+' Crown · Check funds and space beside Victoria.');
+    if(care(w,parley)) choice('Bargain · '+(camp.price-4)+' Crown next turn',parley);
+    add('Payment funds the enemy. Each action takes one order.');
+    add(!camp.breach?'Raid · Move beside the gate, breach it, then extract next turn.':camp.breach>w.turn.round?
+      'Hold the gate · Extract from round '+camp.breach:'Gate open · Bring a soldier beside the camp with a safe landing.');
+    for(const u of Object.values(w.units)) {
+      const action:Care={kind:camp.breach?'breakout':'breach',patient:id,unitId:u.id};
+      if(care(w,action)) choice((camp.breach?'Extract':'Breach')+' · '+name(u.id),action);
+    }
+    return;
+  }
+  if(s.trauma && !down) {
+    add('Night terrors · −2 attack away from a friend. Rally beside Victoria, a friend or surgeon to recover.');
+    for(const u of Object.values(w.units)) {
+      const action:Care={kind:'rally',patient:id,unitId:u.id};
+      if(care(w,action)) choice('Rally · '+name(u.id),action);
+    }
+  }
+  if(s.vendetta && !down) add('Vendetta · +5 against '+gaoler(s.vendetta)+'. Defeat your captor personally to lift night terrors.');
   if(down || s.wound) {
     if(down) add('Position '+down.unit.position.x+', '+down.unit.position.y+' · Each rescue costs one order.');
     if(s.wound) add(injuries[s.wound],5);
@@ -48,7 +79,7 @@ export function aidCard(w:WorldState,id:string,card:HTMLElement,queue:(action:Ca
     if(!options) add(down?'Queue a move within one square, then reopen Army this turn. Leave a safe landing beside the rescuer. Friends and surgeons reach two.':'Treatment costs 3 Crown or a surgeon’s order.');
     if(down) return;
   }
-  if(s.recovered) add('Rescued by '+name(s.savedBy!)+' · A second fall this battle is final.');
+  if(s.recovered) add((s.release==='ransom'?'Ransomed by Victoria':'Rescued by '+name(s.savedBy!))+' · A second fall this battle is final.');
   if(s.rescues || s.scars) add((s.rescues??0)+' rescues · '+(s.scars??0)+' scars');
   if(s.friend && (s.bond??0)>=3) {
     add(nearbyBond(w,id)>=3?'Standing together · −2 damage taken'+(s.bond===6?' · +2 dealt':''):

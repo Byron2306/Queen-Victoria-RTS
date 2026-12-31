@@ -75,7 +75,8 @@ export function canBuildFortification(
   }
 
   if (waterAt(world,cell) || patchAt(world,cell)) return { allowed:false, reason:"off_board" };
-  if (getFortificationAt(world, cell)) {
+  if (getFortificationAt(world, cell) || Object.values(world.brotherhood?.down??{}).some(d=>
+    d.camp && tileId(d.camp.cell)===tileId(cell))) {
     return { allowed: false, reason: 'already_fortified' };
   }
 

@@ -23,8 +23,17 @@ export interface Service {
   wound?:Injury; path?:Path; friend?:string; bond?:number;
   rescues?:number; savedBy?:string; treatedBy?:string; scars?:number;
   recovered?:boolean;
+  captivity?:number;
+  trauma?:boolean;
+  vendetta?:string;
+  release?:'ransom'|'breakout';
+  ralliedBy?:string;
 }
-export interface Casualty {unit:UnitState; military:UnitMilitaryRecord; until:number; attacker?:string; bonus?:boolean}
+export interface Camp {
+  cell:Coord; captor:string; title:string; price:number;
+  terms?:number; breach?:number;
+}
+export interface Casualty {camp?:Camp; unit:UnitState; military:UnitMilitaryRecord; until:number; attacker?:string; bonus?:boolean}
 export interface Brotherhood {
   records:Record<string,Service>;
   down:Record<string,Casualty>;
@@ -40,10 +49,14 @@ export function nearbyBond(w:WorldState,id:string) {
   const s=service(w,id),u=w.units[id],friend=s.friend && w.units[s.friend];
   return u && friend && distance(u.position,friend.position)<=2 ? s.bond??0 : 0;
 }
+export function gaoler(id:string) {
+  const names=['The Ash Wolf','Lord Blackthorn','The Raven of Vey','The Grey Marshal','The Bell Keeper','The Iron Vicar'];
+  return names[Array.from(id).reduce((n,c)=>n*31+c.charCodeAt(0)>>>0,0)%names.length]!;
+}
 export function companyDamage(w:WorldState,a:string,b:string,damage:number) {
   if(!w.brotherhood) return damage;
   const x=service(w,a),y=service(w,b);
-  const attack=(x.path==='vanguard'?3:0)+(nearbyBond(w,a)>=6?2:0)-
+  const attack=(x.vendetta===b?5:0)-(x.trauma && nearbyBond(w,a)<3?2:0)+(x.path==='vanguard'?3:0)+(nearbyBond(w,a)>=6?2:0)-
     (x.wound==='shoulder'?2:x.wound==='burns'?1:0);
   const armour=(y.path==='sentinel'?3:0)+(nearbyBond(w,b)>=3?2:0)-
     (y.wound==='ribs'?2:y.wound==='burns'?1:0);
@@ -59,34 +72,69 @@ export function casualties(before:WorldState,after:WorldState,attacker?:string,b
   const state=after.brotherhood;
   if(!state) return after;
   const records={...state.records},down={...state.down};
+  for(const [id,r] of Object.entries(records)) {
+    if(r.vendetta && before.units[r.vendetta] && !after.units[r.vendetta]) {
+      const copy={...r};
+      delete copy.vendetta;
+      if(attacker===id) delete copy.trauma;
+      records[id]=copy;
+    }
+  }
   for(const u of Object.values(before.units)) {
     if(!regular(u)) continue;
     const id=u.id, hp=after.combat[id]?.health??0, old=records[id]??{};
     if(hp>UNIT_COMBAT_PROFILES[u.kind].maxHealth*.4 || hp>=(before.combat[id]?.health??0)) continue;
     const wound=burning(before,u.position)?'burns':u.kind==='rook'||u.kind==='bishop'?'shoulder':'ribs';
-    if(!old.wound) records[id]={...old,wound,scars:(old.scars??0)+1};
+    if(!old.wound) records[id]={...records[id],wound,scars:(old.scars??0)+1};
     if(!after.units[id] && !old.recovered) {
       down[id]={unit:u,military:before.military[id]!,until:before.turn.round+2,...(attacker?{attacker,bonus}:{})};
     }
   }
   return {...after,brotherhood:{records,down}};
 }
+// Keep camps on dry ground in the contested centre. They are objectives,
+// not additional occupants, so a guard can stand on the gate.
+function prison(w:WorldState,d:Casualty,down:Brotherhood['down']):Camp|undefined {
+  const watch=Object.values(w.units).filter(u=>u.faction==='obsidian' && distance(u.position,d.unit.position)<=1)
+    .sort((a,b)=>Number(b.id===d.attacker)-Number(a.id===d.attacker)||a.id.localeCompare(b.id))[0];
+  if(!watch) return;
+  const cells:Coord[]=[];
+  for(let x=14;x<=19;x++) for(let y=12;y<=19;y++) {
+    const c={x,y};
+    if(!topologyForWorld(w).isPlayableCell(x,y)||blockedGround(w,c)||burning(w,c)||
+      isFortificationBlockingCell(w,c)||w.occupancy[tileId(c)]||Object.values(down).some(v=>v.camp && distance(v.camp.cell,c)<2)) continue;
+    cells.push(c);
+  }
+  const cell=cells.sort((a,b)=>distance(a,d.unit.position)-distance(b,d.unit.position)||b.x-a.x)[0];
+  if(!cell) return;
+  return {cell,captor:watch.id,title:cell.y<16?'Blackthorn Gaol':'Raven Hollow',
+    price:8+Math.min(8,d.military.kills)+(service(w,d.unit.id).path?3:0)};
+}
 export function expire(w:WorldState) {
   if(!w.brotherhood) return w;
-  const down=Object.fromEntries(Object.entries(w.brotherhood.down).filter(([,v])=>v.until>w.turn.round));
+  const down=Object.fromEntries(Object.entries(w.brotherhood.down).filter(([,v])=>v.camp || v.until>w.turn.round));
+  const records={...w.brotherhood.records};
   const military={...w.military};
   let gold=w.economy.crownPower.obsidian;
   for(const d of Object.values(w.brotherhood.down)) {
-    if(!d.attacker || d.until>w.turn.round) continue;
+    if(d.camp || d.until>w.turn.round) continue;
+    const camp=prison(w,d,down);
+    if(camp) {
+      const id=d.unit.id;
+      down[id]={...d,camp};
+      records[id]={...records[id],captivity:(records[id]?.captivity??0)+1,trauma:true,vendetta:camp.captor};
+      continue;
+    }
+    if(!d.attacker) continue;
     const record=military[d.attacker];
     if(record) military[d.attacker]={...record,kills:record.kills+1};
     gold+=Math.floor(KILL_REWARD[d.unit.kind]*(d.bonus?1.25:1));
   }
-  return {...w,brotherhood:{...w.brotherhood,down},military,
+  return {...w,brotherhood:{records,down},military,
     economy:{...w.economy,crownPower:{...w.economy.crownPower,obsidian:gold}}};
 }
 
-export type Care={kind:'rescue'|'treat';unitId:string;patient:string}|
+export type Care={kind:'rescue'|'treat'|'parley'|'ransom'|'breach'|'breakout'|'rally';unitId:string;patient:string}|
   {kind:'specialise';unitId:string;path:Path};
 export function careRange(w:WorldState,id:string,patient:string) {
   const r=service(w,id);
@@ -103,8 +151,41 @@ export function care(w:WorldState,o:Care):WorldState|null {
     return {...w,brotherhood:{records,down}};
   }
   const id=o.patient, p=service(w,id),victim=down[id];
-  const unit=o.kind==='rescue'?victim?.unit:w.units[id];
-  if(!unit || !regular(unit) || distance(actor.position,unit.position)>careRange(w,actor.id,id)) return null;
+  const camp=victim?.camp;
+  if(o.kind==='rally') {
+    const ally=w.units[id];
+    if(!ally || !regular(ally) || !p.trauma || actor.id===id || distance(actor.position,ally.position)>1 ||
+      !(actor.kind==='queen'||old.path==='surgeon'||(p.friend===actor.id && (p.bond??0)>=3))) return null;
+    const healed={...p,ralliedBy:actor.id};
+    delete healed.trauma;
+    records[id]=healed;
+    return {...w,brotherhood:{records,down}};
+  }
+  let economy=w.economy;
+  if(camp && victim) {
+    const round=w.turn.round;
+    if(o.kind==='parley'||o.kind==='ransom') {
+      if(actor.kind!=='queen') return null;
+      if(o.kind==='parley') {
+        if(camp.terms) return null;
+        down[id]={...victim,camp:{...camp,terms:round+1,price:camp.price-4}};
+        return {...w,brotherhood:{records,down}};
+      }
+      const power=economy.crownPower;
+      if((camp.terms??0)>round || power.victoria<camp.price) return null;
+      economy={...economy,crownPower:{victoria:power.victoria-camp.price,obsidian:power.obsidian+camp.price}};
+    } else if(o.kind==='breach'||o.kind==='breakout') {
+      if(distance(actor.position,camp.cell)>1) return null;
+      if(o.kind==='breach') {
+        if(camp.breach) return null;
+        down[id]={...victim,camp:{...camp,breach:round+1}};
+        return {...w,brotherhood:{records,down}};
+      }
+      if(!camp.breach || camp.breach>round) return null;
+    } else return null;
+  } else if(o.kind!=='rescue' && o.kind!=='treat') return null;
+  const unit=o.kind==='treat'?w.units[id]:victim?.unit;
+  if(!unit || !regular(unit) || (!camp && distance(actor.position,unit.position)>careRange(w,actor.id,id))) return null;
   const medic=old.path==='surgeon';
   const max=UNIT_COMBAT_PROFILES[unit.kind].maxHealth;
   if(o.kind==='treat') {
@@ -117,7 +198,7 @@ export function care(w:WorldState,o:Care):WorldState|null {
     return {...w,brotherhood:{records,down},combat:{...w.combat,[id]:{...w.combat[id]!,health:hp}},
       economy:{...w.economy,crownPower:{...w.economy.crownPower,victoria:w.economy.crownPower.victoria-cost}}};
   }
-  if(!victim || victim.until<w.turn.round || w.units[id] || p.recovered) return null;
+  if(!victim || (!camp && victim.until<w.turn.round) || w.units[id] || p.recovered) return null;
   // Pull the patient to the rescuer's side even when an enemy holds the site.
   const cells:Coord[]=[];
   const map=topologyForWorld(w);
@@ -132,9 +213,9 @@ export function care(w:WorldState,o:Care):WorldState|null {
   const rescued={...unit,position};
   const sworn=old.friend===id && (old.bond??0)>=6;
   const health=Math.min(max,Math.ceil(max*.4)+(medic?20:0)+(sworn?10:0));
-  records[id]={...p,recovered:true,savedBy:actor.id};
-  records[actor.id]={...old,rescues:(old.rescues??0)+1};
-  return {...w,brotherhood:{records,down},units:{...w.units,[id]:rescued},
+  records[id]={...p,recovered:true,savedBy:actor.id,...(camp?{release:o.kind==='ransom'?'ransom' as const:'breakout' as const}:{})};
+  if(o.kind!=='ransom') records[actor.id]={...old,rescues:(old.rescues??0)+1};
+  return {...w,economy,brotherhood:{records,down},units:{...w.units,[id]:rescued},
     occupancy:{...w.occupancy,[tileId(position)]:id},military:{...w.military,[id]:victim.military},
     combat:{...w.combat,[id]:{...combatStateFor(rescued),health}}};
 }

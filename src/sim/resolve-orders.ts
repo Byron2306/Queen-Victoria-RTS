@@ -523,7 +523,7 @@ export function resolveCommittedOrders(
       const chain = graph.valid ? graph.chains[order.orderId] : undefined;
       for (const link of chain?.links ?? []) usedSupportOrderIds.add(link.orderId);
       result = resolveCombatOrder(current, order, chain);
-    } else if(order.kind==='rescue'||order.kind==='treat'||order.kind==='specialise') {
+    } else if('patient' in order||order.kind==='specialise') {
       const next=order.faction==='victoria' && care(current,order);
       result=next?resolvedWithoutMutation(next,order.orderId):refused(current,order.orderId,'care_unavailable');
     } else if (order.kind === 'move') {

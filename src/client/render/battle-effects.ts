@@ -37,7 +37,11 @@ export function soundTrack(cue:Cue) {
     beat(impact,'clang',.64,unit?.kind==='bishop'?1.32:.95);
     if (action==='siege' || (cue.target && !cue.after.units[cue.target])) beat(impact,'hammer',.8,.74);
     line = 'crown';
-  } else if(action==='rescue'||action==='treat'||action==='specialise') {
+  } else if(action==='breach') {
+    beat(impact-130,'swing');
+    beat(impact,'hammer',.85,.7);
+    beat(impact+210,'clang',.64,.77);
+  } else if(action==='parley'||action==='breakout'||action==='ransom'||action==='rally'||action==='rescue'||action==='treat'||action==='specialise') {
     beat(0,'cloth',.5);
     beat(impact,'clang',.4,1.25);
     beat(impact+220,'clang',.28,1.53);

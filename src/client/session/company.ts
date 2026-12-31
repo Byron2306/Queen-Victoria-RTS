@@ -1,4 +1,4 @@
-import { service, injuries, type Service, type Brotherhood } from '../../sim/brotherhood';
+import { gaoler, service, injuries, type Service, type Brotherhood } from '../../sim/brotherhood';
 import type { WorldState,UnitState } from '../../sim/types';
 import { militaryRecordFor } from '../../sim/rank';
 
@@ -104,23 +104,29 @@ export function chronicle(prior:Company,before:WorldState,after:WorldState,place
     if (entry.kind!==old.kind) note('Promoted from '+old.kind+' to '+entry.kind+'.');
     if (service.kills>old.kills) note('Kills · '+service.kills+' · '+service.rank);
     const then=before.brotherhood?.records[u.id], now=after.brotherhood?.records[u.id];
+    const prison=pending[u.id]?.camp;
+    if(prison && !previous[u.id]?.camp) note('Taken to '+prison.title+' by '+gaoler(prison.captor)+'. I counted the steps to the gate.');
+    if(!prison && previous[u.id]?.camp && living) note(now?.release==='ransom'?'The Crown paid for my freedom. I still wake at the sound of keys.':'The gate came down. I ran until I saw our colours.');
+    if(then?.trauma && now && !now.trauma) note('For the first time since the gaol, I slept through the night.');
+    if(then?.vendetta && now && !now.vendetta) note(gaoler(then.vendetta)+' has fallen. The debt is settled.');
     if(now?.wound && now.wound!==then?.wound) note(injuries[now.wound]);
     if(now?.path && !then?.path) note('Took the oath of the '+now.path+'.');
     if(then?.wound && now && !now.wound) note('Back on my feet. '+(now.treatedBy===u.id?'Bound my own wounds.':'Treated by '+(now.treatedBy==='victoria-queen'?'Victoria':identity(now.treatedBy!).name)+'.'));
-    if(now?.savedBy && !then?.savedBy) {
+    if(now?.savedBy && !then?.savedBy && !now.release) {
       const who=now.savedBy==='victoria-queen'?'Victoria':identity(now.savedBy).name;
       note(who+' found me in the dark. I knew the voice before I saw the lantern.');
     }
     for(const [id,s] of Object.entries(after.brotherhood?.records??{})) {
       if(s.savedBy===u.id && !before.brotherhood?.records[id]?.savedBy) {
-        note('Carried '+identity(id).name+' home. They held on to my sleeve the whole way.');
+        note(s.release==='breakout'?'Broke the locks for '+identity(id).name+'. No one stays behind.':'Carried '+identity(id).name+' home. They held on to my sleeve the whole way.');
+        if(s.release==='breakout' && !entry.medals?.includes('Breaker of Chains')) entry.medals=[...(entry.medals??[]),'Breaker of Chains'];
         if(!entry.medals?.includes('Lantern of Mercy')) entry.medals=[...(entry.medals??[]),'Lantern of Mercy'];
       }
     }
     if(pending[u.id]) {
       if((entry.bond??0)<3){delete entry.bond;delete entry.friend;}
       if(!previous[u.id]) note('Went down. The company left a lantern burning.');
-      if(victory) note('Our stretcher party found me after the fighting stopped.');
+      if(victory) note(prison?'Our banners flew over the gaol. I walked out with the others.':'Our stretcher party found me after the fighting stopped.');
     } else if (!living) {
       entry.lost=place+' · Round '+round;
       note('Fell in service to the Crown.');
