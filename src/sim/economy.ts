@@ -52,7 +52,8 @@ export function pieceCountWithQueue(world: WorldState, faction: Faction, kind: R
 }
 
 export function projectedIncome(world: WorldState, faction: Faction): number {
-  return Object.values(world.territory.nodes).reduce((sum, node) =>
+  const house=faction==='victoria'?world.council?.favour:world.council?.plot;
+  return (house==='Vale'?2:0)+Object.values(world.territory.nodes).reduce((sum, node) =>
     node.owner === faction ? sum + (node.kind === 'crown' ? 2 : 1) : sum, 0);
 }
 

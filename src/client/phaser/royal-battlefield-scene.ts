@@ -1,3 +1,5 @@
+import {openCourt} from '../hud/audience';
+import {audience,seal} from '../../sim/council';
 import {hall,rememberFallen} from '../hud/vigil';
 import {settleSpirit} from '../../sim/spirit';
 import { eligible, service, care } from '../../sim/brotherhood';
@@ -965,6 +967,26 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       showOpening(next.chapter);
     }
 
+    private courtButton:any;
+    private summonCourt() {
+      const runtime=this.controller.runtime;
+      if(!campaign || !runtime.world.council || this.controller.playback.cue) return;
+      openCourt(()=>runtime.world,action=>{
+        if(runtime.commands.peekTactical().length) return 'Resolve queued orders first.';
+        const next=seal(runtime.world,action);
+        if(!next) return 'This ruling is unavailable.';
+        runtime.world=refreshAllIntelligence(next);
+        checkpoint(runtime.world,this.company,this.legacy);
+        const scene=this as any;
+        scene.refreshHudText();
+        this.refreshRoyalGuidance();
+        this.redrawRoyalMoveMarkers();
+        this.redrawStrategicOverlay(true);
+        this.updateTools();
+        return saveFailed?'Ruling applied. Browser storage unavailable.':'';
+      },runtime.commands.peekTactical().length>0);
+    }
+
     private openCompany(focus?:string) {
       const current=this.controller.world as WorldState;
       const commands=this.controller.runtime.commands;
@@ -1248,7 +1270,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const selected = world.units[self.selectedUnitId];
       const ready = world.production.ready.victoria;
       const {width, height} = self.scale;
-      const signature = [width,height,world.turn.round,selected?.id,selected?.kind,ready.length,
+      const signature = [width,height,world.turn.round,world.council?.history.length,selected?.id,selected?.kind,ready.length,
         this.menuOpen,this.mode,this.controller.playback.canReplay,this.controller.playback.speed,!!this.controller.playback.cue,world.production.queues.victoria.length].join('/');
       if (this.toolSignature === signature) return;
       this.toolSignature = signature;
@@ -1272,6 +1294,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         .setText(this.mode ? 'Cancel · ' + this.mode.replaceAll('_',' ') : this.menuOpen ? 'Close' : 'Build & deploy' + (ready.length ? ' · ' + ready.length + ' ready' : ''));
       const active = !this.controller.playback.cue && !this.menuOpen && !this.mode;
       if (campaign) {
+        this.courtButton ??= self.add.text(0,0,'',style).setDepth(190001).setOrigin(.5,0).setInteractive().on('pointerdown',()=>click(()=>this.summonCourt()));
+        const supplyAlert=Object.keys(world.supply.exposureRoundsByUnit).some(id=>world.units[id]?.faction==='victoria' && world.supply.exposureRoundsByUnit[id]!>0);
+        this.courtButton.setText(world.council?.plot?'Court · Plot':audience(world)?'Court · ✦':'Court')
+          .setPosition(width-(supplyAlert?276:80),board.y+5).setVisible(active && !!world.council && (!supplyAlert || width>=600));
         this.missionButton ??= self.add.text(0,0,'',style).setDepth(190001).setOrigin(.5,0).setInteractive().on('pointerdown',()=>click(()=>{
           if (!campaign) return;
           const mission = chapters[campaign.chapter]!;
@@ -1285,7 +1311,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
             ...(this.legacy.response?['Shadow orders · '+this.legacy.response.profile+' · '+this.legacy.response.rounds+' rounds left']:[]),
             ...this.legacy.letters,
             saveFailed?'Saving unavailable on this browser.':'Autosaved after each commit. Leaving discards uncommitted changes.'],
-            actions:[...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
+            actions:[{label:'The Royal Court',run:()=>this.summonCourt()},...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
               {label:'Replay intro',run:()=>showOpening(campaign!.chapter)},
               {label:'Return to title',run:()=>location.reload()}]});
         }));
@@ -1383,7 +1409,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       }
       // Keep the painted button and its interactive label on the same bounds.
       for (const label of [this.toolButton,this.guideButton,this.rosterButton,this.replayButton,
-        this.speedButton,this.missionButton,this.terrainButton,this.weatherButton,this.warning]) {
+        this.speedButton,this.courtButton,this.missionButton,this.terrainButton,this.weatherButton,this.warning]) {
         if (!label) continue;
         const plate = label.plate ??= self.add.image(0,0,'court',label===this.missionButton?1:4).setDepth(190000);
         plate.setOrigin(label.originX,label.originY).setPosition(label.x,label.y)
@@ -1595,6 +1621,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         if (hp && hp<=10 && (before.combat[soldier.id]?.health??0)>10)
           homecoming.push(name+' survived with '+hp+' HP');
       }
+      if(audience(after) && !audience(before)) homecoming.unshift('Royal Court · '+audience(after)!.title);
       report.unshift(...homecoming);
       for (const u of Object.values(before.units)) {
         const record=this.company[u.id];

@@ -396,3 +396,59 @@ body > .weather:is(.storm,.mist,.torchlight) {
 }
 .vigil .royal-caption {position:static;transform:none;display:flex;align-items:center;width:auto;max-width:90%;font:14px Georgia,serif;animation:none;margin:6px 0;padding:4px;}
 .vigil .royal-caption .royal-face,.vigil .royal-caption .company-face {width:32px;height:32px;}
+.field-guide.audience {
+  width:min(840px,94vw); max-height:92dvh; padding:0; background:linear-gradient(110deg,#2e1420,#17131c);
+  border:1px solid #e5b669; color:#f4dec0;
+}
+.audience header {padding:24px 4%;background-size:cover;background-position:50% 55%;}
+.audience header h2 {font-size:32px;margin:0;text-shadow:1px 2px 5px #160818;}
+.audience header small {letter-spacing:.16em;font-weight:bold;color:#ffd58d;}
+.audience nav {display:flex;gap:5px;padding:0 3%;border-block:1px solid #956436;background:#100b13;}
+.audience button {margin:0;background:#321622;min-height:40px;}
+.audience nav button {background:transparent;border:0;color:#cfb999;padding-inline:18px;}
+.audience [aria-pressed=true],.audience button.seal {color:#ffeaac;background:linear-gradient(#883b37,#57202d);box-shadow:inset 0 0 0 1px #d6a04a;}
+.audience button:disabled {opacity:.55;cursor:default;}
+.audience .court-body {padding:18px 4%;}
+.audience h3 {margin:0;color:#ffe4aa;font-size:21px;}
+.audience p {margin:6px 0 12px;}
+.audience small,.audience b {display:block;}
+.audience small {font-size:13px;color:#e2c393;font-weight:normal;}
+.audience .court-choices,.audience .court-houses {display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0;}
+.audience .court-houses {grid-template-columns:repeat(4,1fr);margin-top:0;}
+.audience .court-choices button,.audience .court-houses button,.court-review {display:flex;align-items:center;gap:11px;text-align:left;line-height:1.28;}
+.audience .court-choices b {margin-block:4px;font-size:16px;}
+.counsellor {display:block;flex:none;width:66px;aspect-ratio:4/5;border:1px solid #e1ae58;border-radius:35px 35px 4px 4px;background:url('/assets/ui/advisers.webp') 0 0/200% 200%;box-shadow:0 2px 6px #0009;}
+.court-houses .counsellor {width:48px;}
+.court-houses meter {display:block;width:100%;max-width:84px;}
+.audience .quote {font-style:italic;}
+.audience .court-danger {color:#ff9f87;}
+.audience .court-blessing {color:#b6e4bd;}
+.audience .court-notice,.audience article {padding:8px 10px;background:#100b1377;border-left:2px solid #bb8949;margin:0 0 8px;}
+.audience .seal {margin:4px 8px 4px 0;}
+.audience button+.seal {margin-left:8px;}
+@media(max-height:530px) {
+  .audience header {padding:8px 3%;}
+  .audience header h2 {font-size:23px;}
+  .audience .court-body {padding:10px 3%;}
+  .audience p {margin:3px 0 6px;}
+  .audience .court-choices {margin:6px 0;}
+  .audience .court-choices button {padding:6px;}
+  .audience .counsellor {width:52px;}
+  .audience .court-houses .counsellor {width:36px;}
+  .audience .court-houses button {padding:5px;}
+}
+@media(max-width:710px){
+  .audience .court-choices {grid-template-columns:1fr;}
+  .audience .court-houses {grid-template-columns:1fr 1fr;}
+  .audience nav button {flex:1;padding:6px 3px;}
+  .audience .counsellor {width:54px;}
+}
+.audience .oath {float:right;margin:0 0 6px 10px;}
+.audience .court-body:after {content:'';display:block;clear:both;}
+@media(max-height:530px){
+  .audience .court-notice {font-size:13px;padding:5px 8px;}
+  .audience .court-houses {margin:4px 0 8px;}
+  .audience .court-danger,.audience .court-blessing {margin:2px 0;}
+  .audience .court-body {font-size:14px;}
+}
+@media(max-width:550px){.audience .oath {float:none;margin:0 0 8px;}}

@@ -79,6 +79,7 @@ export function treasury(world:WorldState, ledger:readonly string[], staged:read
   const reserved = reservedCrown(world,staged);
   const gold = world.economy.crownPower.victoria;
   return {title:'Royal treasury · '+gold+' Crown',lines:[
+    ...(world.council?.favour==='Vale'?['House Vale · +2 Crown included each round']:[]),
     'Next income if held · +'+projectedIncome(world,'victoria')+' Crown per round',
     minor+' minor × 1   /   '+(nodes.length-minor)+' Crown beacons × 2',
     'Army '+capacityUsage(world,'victoria')+' / '+commandCapacity(world,'victoria')+' · Minor beacons add 2 spaces, Crown beacons add 1. Reserves count too.',

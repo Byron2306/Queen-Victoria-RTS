@@ -1,3 +1,4 @@
+import {convene} from '../../sim/council';
 import { newField } from '../../sim/wildfire';
 import { waterways } from '../../sim/rivers';
 import { landscape } from '../../sim/terrain';
@@ -81,7 +82,7 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
   world = fortifyChapter({...world,field:newField(chapter), rivers:waterways(chapter), terrain:landscape(chapter)},chapter);
   world = refreshAllIntelligence({...world,ai:{...world.ai,obsidian:{...world.ai.obsidian,profile:scenario.rival}}});
   const company=muster(world,priorCompany);
-  world=withCompany(world,company);
+  world=withCompany({...world,council:convene(chapter,prior?.council)},company);
   const legacy=nextField(history);
   return {legacy,openingLegacy:legacy,chapter,start:world,world,company,openingCompany:company};
 }
@@ -96,6 +97,8 @@ export function readCampaign():Campaign|null {
     for (const w of [data.start,data.world]) {
       if (w.width!==32 || w.height!==32 || !w.turn.round || !w.match || !w.production || !w.intelligence.byFaction.victoria) return null;
     }
+    if(!data.world.council) data.world={...data.world,council:convene(data.chapter)};
+    if(!data.start.council) data.start={...data.start,council:convene(data.chapter)};
     data.legacy ??= freshLegacy();
     data.openingLegacy ??= freshLegacy();
     data.openingCompany ??= muster(data.start);

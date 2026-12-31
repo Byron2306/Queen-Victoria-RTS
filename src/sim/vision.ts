@@ -172,6 +172,9 @@ export function computeFactionVisibleCells(
     const combat = world.combat[id];
     if (combat && combat.health <= 0) continue;
     add(unit.position);
+    if((faction==='victoria'?world.council?.favour:world.council?.plot)==='Vesper') {
+      for(const cell of localBeaconCells(world,unit.position,3)) add(cell);
+    }
     for (const cell of visibleCellsForUnit(world, unit)) add(cell);
   }
 
