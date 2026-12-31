@@ -1,3 +1,4 @@
+import {prepare} from '../../sim/thinking';
 import {openGates} from '../../sim/war';
 import {succession} from '../../sim/dynasty';
 import {network} from '../../sim/intrigue';
@@ -91,7 +92,7 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
     });
   }
   world = fortifyChapter({...world,field:newField(chapter), rivers:waterways(chapter), terrain:landscape(chapter)},chapter);
-  world = refreshAllIntelligence({...world,ai:{...world.ai,obsidian:{...world.ai.obsidian,profile:scenario.rival}}});
+  world = refreshAllIntelligence({...world,ai:{...world.ai,obsidian:{...world.ai.obsidian,profile:scenario.rival,...(prior?.ai.obsidian.study?{study:prepare(prior.ai.obsidian.study)}:{})}}});
   const company=muster(world,priorCompany);
   world=withCompany({...world,council:convene(chapter,prior?.council)},company);
   const legacy=nextField(history);

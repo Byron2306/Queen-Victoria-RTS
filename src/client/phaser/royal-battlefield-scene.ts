@@ -1,3 +1,5 @@
+import {intelligenceReport} from '../hud/thinking';
+import {counters} from '../../sim/thinking';
 import {captain,warDusk,siegeOrder,warReport} from '../../sim/war';
 import {warRoom,coronation} from '../hud/crowns';
 import {questText,resolveQuest,roadEpilogue} from '../session/roads';
@@ -1340,20 +1342,21 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           .setPosition(width-(supplyAlert?276:80),board.y+5).setVisible(active && !!world.council && (!supplyAlert || width>=600));
         this.missionButton ??= self.add.text(0,0,'',style).setDepth(190001).setOrigin(.5,0).setInteractive().on('pointerdown',()=>click(()=>{
           if (!campaign) return;
-          const world=this.controller.world;
+          const world:WorldState=this.controller.world;
           const mission = chapters[campaign.chapter]!;
           const nodes = Object.values(this.controller.world.territory.nodes) as WorldState['territory']['nodes'][string][];
           const held = nodes.filter(n=>n.owner==='victoria' && !n.contested);
           const targets = nodes.filter(n=>!held.includes(n)).sort((a,b)=>a.center.x-b.center.x);
           const target = campaign.chapter===3&&!held.some(n=>n.kind==='crown'&&n.center.y>16)?targets.find(n=>n.kind==='crown'&&n.center.y>16):
             campaign.chapter===3||campaign.chapter===4?targets.find(n=>n.kind==='minor'):(campaign.chapter===1 && !held.some(n=>n.kind==='crown') ? targets.find(n=>n.kind==='crown') : targets[0]);
-          showGuide({title:mission.title,leadAction:true,lines:[mission.goal,...warReport(world),...questText(world),held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
+          showGuide({title:mission.title,leadAction:true,leadCount:world.council?.war?2:1,lines:[mission.goal,
+            ...(world.ai.obsidian.study?.active?['Shadow counter · '+counters[world.ai.obsidian.study.active].name]:[]),...warReport(world),...questText(world),held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
             'Defeat the Shadow King for immediate victory. Rival · '+mission.rival,
             world.field?forecastSky(campaign.chapter,world.turn.round):'Weather · '+sky(campaign.chapter,world.turn.round)+' · visual only',
-            ...(this.legacy.response?['Shadow orders · '+this.legacy.response.profile+' · '+this.legacy.response.rounds+' rounds left']:[]),
+            ...(this.legacy.response&&!world.ai.obsidian.study?.active?['Shadow orders · '+this.legacy.response.profile+' · '+this.legacy.response.rounds+' rounds left']:[]),
             ...this.legacy.letters,
             saveFailed?'Saving unavailable on this browser.':'Autosaved after each commit. Leaving discards uncommitted changes.'],
-            actions:[...(world.council?.war?[{label:'Siege camp',run:()=>this.summonWar()}]:[]),{label:'Kingdom map',run:()=>atlas(campaign!)},{label:'The Royal Court',run:()=>this.summonCourt()},...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
+            actions:[...(world.council?.war?[{label:'Siege camp',run:()=>this.summonWar()}]:[]),{label:'Thinking King',run:()=>intelligenceReport(world)},{label:'Kingdom map',run:()=>atlas(campaign!)},{label:'The Royal Court',run:()=>this.summonCourt()},...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
               {label:'Replay intro',run:()=>showOpening(campaign!.chapter)},
               {label:'Return to title',run:()=>location.reload()}]});
         }));
@@ -1686,6 +1689,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if(siege&&!victory) {
         if(siege.report&&siege!==before.council?.war&&siege.report!==before.council?.war?.report) homecoming.unshift(siege.report);
         if(!siege.fallen&&!siege.ward&&after.turn.round===siege.next) homecoming.unshift(captain(after).power+' this round · War → Siege camp');
+      }
+      const study=after.ai.obsidian.study;
+      if(study && (study.active!==before.ai.obsidian.study?.active || (study.opening && study.round===1))) {
+        homecoming.unshift(study.active?'Shadow counter · '+counters[study.active].name+' · War → Thinking King':'Shadow scouts lost the trail.');
       }
       report.unshift(...homecoming);
       for (const u of Object.values(before.units)) {

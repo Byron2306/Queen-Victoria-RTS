@@ -1,6 +1,9 @@
+import {effectiveAttackRange} from './abilities';
+import {rootDamage} from './resolve-orders';
+import {objectives,response} from './thinking';
 import { burning, workLand, coord } from './wildfire';
 import { workBridge } from './rivers';
-import { terrainAt } from './terrain';
+import { clearShot, terrainAt } from './terrain';
 import type { TacticalOrder } from './orders';
 import type {
   AICommanderState, Faction, SimCommand, SimEvent, StrategicCommitment, StrategicIntention,
@@ -259,7 +262,9 @@ export function selectAIReadyDeploymentCell(
   faction: Faction,
   readyId: string,
 ): Coord | null {
-  const objective = aiFrontObjective(world, faction);
+  const objective = (faction==='obsidian' && response(world)
+    ? objectives(createFactionPlanningWorld(refreshFactionIntelligence(world,faction),faction))[0]
+    : undefined) ?? aiFrontObjective(world, faction);
   const legal = [...legalDeploymentCells(world, faction, readyId)];
   legal.sort((a, b) =>
     distance(a, objective) - distance(b, objective)
@@ -318,9 +323,13 @@ function objectivePosition(world:WorldState,faction:Faction,commitment:Strategic
   return null;
 }
 
-function bestProgressMove(world:WorldState,faction:Faction,objective:Coord,used:ReadonlySet<string>):Extract<SimCommand,{type:'move'}>|null {
-  const informed=refreshFactionIntelligence(world,faction);
-  const planning=createFactionPlanningWorld(informed,faction);
+function bestProgressMove(
+  informed:WorldState, faction:Faction, objective:Coord, used:ReadonlySet<string>,
+  reserved?:ReadonlySet<string>, preferred?:RecruitableUnitKind,
+  planning=createFactionPlanningWorld(informed,faction),
+):Extract<SimCommand,{type:'move'}>|null {
+  const threats=preferred?Object.values(planning.units).filter(u=>u.faction!==faction)
+    .map(u=>({position:u.position,range:effectiveAttackRange(planning,u.id)})):[];
   type Candidate={unitId:string;to:Coord;after:number;before:number;advantage:number};
   const candidates:Candidate[]=[];
   const playableCells=topologyForWorld(planning).allPlayableCells();
@@ -330,7 +339,7 @@ function bestProgressMove(world:WorldState,faction:Faction,objective:Coord,used:
     if(!unit||unit.faction!==faction||unit.kind==='king'||!planning.combat[unitId]||planning.combat[unitId]!.health<=0) continue;
     const before=distance(unit.position,objective);
     for(const to of playableCells){
-      if(planning.occupancy[`${to.x},${to.y}`]) continue;
+      if(planning.occupancy[`${to.x},${to.y}`] || reserved?.has(`${to.x},${to.y}`)) continue;
       if(!validateMoveKnowledge(informed,faction,unit.position,to,unit.kind).legal) continue;
       if(!validateMoveGeometry(planning,unit,to).legal) continue;
       const after=distance(to,objective);
@@ -338,7 +347,11 @@ function bestProgressMove(world:WorldState,faction:Faction,objective:Coord,used:
       const ground=terrainAt(planning,to);
       const advantage=ground==='hill' && ['bishop','rook','queen'].includes(unit.kind) ? 3 :
         ground==='forest' ? 2 : ground==='road' && unit.kind==='pawn' ? 1 : 0;
-      candidates.push({unitId,to,after,before,advantage});
+      // Price exposed squares using visible firing arcs. The ordinary
+      // progress check above prevents a cautious detour from retreating.
+      const exposure=threats.filter(t=>distance(t.position,to)<=t.range && clearShot(planning,t.position,to)).length;
+      const score=after+exposure*(unit.kind==='queen'?4:2)-(preferred===unit.kind?3:0);
+      candidates.push({unitId,to,after:score,before,advantage});
     }
   }
   candidates.sort((a,b)=>a.after-b.after||b.advantage-a.advantage||(b.before-b.after)-(a.before-a.after)||a.to.y-b.to.y||a.to.x-b.to.x||a.unitId.localeCompare(b.unitId));
@@ -352,6 +365,8 @@ function legalRecruitKind(world:WorldState,faction:Faction):RecruitableUnitKind|
     &&world.economy.crownPower[faction]>=RECRUITMENT_COST[kind]
     &&capacityUsage(world,faction)+CAPACITY_WEIGHT[kind]<=commandCapacity(world,faction)
     &&pieceCountWithQueue(world,faction,kind)<PIECE_CAP[kind]);
+  const preferred=faction==='obsidian'?response(world)?.recruit:undefined;
+  if(preferred && legal.includes(preferred)) return preferred;
   legal.sort((a,b)=>{
     const ac=pieceCountWithQueue(world,faction,a)/PIECE_CAP[a];
     const bc=pieceCountWithQueue(world,faction,b)/PIECE_CAP[b];
@@ -539,23 +554,15 @@ function shadowOrderId(
 }
 
 function legalImmediateTarget(
-  world: WorldState,
+  planning: WorldState,
   attackerId: string,
+  committed: ReadonlyMap<string,number>,
 ): string | null {
-  const informed=refreshFactionIntelligence(world,'obsidian');
-  const planning=createFactionPlanningWorld(informed,'obsidian');
-  const observed=new Set(createFactionKnowledgeView(informed,'obsidian').observedEnemyUnits.map(unit=>unit.id));
-  const enemies =
-    [...observed]
-      .sort()
-      .filter(id => canUnitAttackTarget(planning, attackerId, id));
-
-  const kingId =
-    informed.match
-      .sovereigns
-      .victoria
-      .kingId;
-
+  const enemies = Object.keys(planning.units).sort().filter(id =>
+    planning.units[id]!.faction==='victoria' &&
+    (committed.get(id)??0)<(planning.combat[id]?.health??0) &&
+    canUnitAttackTarget(planning, attackerId, id));
+  const kingId=planning.match.sovereigns.victoria.kingId;
   if (
     kingId &&
     enemies.includes(kingId)
@@ -563,8 +570,15 @@ function legalImmediateTarget(
     return kingId;
   }
 
+  const counter=response(planning);
+  if(counter) {
+    const priority=enemies.filter(id=>planning.units[id]?.kind===counter.hunt ||
+      (planning.ai.obsidian.study?.active==='battery' && planning.units[id]?.kind==='bishop'));
+    if(priority.length) return priority.sort((a,b)=>planning.combat[a]!.health-planning.combat[b]!.health)[0]!;
+  }
+
   const heroId =
-    informed.heroes
+    planning.heroes
       .victoria
       .heroUnitId;
 
@@ -586,6 +600,8 @@ function legalImmediateTarget(
 
 // The adaptive opponent evaluates only the faction's projected world.
 export function shadowDoctrine(planning:WorldState):AICommanderState['profile'] {
+  const counter=response(planning);
+  if(counter) return counter.profile;
   const profile = planning.ai.obsidian.profile;
   if (profile!=='strategist') return profile;
   if (planning.match.sovereigns.obsidian.threatened) return 'architect';
@@ -641,6 +657,7 @@ export function planShadowTurn(
         : never
       : never;
 
+  const committed=new Map<string,number>();
   const push = (
     order:
       DraftTacticalOrder,
@@ -649,6 +666,11 @@ export function planShadowTurn(
       return;
     }
 
+    if(order.kind==='attack' && planning.council) {
+      const id=order.targetUnitId;
+      const damage=rootDamage(planning,order.unitId,id).damage;
+      committed.set(id,(committed.get(id)??0)+damage);
+    }
     orders.push({
       ...order,
       orderId:
@@ -769,8 +791,9 @@ export function planShadowTurn(
 
     const targetId =
       legalImmediateTarget(
-        informed,
+        planning,
         attackerId,
+        committed,
       );
 
     if (!targetId) {
@@ -867,6 +890,23 @@ export function planShadowTurn(
   };
   if (doctrine!=='balanced') intentions.sort((a,b)=>priority(b)-priority(a));
 
+  const reserved=new Set<string>();
+  const advance=(objective:Coord,preferred?:RecruitableUnitKind)=>{
+    const move=bestProgressMove(informed,faction,objective,usedActors,reserved,preferred,planning);
+    if(!move) return;
+    push({kind:'move',faction,unitId:move.unitId,destination:move.to});
+    usedActors.add(move.unitId);
+    reserved.add(`${move.to.x},${move.to.y}`);
+  };
+  // Keep the remaining commands for normal objectives. An exposed enemy
+  // sovereign takes precedence over any prepared manoeuvre.
+  if(!intentions.some(i=>i.intention==='attack_king')) {
+    for(const point of objectives(planning)) {
+      if(orders.length>=availableRoyalCommands) break;
+      advance(point,response(planning)?.recruit);
+    }
+  }
+
   for (
     const candidate of intentions
   ) {
@@ -899,30 +939,7 @@ export function planShadowTurn(
       continue;
     }
 
-    const move =
-      bestProgressMove(
-        informed,
-        faction,
-        objective,
-        usedActors,
-      );
-
-    if (!move) {
-      continue;
-    }
-
-    push({
-      kind: 'move',
-      faction,
-      unitId:
-        move.unitId,
-      destination:
-        move.to,
-    });
-
-    usedActors.add(
-      move.unitId,
-    );
+    advance(objective);
   }
 
   return orders;

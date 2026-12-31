@@ -1,3 +1,4 @@
+import {studyTurn,witness,type Tactic} from '../../sim/thinking';
 import { OrderPlayback } from '../render/order-playback';
 import {
   executeShadowReadyDeployments,
@@ -115,6 +116,7 @@ export class BattlefieldSceneController {
         ),
     };
 
+    const sightings=new Set<Tactic>();
     const victoria =
       resolveCommittedOrders(
         world,
@@ -122,7 +124,10 @@ export class BattlefieldSceneController {
           world,
           'victoria',
         ),
-        this.playback.record,
+        (before,after,order,events)=>{
+          witness(sightings,before,after,order);
+          this.playback.record(before,after,order,events);
+        },
       );
 
     victoria.outcomes.forEach((outcome,index)=>{
@@ -134,6 +139,7 @@ export class BattlefieldSceneController {
       clearPendingOrders(
         victoria.world,
       );
+    world=studyTurn(world,sightings);
 
     if (
       world.match.status !==
