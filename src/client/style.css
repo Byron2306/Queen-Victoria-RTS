@@ -606,3 +606,15 @@ body > .weather:is(.storm,.mist,.torchlight) {
   .king-study>div {grid-template-columns:1fr}
   .king-study header {padding:10px;background-position:65% center;}
 }
+.king-study.black-writ header {
+  background-image:linear-gradient(90deg,#160914dc,transparent 75%),url('/assets/ui/grudge.webp');
+  background-position:center 40%;
+}
+.black-writ section:first-child> :first-child:not(small) {float:right;margin-left:6px;}
+.black-writ article {border-top:1px solid #845d4566;padding-top:7px;}
+.black-writ strong {margin:6px 0;}
+@media(max-height:480px) and (min-width:571px) {
+  .black-writ section {padding:9px 15px;font-size:14px;}
+  .black-writ section p {margin:5px 0;}
+  .black-writ header {padding:11px 16px;}
+}

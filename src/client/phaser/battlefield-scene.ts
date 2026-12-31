@@ -1,3 +1,4 @@
+import {deed,settleGrudges,type Deed} from '../../sim/grudge';
 import {studyTurn,witness,type Tactic} from '../../sim/thinking';
 import { OrderPlayback } from '../render/order-playback';
 import {
@@ -116,6 +117,8 @@ export class BattlefieldSceneController {
         ),
     };
 
+    const round=world.turn.round;
+    const deeds:Deed[]=[];
     const sightings=new Set<Tactic>();
     const victoria =
       resolveCommittedOrders(
@@ -126,6 +129,8 @@ export class BattlefieldSceneController {
         ),
         (before,after,order,events)=>{
           witness(sightings,before,after,order);
+          const act=deed(before,after,order);
+          if(act) deeds.push(act);
           this.playback.record(before,after,order,events);
         },
       );
@@ -145,8 +150,7 @@ export class BattlefieldSceneController {
       world.match.status !==
       'active'
     ) {
-      this.runtime.world =
-        world;
+      this.runtime.world = settleGrudges(world,round,deeds);
       return;
     }
 
@@ -209,7 +213,11 @@ export class BattlefieldSceneController {
           world,
           'obsidian',
         ),
-        this.playback.record,
+        (before,after,order,events)=>{
+          const act=deed(before,after,order);
+          if(act) deeds.push(act);
+          this.playback.record(before,after,order,events);
+        },
       );
 
     world =
@@ -221,8 +229,7 @@ export class BattlefieldSceneController {
       world.match.status !==
       'active'
     ) {
-      this.runtime.world =
-        world;
+      this.runtime.world = settleGrudges(world,round,deeds);
       return;
     }
 
@@ -236,7 +243,7 @@ export class BattlefieldSceneController {
     };
 
     this.runtime.world =
-      resolveReinforcementPhase(world);
+      settleGrudges(resolveReinforcementPhase(world),round,deeds);
     this.playback.boundary(world, this.runtime.world);
   }
 }

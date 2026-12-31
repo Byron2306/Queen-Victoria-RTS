@@ -1,3 +1,4 @@
+import {huntMove} from './grudge';
 import {effectiveAttackRange} from './abilities';
 import {rootDamage} from './resolve-orders';
 import {objectives,response} from './thinking';
@@ -749,6 +750,30 @@ export function planShadowTurn(
     }
   }
 
+  // A warrant spends one ordinary command. The projected world deliberately
+  // omits hidden soldiers, so losing sight also cancels directed movement.
+  const writ=planning.ai.obsidian.grudge?.writ;
+  const mark=writ && planning.units[writ.target];
+  const hunter=writ && planning.units[writ.hunter];
+  const reserved=new Set<string>();
+  if(writ && mark && hunter && !usedActors.has(hunter.id) &&
+      planning.turn.round<=writ.until && !planning.match.sovereigns.obsidian.threatened) {
+    const king=planning.match.sovereigns.victoria.kingId;
+    if(!king || !canUnitAttackTarget(planning,hunter.id,king)) {
+      if(canUnitAttackTarget(planning,hunter.id,mark.id)) {
+        push({kind:'attack',faction,unitId:hunter.id,targetUnitId:mark.id});
+        usedActors.add(hunter.id);
+      } else {
+        const to=huntMove(planning,hunter,mark);
+        if(to) {
+          push({kind:'move',faction,unitId:hunter.id,destination:to});
+          usedActors.add(hunter.id);
+          reserved.add(`${to.x},${to.y}`);
+        }
+      }
+    }
+  }
+
   /*
    * Priority 2:
    * immediate legal attacks.
@@ -890,7 +915,6 @@ export function planShadowTurn(
   };
   if (doctrine!=='balanced') intentions.sort((a,b)=>priority(b)-priority(a));
 
-  const reserved=new Set<string>();
   const advance=(objective:Coord,preferred?:RecruitableUnitKind)=>{
     const move=bestProgressMove(informed,faction,objective,usedActors,reserved,preferred,planning);
     if(!move) return;

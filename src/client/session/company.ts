@@ -1,3 +1,5 @@
+import {blades} from '../../sim/grudge';
+import {captains} from '../../sim/war';
 import {heirloom,type Gear} from '../../sim/spirit';
 import { gaoler, service, injuries, type Service, type Brotherhood } from '../../sim/brotherhood';
 import type { WorldState,UnitState } from '../../sim/types';
@@ -105,6 +107,21 @@ export function chronicle(prior:Company,before:WorldState,after:WorldState,place
     const entry:RecordEntry={...old,...service,kind:living?.kind??u.kind,
       battles:[...new Set([...old.battles,place])],memories:[...old.memories]};
     const note=(message:string)=>entry.memories.push(place+' · Round '+round+' · '+message);
+    const book=after.ai.obsidian.grudge;
+    const f=book?.names[u.id],priorFeud=before.ai.obsidian.grudge?.names[u.id];
+    if(f && book) {
+      if(f.commanders.length>(priorFeud?.commanders.length??0))
+        note('I brought down '+captains[f.commanders.at(-1)!]!.name+'. The King knows my face.');
+      if(priorFeud && f.fields>priorFeud.fields) note('Another border, the same wanted poster. They recognised me.');
+      if(book.writ?.target===u.id && book.writ.issued===round)
+        note(blades[f.rival]!.name+' took the warrant for my life.');
+      if(book.recent?.target===u.id && book.recent.round===round) note({
+        avenged:'We broke the hunter’s blade. I kept the warrant.',
+        escaped:'Three nights in the reeds. On the fourth morning the dogs were gone.',
+        struck:'The blade found me. I remember the sound it made.',
+        lost:'My colours fell under a black warrant.',
+      }[book.recent.result]);
+    }
     if (entry.kind!==old.kind) note('Promoted from '+old.kind+' to '+entry.kind+'.');
     if (service.kills>old.kills) note('Kills · '+service.kills+' · '+service.rank);
     const then=before.brotherhood?.records[u.id], now=after.brotherhood?.records[u.id];

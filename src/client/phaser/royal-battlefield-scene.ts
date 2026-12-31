@@ -1,3 +1,5 @@
+import {warrants,outcomes} from '../hud/grudge';
+import {buyWard,blades} from '../../sim/grudge';
 import {intelligenceReport} from '../hud/thinking';
 import {counters} from '../../sim/thinking';
 import {captain,warDusk,siegeOrder,warReport} from '../../sim/war';
@@ -977,6 +979,19 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     }
 
     private courtButton:any;
+    private showWarrant() {
+      const runtime=this.controller.runtime;
+      if(!campaign || this.controller.playback.cue) return;
+      warrants(runtime.world,!!runtime.commands.peekTactical().length,()=>{
+        if(runtime.commands.peekTactical().length) return;
+        const next=buyWard(runtime.world);
+        if(!next) return;
+        runtime.world=next;
+        checkpoint(next,this.company,this.legacy);
+        (this as any).refreshHudText();
+        this.showWarrant();
+      },p=>{this.objective=null;this.centre(p);});
+    }
     private summonWar() {
       const runtime=this.controller.runtime;
       if(!runtime.world.council?.war||this.controller.playback.cue) return;
@@ -1223,6 +1238,19 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           const x=sprite.x-18,y=sprite.y-22;
           bars.fillStyle(gold,1).fillTriangle(x-6,y-5,x-5,y+4,x,y+4).fillTriangle(x+6,y-5,x+5,y+4,x,y+4).fillTriangle(x,y-8,x-5,y+4,x+5,y+4);
         }
+        const mark=world.ai.obsidian.grudge?.writ;
+        if(mark && (id===mark.target || (id===mark.hunter && isTileObserved(world,'victoria',unit.position)))) {
+          const x=sprite.x,y=sprite.y;
+          if(id===mark.target) {
+            bars.lineStyle(4,0x210914,1).strokeEllipse(x,y,40,18);
+            bars.lineStyle(2,0xff4056,1).strokeEllipse(x,y,40,18);
+            bars.lineBetween(x-24,y,x-15,y).lineBetween(x+15,y,x+24,y).lineBetween(x,y-14,x,y-5).lineBetween(x,y+5,x,y+14);
+          } else {
+            bars.lineStyle(2,0xe799ff,1).strokeEllipse(x,y,38,16);
+            bars.fillStyle(0xf6bdff,1).fillTriangle(x-18,y-28,x-12,y-28,x-15,y-16);
+            bars.lineBetween(x-20,y-28,x-10,y-28).lineBetween(x-15,y-33,x-15,y-28);
+          }
+        }
         if(id.startsWith('isolde-rebel-') && isTileObserved(world,'victoria',unit.position)) {
           bars.lineStyle(3,0xe52a50,1).strokeEllipse(sprite.x,sprite.y,36,16);
           bars.lineStyle(1,0xffdf92,1).strokeEllipse(sprite.x,sprite.y,32,12);
@@ -1349,19 +1377,20 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           const targets = nodes.filter(n=>!held.includes(n)).sort((a,b)=>a.center.x-b.center.x);
           const target = campaign.chapter===3&&!held.some(n=>n.kind==='crown'&&n.center.y>16)?targets.find(n=>n.kind==='crown'&&n.center.y>16):
             campaign.chapter===3||campaign.chapter===4?targets.find(n=>n.kind==='minor'):(campaign.chapter===1 && !held.some(n=>n.kind==='crown') ? targets.find(n=>n.kind==='crown') : targets[0]);
-          showGuide({title:mission.title,leadAction:true,leadCount:world.council?.war?2:1,lines:[mission.goal,
+          showGuide({title:mission.title,leadAction:true,leadCount:world.council?.war?3:2,lines:[mission.goal,
+            ...(world.ai.obsidian.grudge?.writ?['Black warrant · '+identity(world.ai.obsidian.grudge.writ.target).name+' · through round '+world.ai.obsidian.grudge.writ.until]:[]),
             ...(world.ai.obsidian.study?.active?['Shadow counter · '+counters[world.ai.obsidian.study.active].name]:[]),...warReport(world),...questText(world),held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
             'Defeat the Shadow King for immediate victory. Rival · '+mission.rival,
             world.field?forecastSky(campaign.chapter,world.turn.round):'Weather · '+sky(campaign.chapter,world.turn.round)+' · visual only',
             ...(this.legacy.response&&!world.ai.obsidian.study?.active?['Shadow orders · '+this.legacy.response.profile+' · '+this.legacy.response.rounds+' rounds left']:[]),
             ...this.legacy.letters,
             saveFailed?'Saving unavailable on this browser.':'Autosaved after each commit. Leaving discards uncommitted changes.'],
-            actions:[...(world.council?.war?[{label:'Siege camp',run:()=>this.summonWar()}]:[]),{label:'Thinking King',run:()=>intelligenceReport(world)},{label:'Kingdom map',run:()=>atlas(campaign!)},{label:'The Royal Court',run:()=>this.summonCourt()},...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
+            actions:[...(world.council?.war?[{label:'Siege camp',run:()=>this.summonWar()}]:[]),{label:'Thinking King',run:()=>intelligenceReport(world)},{label:'King’s Grudge',run:()=>this.showWarrant()},{label:'Kingdom map',run:()=>atlas(campaign!)},{label:'The Royal Court',run:()=>this.summonCourt()},...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
               {label:'Replay intro',run:()=>showOpening(campaign!.chapter)},
               {label:'Return to title',run:()=>location.reload()}]});
         }));
         this.missionButton.setPosition(width-80,board.y+46).setVisible(active)
-          .setText((saveFailed?'Unsaved · ':'')+(!world.council?.war?'Mission '+route(campaign).length+' · Map':world.council.war.fallen?'Siege · Map':world.council.war.ward?'War · Guarded':'War · R'+world.council.war.next));
+          .setText((saveFailed?'Unsaved · ':'')+(world.ai.obsidian.grudge?.writ?'War · Warrant':!world.council?.war?'Mission '+route(campaign).length+' · Map':world.council.war.fallen?'Siege · Map':world.council.war.ward?'War · Guarded':'War · R'+world.council.war.next));
       }
       this.terrainButton ??= self.add.text(0,0,'Terrain',style).setDepth(190001).setOrigin(.5,0)
         .setInteractive().on('pointerdown',()=>click(()=>survey(this.controller.world,cell=>{
@@ -1442,7 +1471,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const exposed = Object.values(world.units).filter(u=>u.faction==='victoria' && (world.supply.exposureRoundsByUnit[u.id]??0)>0);
       const alert = selected && exposed.includes(selected) ? selected : exposed[0];
       this.warning.setVisible(active && !!alert).setPosition(width-44,board.y+5);
-      if (alert) this.warning.setText(alert.kind+' · '+supplyText(world,alert.id));
+      if (alert) this.warning.setText(width<1000?'Cut off · '+alert.kind:alert.kind+' · '+supplyText(world,alert.id));
       this.supplyIcon ??= self.add.image(0,0,'features',4).setDepth(190001).setDisplaySize(30,30);
       this.supplyIcon.setVisible(!!selected && !this.controller.playback.cue).setPosition(width-22,board.y+22);
       if (selected) {
@@ -1577,7 +1606,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           if (witness) fieldAudio.scene([{soldier:identity(witness.id),take:4}]);
         }
         const damage = down?'down · Rescue by round '+down.until:fallen ? fallen.name+' fell' : cue.after.units[cue.target] ? '−' + cue.damage + ' HP' : 'Defeated';
-        this.royalGuideInstruction.setText(cue.label + ' · ' + cue.before.units[cue.target].kind + ' ' + damage);
+        const warrant=cue.before.ai.obsidian.grudge?.writ;
+        const hunt=warrant && cue.actor===warrant.hunter && cue.target===warrant.target;
+        this.royalGuideInstruction.setText(hunt?'Assassination · '+identity(cue.target).name+' '+damage:cue.label+' · '+cue.before.units[cue.target].kind+' '+damage);
       }
       const target = cue?.target && self.unitSprites.get(cue.target);
       const actor = cue?.actor && self.unitSprites.get(cue.actor);
@@ -1625,6 +1656,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const dusk=resolveSuccession(nightfall(after,before.turn.round,victory),before.turn.round,victory);
       after=settleSpirit(before,dusk===after?after:refreshAllIntelligence(dusk),victory);
       after=resolveQuest(after,victory);
+      const debts=after.ai.obsidian.grudge;
+      if(debts?.writ && !after.units[debts.writ.target]) {
+        const closed={...debts,writ:null,recent:{target:debts.writ.target,round:before.turn.round,result:'lost' as const}};
+        after={...after,ai:{...after.ai,obsidian:{...after.ai.obsidian,grudge:closed}}};
+      }
       if (winner) this.controller.playback.celebrate(after,winner);
       this.company=chronicle(this.company,before,after,place,self.controller.playback.casualties,victory);
       const dead=rememberFallen(previous,this.company);
@@ -1694,6 +1730,16 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if(study && (study.active!==before.ai.obsidian.study?.active || (study.opening && study.round===1))) {
         homecoming.unshift(study.active?'Shadow counter · '+counters[study.active].name+' · War → Thinking King':'Shadow scouts lost the trail.');
       }
+      const ledger=after.ai.obsidian.grudge;
+      const writ=ledger?.writ;
+      if(writ && ledger && writ.issued===before.turn.round && !victory && after.match.status==='active') {
+        const feud=ledger.names[writ.target]!;
+        homecoming.unshift(blades[feud.rival]!.name+' hunts '+identity(writ.target).name+' · War → King’s Grudge');
+        const follow=this.dispatch;
+        this.dispatch=()=>{this.dispatch=follow;this.showWarrant();};
+      }
+      if(ledger?.recent?.round===before.turn.round)
+        homecoming.unshift(identity(ledger.recent.target).name+' · '+outcomes[ledger.recent.result]);
       report.unshift(...homecoming);
       for (const u of Object.values(before.units)) {
         const record=this.company[u.id];

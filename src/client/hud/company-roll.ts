@@ -42,7 +42,7 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
   add(help,'p','Prisoners of the Crown · An enemy within one square at the rescue deadline takes your soldier captive. Clear the camp, buy their freedom or win the battle. A rescued prisoner still needs treatment.');
   add(help,'p','The Weight of War · Friends and Victoria within two squares raise morale. Wounds, deaths and prolonged isolation drain it. Below 30 costs 2 attack. At 85 gain 2 attack or spend 20 morale to survive one lethal strike at 1 HP.');
   add(help,'p','Zero morale gives one turn to restore supply, reunite or rally. A soldier still broken and cut off then deserts. Rally beside a friend, Victoria or a surgeon to heal guilt. Fallen veterans pass gear to an unequipped companion.');
-  const priority=(id:string)=>world.brotherhood?.down[id]?3:service(world,id).warned?4:service(world,id).wound?2:eligible(world,id)?1:0;
+  const priority=(id:string)=>world.ai.obsidian.grudge?.writ?.target===id?5:world.brotherhood?.down[id]?3:service(world,id).warned?4:service(world,id).wound?2:eligible(world,id)?1:0;
   const records=Object.values(muster(world,company)).sort((a,b)=>priority(b.id)-priority(a.id));
   const lost=records.filter(r=>r.lost);
   const rows=add(panel,'section','');
@@ -63,6 +63,11 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
       head.append(cameo(soldier));
       const label=add(head,'span','');
       add(label,'strong',soldier.name+' · '+entry.kind);
+      const mark=world.ai.obsidian.grudge?.writ;
+      if(mark?.target===entry.id) {
+        card.className='urgent';
+        add(label,'small','WANTED · War → King’s Grudge · through round '+mark.until);
+      }
       const status=service(world,entry.id);
       if(!fallen && !down && entry.kind!=='king') {
         const m=morale(world,entry.id);

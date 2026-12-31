@@ -187,6 +187,7 @@ export type SimCommand =
   | DeployReadyCommand;
 export type ScheduledAICommand = Readonly<{ executeTick: number; command: SimCommand }>;
 export type AICommanderState = Readonly<{
+  grudge?: import("./grudge").Ledger;
   study?: import("./thinking").Study;
   enabled: boolean;
   profile: 'balanced' | 'conqueror' | 'architect' | 'executioner' | 'economist' | 'strategist';

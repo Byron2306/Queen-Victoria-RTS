@@ -1,3 +1,4 @@
+import {duelBonus} from './grudge';
 import { care, canFall, casualties, companyDamage } from './brotherhood';
 import { workLand, devastate } from './wildfire';
 import { workBridge } from './rivers';
@@ -269,7 +270,7 @@ export function rootDamage(
       10000,
   );
   return {
-    damage: companyDamage(world,attackerId,targetId,coveredDamage(world,attacker,world.units[targetId]!,Math.max(1, defended))),
+    damage: companyDamage(world,attackerId,targetId,coveredDamage(world,attacker,world.units[targetId]!,Math.max(1, defended)))+duelBonus(world,attackerId,targetId),
     positionalTags: [...positional.tags].sort(),
   };
 }
