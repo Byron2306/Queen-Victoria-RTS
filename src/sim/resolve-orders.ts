@@ -1,3 +1,4 @@
+import { workLand, devastate } from './wildfire';
 import { workBridge } from './rivers';
 import { coveredDamage } from './terrain';
 import { interpretHeroCombat } from './hero';
@@ -531,6 +532,9 @@ export function resolveCommittedOrders(
       result = resolveRemoveBanner(current, order);
     } else if (order.kind === 'build_fortification') {
       result = resolveBuildFortification(current, order);
+    } else if (order.kind==='ignite'||order.kind==='fell'||order.kind==='restore'||order.kind==='douse') {
+      const next=workLand(current,order.faction,order.unitId,order.cell,order.kind);
+      result=next ? resolvedWithoutMutation(next,order.orderId) : refused(current,order.orderId,'terrain_unavailable');
     } else if (order.kind==='demolish' || order.kind==='rebuild') {
       const next=workBridge(current,order.faction,order.unitId,order.cell,order.kind);
       result=next ? resolvedWithoutMutation(next,order.orderId) : refused(current,order.orderId,'bridge_unavailable');
@@ -542,7 +546,8 @@ export function resolveCommittedOrders(
           !siegeDamage(current,actor,fort)) {
         result = refused(current, order.orderId, 'illegal_siege');
       } else {
-        result = resolvedWithoutMutation(damageFortification(current, fort.id, siegeDamage(current,actor,fort)), order.orderId);
+        const struck=damageFortification(current,fort.id,siegeDamage(current,actor,fort));
+        result=resolvedWithoutMutation(fortificationsFor(struck)[fort.id]?struck:devastate(struck,fort.cell),order.orderId);
       }
     } else if (order.kind === 'repair_fortification') {
       result = resolveRepairFortification(current, order);

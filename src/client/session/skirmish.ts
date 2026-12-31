@@ -1,3 +1,4 @@
+import { newField } from '../../sim/wildfire';
 import { waterways } from '../../sim/rivers';
 import { landscape } from '../../sim/terrain';
 import { refreshAllIntelligence } from '../../sim/intelligence';
@@ -26,6 +27,6 @@ export function createPhase6SkirmishWorld(): WorldState {
   });
 
   world = applyTriptychOpeningTerritory(world);
-  world = { ...world, rivers:waterways(0), terrain:landscape(0), startingCapacity: 8, economy: { crownPower: { victoria: 10, obsidian: 10 } } };
+  world = { ...world, field:newField(0), rivers:waterways(0), terrain:landscape(0), startingCapacity: 8, economy: { crownPower: { victoria: 10, obsidian: 10 } } };
   return refreshAllIntelligence(applyTriptychOpeningFortifications(world));
 }

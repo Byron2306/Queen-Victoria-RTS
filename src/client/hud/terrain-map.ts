@@ -1,3 +1,4 @@
+import { patchAt, threatenedWoods } from '../../sim/wildfire';
 import { forecast, waterAt, submerged } from '../../sim/rivers';
 import { topologyForWorld } from '../../sim/territory';
 import { terrainAt } from '../../sim/terrain';
@@ -37,6 +38,11 @@ export function survey(world:WorldState,centre:(cell:Coord)=>void) {
     row.append(art,benefits[k]);
     key.append(row);
   }
+  const risks=threatenedWoods(world);
+  if(world.field) {
+    panel.querySelector('h2')!.textContent='Fire & Ash';
+    key.insertAdjacentHTML('afterbegin','<small>Flame orange · Fire. Amber · At risk. Grey · Recovering. Tap the weather for details.</small>');
+  }
   const note=document.createElement('small');
   note.textContent='White diamonds mark beacons. Terrain is public. Scouts still have to find the enemy.';
   key.append(note);
@@ -46,6 +52,9 @@ export function survey(world:WorldState,centre:(cell:Coord)=>void) {
     const water=waterAt(world,cell);
     if(water) g.fillStyle=water.kind==='bridge'?['#ef4541','#fb9125','#ffdc63'][water.hp]!:
       water.kind==='ford'?'#fff':submerged(world,cell)?'#1677ba':'#49ffe3';
+    const patch=patchAt(world,cell);
+    if(patch) g.fillStyle=patch.kind==='fire'?'#ff5316':'#968483';
+    if(risks.has(cell.x+','+cell.y)) g.fillStyle='#ffb339';
     g.fillRect((31-cell.y)*15,cell.x*15,14,14);
   }
   g.fillStyle='white';

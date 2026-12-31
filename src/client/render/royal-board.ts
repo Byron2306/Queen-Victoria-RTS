@@ -1,3 +1,4 @@
+import { patchAt } from '../../sim/wildfire';
 import { waterAt, highWater } from '../../sim/rivers';
 import { paintRelief } from './relief';
 import type { BattlefieldTopologyAuthority } from '../../sim/battlefield-topology-authority';
@@ -179,7 +180,7 @@ export class RoyalBoard {
     const map=scene.controller?.displayWorld?.terrain;
     const world=scene.controller?.displayWorld;
     const waterKey=world?.rivers ? JSON.stringify(world.rivers)+highWater(world) : '';
-    const key=[waterKey,width,height,chapter,!!map,topology.id,size.toFixed(5),tiles.map(marbleFrame).join('')].join('/');
+    const key=[JSON.stringify(world?.field?.patches),waterKey,width,height,chapter,!!map,topology.id,size.toFixed(5),tiles.map(marbleFrame).join('')].join('/');
     const dx=projection.topLeft.x-this.origin.x,dy=projection.topLeft.y-this.origin.y;
     if (this.signature===key && Math.max(Math.abs(dx),Math.abs(dy))<pad-2) {
       this.sprite.setPosition(dx-pad,dy-pad);
@@ -228,6 +229,16 @@ export class RoyalBoard {
             bl.y-tl.y,(tl.x+tr.x)/2,tl.y);
           ctx.drawImage(art,frame%3*192,Math.floor(frame/3)*192,192,192,-.5,0,1,1);
           ctx.restore();
+          return;
+        }
+        const patch=world ? patchAt(world,tiles[i]!.cell) : undefined;
+        if(patch && scene.textures.exists('aftermath')) {
+          const art=scene.textures.get('aftermath').getSourceImage();
+          const frame={fire:0,ash:1,saplings:2,crater:3,stumps:4,meadow:5}[patch.kind];
+          const [tr,br,bl,tl]=points as [ScreenPoint,ScreenPoint,ScreenPoint,ScreenPoint];
+          const cx=(tr.x+tl.x+br.x+bl.x)/4;
+          const side=Math.min(br.x-bl.x,(bl.y-tl.y)*(patch.kind==='fire'?1.33:1.12));
+          ctx.drawImage(art,frame%3*192,Math.floor(frame/3)*192,192,192,cx-side/2,bl.y-side,side,side);
           return;
         }
         paintRelief(ctx,tiles[i]!.cell,points,map,land,road,chapter);

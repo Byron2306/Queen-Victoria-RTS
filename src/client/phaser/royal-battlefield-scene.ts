@@ -1,3 +1,6 @@
+import { groundReport, patchAt, forecastSky } from '../../sim/wildfire';
+import {fireWatch, forestOrders} from '../hud/fire-watch';
+import {FireFront} from '../render/fire-front';
 import type { TacticalOrder } from "../../sim/orders";
 import { waterAt, waterLabel, highWater, submerged, contested } from '../../sim/rivers';
 import { terrainAt } from '../../sim/terrain';
@@ -256,6 +259,23 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         return;
       }
       const exact = cell && self.controller.displayWorld.occupancy[`${cell.x},${cell.y}`];
+      const fieldWorld:WorldState=this.controller.world;
+      const soldier=fieldWorld.units[self.selectedUnitId];
+      if(typeof document!=='undefined' && cell && fieldWorld.field && soldier?.faction==='victoria' &&
+          (!exact || exact===soldier.id) && (!exact || patchAt(fieldWorld,cell)) &&
+          (patchAt(fieldWorld,cell) || terrainAt(fieldWorld,cell)==='forest') &&
+          Math.max(Math.abs(soldier.position.x-cell.x),Math.abs(soldier.position.y-cell.y))<=1) {
+        const commands=this.controller.runtime.commands;
+        const staged:readonly TacticalOrder[]=commands.peekTactical();
+        const assigned=staged.some(o=>'cell' in o && o.cell.x===cell.x && o.cell.y===cell.y &&
+          ['ignite','fell','restore','douse'].includes(o.kind));
+        const refresh=()=>{self.refreshHudText();this.refreshRoyalGuidance();this.redrawRoyalMoveMarkers();};
+        const march=self.currentSelectionOverlay.destinations.some((d:any)=>d.cell.x===cell.x && d.cell.y===cell.y);
+        forestOrders(fieldWorld,cell,kind=>{commands.landscape(fieldWorld,soldier.id,cell,kind);refresh();},
+          march?()=>{commands.move(fieldWorld,soldier.id,cell);refresh();}:null,
+          assigned?'Already assigned · Edit in War Council':staged.length>=fieldWorld.turn.royalCommandsRemaining.victoria?'No orders left':'');
+        return;
+      }
       if (exact && self.controller.world.units[exact]?.faction === 'victoria') {
         this.selectUnit(exact);
         return;
@@ -575,7 +595,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       });
       this.royalGuideHeadline?.setText?.(guidance.headline);
       const unit=self.controller.displayWorld.units[self.selectedUnitId];
-      const ground=unit && terrainAt(self.controller.displayWorld,unit.position);
+      const ground=unit && (groundReport(self.controller.displayWorld,unit.position) || terrainAt(self.controller.displayWorld,unit.position));
       this.royalGuideInstruction?.setText?.((ground ? ground.toUpperCase()+' · ' : '')+guidance.instruction);
       this.royalGuideDetail?.setText?.(guidance.detail);
       applyBattlefieldHudLayout(this);
@@ -815,6 +835,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         art.setDepth(43);
         this.royalStrategicMarkers.push(art);
         for (const scar of scars) {
+          if(world.field && scar.kind==='ruin') continue;
           const point=tileCenter(scar.cell,layout.projection,topologyForWorld(world).id);
           scarArt(art,scar,point,layout.boardRender.height/world.height);
         }
@@ -949,6 +970,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     private speedButton: any;
     private payout: any;
     private warning: any;
+    private weatherButton:any;
+    private fronts=new FireFront();
+    private smoke:any;
     private currentFoam:any;
     private healthBars: any;
     private xpMeter: any;
@@ -961,6 +985,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const bars = this.healthBars ??= self.add.graphics().setDepth(28000);
       bars.clear();
       const world = self.controller.displayWorld as WorldState;
+      if(world.field || this.smoke) this.fronts.draw(this.smoke??=self.add.graphics().setDepth(879),
+        world,layout.projection,self.reducedMotion?0:self.time?.now??0);
       if(world.rivers) {
         const foam=this.currentFoam??=self.add.graphics().setDepth(878);
         foam.clear();
@@ -1179,7 +1205,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           const target = (campaign.chapter===1 && !held.some(n=>n.kind==='crown') ? targets.find(n=>n.kind==='crown') : targets[0]);
           showGuide({title:mission.title,lines:['Tap either portrait to hear earlier dialogue.',mission.goal,held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
             'Defeat the Shadow King for immediate victory. Rival · '+mission.rival,
-            'Weather · '+sky(campaign.chapter,this.controller.world.turn.round)+' · visual only',
+            world.field?forecastSky(campaign.chapter,world.turn.round):'Weather · '+sky(campaign.chapter,world.turn.round)+' · visual only',
             ...(this.legacy.response?['Shadow orders · '+this.legacy.response.profile+' · '+this.legacy.response.rounds+' rounds left']:[]),
             ...this.legacy.letters,
             saveFailed?'Saving unavailable on this browser.':'Autosaved after each commit. Leaving discards uncommitted changes.'],
@@ -1193,13 +1219,22 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.terrainButton ??= self.add.text(0,0,'Terrain',style).setDepth(190001).setOrigin(.5,0)
         .setInteractive().on('pointerdown',()=>click(()=>survey(this.controller.world,cell=>{
           this.centre(cell);
-          this.royalGuideInstruction.setText(waterLabel(this.controller.world,cell) || benefits[terrainAt(this.controller.world,cell)??'plain']);
+          this.royalGuideInstruction.setText(groundReport(this.controller.world,cell) || waterLabel(this.controller.world,cell) || benefits[terrainAt(this.controller.world,cell)??'plain']);
           applyBattlefieldHudLayout(this);
         })));
       this.terrainButton.setText(world.rivers && highWater(world)?'Terrain · Flood':
         world.rivers && world.turn.round%6===4?'Flood next turn':'Terrain').setPosition(width-80,board.y+(campaign?87:46)).setVisible(active && !!world.terrain);
+      this.weatherButton ??= self.add.text(0,0,'',{...style,fontSize:'12px'}).setDepth(190001).setOrigin(.5,0)
+        .setInteractive().on('pointerdown',()=>click(()=>fireWatch(this.controller.world,c=>this.centre(c))));
+      this.weatherButton.setVisible(active && !!world.field).setPosition(width-80,board.y+(campaign?128:87));
+      if(world.field) {
+        const count=Object.values(world.field.patches).filter(p=>p.kind==='fire').length;
+        const current=forecastSky(world.field.chapter,world.turn.round).split(' · ')[0]!;
+        this.weatherButton.setText(count?current+' · '+count+(count===1?' fire':' fires'):current);
+      }
       this.guideButton ??= self.add.text(0,0,'How to play',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
         showGuide({title:'Take the beacons',lines:[
+          ...(world.field?['Tap the weather for a forecast and active fires. Gold outlines warn of spread. Select a unit and tap adjacent woods to fell, ignite, douse or restore.']:[]),
           ...(world.terrain?['Open Terrain to scout the passes and jump to any square.',...Object.values(benefits)]:[]),
           'Start with 10 Crown. Buy a pawn immediately or save for powers. Tap Crown for income and costs. Tap Speed during turns, or Replay afterwards.',
           'Tap Orders at the top for War council. Preview damage, check visible threats, reorder or remove commands and read the last round.',
@@ -1267,7 +1302,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       }
       // Keep the painted button and its interactive label on the same bounds.
       for (const label of [this.toolButton,this.guideButton,this.rosterButton,this.replayButton,
-        this.speedButton,this.missionButton,this.terrainButton,this.warning]) {
+        this.speedButton,this.missionButton,this.terrainButton,this.weatherButton,this.warning]) {
         if (!label) continue;
         const plate = label.plate ??= self.add.image(0,0,'court',label===this.missionButton?1:4).setDepth(190000);
         plate.setOrigin(label.originX,label.originY).setPosition(label.x,label.y)

@@ -1,9 +1,10 @@
+import { patchAt } from './wildfire';
 import { waterways, submerged } from './rivers';
 import type { Coord, UnitState, WorldState } from './types';
 
 export type Terrain = 'forest'|'hill'|'mountain'|'road';
 export type Landscape = Readonly<Record<string,Terrain>>;
-export const terrainAt = (world:WorldState,cell:Coord) => world.terrain?.[cell.x+','+cell.y];
+export const terrainAt = (world:WorldState,cell:Coord) => patchAt(world,cell) ? undefined : world.terrain?.[cell.x+','+cell.y];
 export const peak = (world:WorldState,cell:Coord) => terrainAt(world,cell)==='mountain';
 
 export const blockedGround = (world:WorldState,c:Coord) => peak(world,c) || submerged(world,c);
@@ -72,12 +73,17 @@ export function landscape(chapter:number):Landscape {
   }
   paint(field.arm,12,0);
   paint(field.front,0,11);
-  for(const id of Object.keys(waterways(chapter))) {
+  const rivers=waterways(chapter);
+  for(const id of Object.keys(rivers)) {
     delete map[id];
     const [x,y]=id.split(',').map(Number);
     for(const bank of [x!-1,x!+1]) {
       if(map[bank+','+y]==='mountain') delete map[bank+','+y];
     }
+  }
+  // Small adjoining groves give both fronts room to cut firebreaks.
+  for(const [x,y] of [[5,16],[5,17],[6,18],[12,12],[11,13],[13,13],[14,12],[13,18],[14,18]] as const) {
+    if(!map[x+','+y] && !rivers[x+','+y]) map[x+','+y]=map[(31-x)+','+(31-y)]='forest';
   }
   return map;
 }

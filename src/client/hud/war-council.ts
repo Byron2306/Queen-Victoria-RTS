@@ -1,3 +1,4 @@
+import { groundReport, threatenedWoods, fireLoss } from '../../sim/wildfire';
 import { waterLabel } from '../../sim/rivers';
 import { terrainAt } from '../../sim/terrain';
 import { createPresentedWorld, createPresentedWorldState } from '../intelligence/presented-world';
@@ -44,6 +45,8 @@ export function forecast(world:WorldState,orders:readonly TacticalOrder[]) {
       if (hit && !hit.healthAfter) defeated.add(hit.unitId);
       const gain=after.economy.crownPower.victoria-before.economy.crownPower.victoria;
       let description=hit?'−'+hit.damage+' HP · '+(hit.healthAfter?hit.healthAfter+' HP left':'Lethal'):'';
+      if(o.kind==='ignite'||o.kind==='douse'||o.kind==='fell'||o.kind==='restore')
+        description=groundReport(after,o.cell)||'Land restored';
       if(o.kind==='demolish' || o.kind==='rebuild') description=waterLabel(after,o.cell);
       if (o.kind==='siege') {
         const hp=fortificationsFor(after)[o.fortificationId]?.durability;
@@ -67,7 +70,13 @@ export function forecast(world:WorldState,orders:readonly TacticalOrder[]) {
     const health=result.world.combat[u.id]!.health;
     return [{unit:u,strongest,health,lethal:strongest>=health,foes:foes.map(f=>f.kind)}];
   });
-  return {rows,threats};
+  const risk=threatenedWoods(result.world);
+  const hazards=units.filter(u=>u.faction==='victoria').flatMap(u=>{
+    const loss=fireLoss(result.world,u.position);
+    const warning=loss?'Burning · −'+loss+' HP at round end':risk.has(u.position.x+','+u.position.y)?'Fire spreading here':'';
+    return warning?[{unit:u,warning}]:[];
+  });
+  return {rows,threats,hazards};
 }
 
 export function warCouncil(world:WorldState,bridge:ClientCommandBridge,report:readonly string[],
@@ -94,9 +103,12 @@ export function warCouncil(world:WorldState,bridge:ClientCommandBridge,report:re
   const render=()=>{
     body.replaceChildren();
     const plan=bridge.peekTactical().filter(o=>o.faction==='victoria');
-    const {rows,threats}=forecast(world,plan);
+    const {rows,threats,hazards}=forecast(world,plan);
     add(body,'p',plan.length?'Forecast from visible positions. Fog and enemy orders can change the result.':
       'No orders queued. Select a soldier and tap a destination or enemy to plan a move or attack.');
+    for(const {unit,warning} of hazards) {
+      button(body,(member(unit)?.name??unit.kind)+' · '+warning,()=>{close();locate(unit.id);}).className='issue';
+    }
     const edit=(run:()=>void)=>{ run(); changed(); render(); };
     rows.forEach(({order,title,ok,detail},i)=>{
       const row=add(body,'article','');

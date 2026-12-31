@@ -1,3 +1,4 @@
+import { sky } from '../../sim/wildfire';
 import { assetUrl } from '../assets/base-url';
 import { chapters } from '../session/campaign';
 import { fieldAudio } from './field-audio';
@@ -7,14 +8,7 @@ export function panorama(chapter:number) {
   return assetUrl('assets/battlefield/chapter-'+chapter+'.webp');
 }
 
-const skies=[
-  ['leaves','mist','storm','torchlight'],
-  ['snow','storm','mist','torchlight'],
-  ['sparks','torchlight','storm','mist']
-] as const;
-export function sky(chapter:number,round:number) {
-  return skies[chapter]![Math.floor((round-1)/2)%4]!;
-}
+export {sky};
 
 function weather(chapter:number,round=1) {
   const layer = document.createElement('div');

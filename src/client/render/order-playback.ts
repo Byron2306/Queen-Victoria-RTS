@@ -1,8 +1,8 @@
+import { fireLoss, groundReport } from '../../sim/wildfire';
 import { waterLabel, highWater } from '../../sim/rivers';
 import { member } from '../session/company';
 import { fortificationsFor } from '../../sim/fortifications';
 import { projectedIncome } from '../../sim/economy';
-import { SUPPLY_ATTRITION_DAMAGE } from '../../sim/supply';
 import { strategicTiles } from '../../sim/territory';
 import type { WorldState, SimEvent } from '../../sim/types';
 import type { TacticalOrder } from '../../sim/orders';
@@ -102,6 +102,8 @@ export class OrderPlayback {
         this.report.push('Enemy fort · −'+(hp(before)-hp(after))+' durability');
       }
     }
+    if(order.kind==='ignite'||order.kind==='douse'||order.kind==='fell'||order.kind==='restore')
+      this.report.push(groundReport(after,order.cell)||'Land restored');
     if(order.kind==='demolish' || order.kind==='rebuild') this.report.push(waterLabel(after,order.cell));
     const moving = order.kind === 'move';
     const strike = hit || order.kind==='siege';
@@ -119,6 +121,17 @@ export class OrderPlayback {
   boundary(before: WorldState, after: WorldState) {
     if(after.rivers && highWater(before)!==highWater(after)) {
       this.report.unshift(highWater(after)?'Flood · low fords closed for two rounds':'Water recedes · low fords reopened');
+    }
+    if(after.field) {
+      for(const fort of Object.values(fortificationsFor(before))) {
+        if(fort.faction==='victoria' && fireLoss(before,fort.cell)) {
+          this.report.push(fort.kind+(fortificationsFor(after)[fort.id]?' · fire −1 durability':' destroyed by fire'));
+        }
+      }
+      const active=Object.keys(after.field.patches).filter(k=>after.field!.patches[k]!.kind==='fire');
+      const fresh=active.filter(k=>before.field?.patches[k]?.kind!=='fire');
+      if(fresh.length) this.report.unshift('Wildfire · '+fresh.length+(fresh.length===1?' new fire':' new fires')+' · Tap weather to locate');
+      else if(!active.length && Object.values(before.field?.patches??{}).some(p=>p.kind==='fire')) this.report.push('Last flames extinguished');
     }
     const income = projectedIncome(after, 'victoria');
     const spent = before.economy.crownPower.victoria + income - after.economy.crownPower.victoria;
@@ -143,9 +156,11 @@ export class OrderPlayback {
       const remaining = after.combat[u.id]?.health ?? 0;
       if (hp <= remaining) continue;
       if (!remaining) this.casualties.set(u.id,before);
-      const label = u.kind + ' · supply loss';
-      const damage = Math.min(hp, SUPPLY_ATTRITION_DAMAGE);
-      this.report.unshift(u.kind + (remaining ? ' −' + damage + ' HP' : ' lost') + ' · out of supply');
+      const fire=fireLoss(before,u.position);
+      const cause=fire?(hp-remaining>fire?'fire and supply loss':'wildfire'):'out of supply';
+      const label=u.kind+' · '+cause;
+      const damage = hp-remaining;
+      this.report.unshift(u.kind + (remaining ? ' −' + damage + ' HP' : ' lost') + ' · '+cause);
       const units = {...snapshot.units}, combat = {...snapshot.combat};
       if (remaining) combat[u.id] = after.combat[u.id]!;
       else { delete units[u.id]; delete combat[u.id]; }

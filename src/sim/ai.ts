@@ -1,3 +1,4 @@
+import { burning, workLand, coord } from './wildfire';
 import { workBridge } from './rivers';
 import { terrainAt } from './terrain';
 import type { TacticalOrder } from './orders';
@@ -333,7 +334,7 @@ function bestProgressMove(world:WorldState,faction:Faction,objective:Coord,used:
       if(!validateMoveKnowledge(informed,faction,unit.position,to,unit.kind).legal) continue;
       if(!validateMoveGeometry(planning,unit,to).legal) continue;
       const after=distance(to,objective);
-      if(after>=before) continue;
+      if(after>=before || burning(planning,to)) continue;
       const ground=terrainAt(planning,to);
       const advantage=ground==='hill' && ['bishop','rook','queen'].includes(unit.kind) ? 3 :
         ground==='forest' ? 2 : ground==='road' && unit.kind==='pawn' ? 1 : 0;
@@ -794,6 +795,17 @@ export function planShadowTurn(
     return orders;
   }
 
+  for(const [key,p] of Object.entries(planning.field?.patches??{})) {
+    if(p.kind!=='fire') continue;
+    const cell=coord(key);
+    const crew=Object.keys(planning.units).sort().find(id=>!usedActors.has(id) &&
+      workLand(planning,faction,id,cell,'douse'));
+    if(crew) {
+      push({kind:'douse',unitId:crew,cell,faction});
+      usedActors.add(crew);
+      break;
+    }
+  }
   // Cut a known enemy supply crossing, otherwise reopen friendly routes.
   const ground=strategicTiles(planning);
   for(const [key,span] of Object.entries(planning.rivers??{})) {

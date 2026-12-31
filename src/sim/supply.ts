@@ -1,3 +1,4 @@
+import { fireLoss, burning } from './wildfire';
 import { submerged, contested } from './rivers';
 import { fortificationsFor } from './fortifications';
 import { tileId, type TileId } from './board-topology';
@@ -95,7 +96,7 @@ export function deriveFactionSupply(
 
     const tile = tiles[id];
     if (
-      !tile || submerged(world,tile) || contested(world,tile) ||
+      !tile || burning(world,tile) || submerged(world,tile) || contested(world,tile) ||
       tile.factionControl !== faction ||
       blockedByLivingEnemy(world, faction, tile)
     ) {
@@ -191,9 +192,10 @@ export function resolveSupplyAttrition(world: WorldState): WorldState {
     if (!unit || !combatState || combatState.health <= 0) continue;
 
     const exposureRounds = exposureRoundsByUnit[unitId] ?? 0;
-    if (exposureRounds < 3) continue;
+    const loss=fireLoss(world,unit.position)+(exposureRounds>=3?SUPPLY_ATTRITION_DAMAGE:0);
+    if (!loss) continue;
 
-    const health = Math.max(0, combatState.health - SUPPLY_ATTRITION_DAMAGE);
+    const health = Math.max(0, combatState.health - loss);
     if (health > 0) {
       combat[unitId] = {
         ...combatState,

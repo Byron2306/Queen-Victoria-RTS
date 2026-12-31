@@ -1,0 +1,107 @@
+import {expect,it} from 'vitest';
+import {beginChapter} from '../../src/client/session/campaign';
+import {forecast} from '../../src/client/hud/war-council';
+import {OrderPlayback} from '../../src/client/render/order-playback';
+import {planShadowTurn} from '../../src/sim/ai';
+import {buildFortification,canBuildFortification,fortificationsFor} from '../../src/sim/fortifications';
+import {resolveCommittedOrders} from '../../src/sim/resolve-orders';
+import {deriveFactionSupply} from '../../src/sim/supply';
+import {coveredDamage,terrainAt} from '../../src/sim/terrain';
+import {resolveReinforcementPhase} from '../../src/sim/turns';
+import type {WorldState} from '../../src/sim/types';
+import {visibleCellsForUnit} from '../../src/sim/vision';
+import {advanceField,devastate,newField,patchAt,sky,threatenedWoods,workLand,type LandOrder} from '../../src/sim/wildfire';
+import {createWorld,placeUnit} from '../../src/sim/world';
+
+const {world}=beginChapter(0);
+const grove={x:5,y:16}, second={x:5,y:17}, pawn={x:6,y:17};
+const id='victoria-queen';
+const order=(kind:LandOrder,cell=grove)=>({kind,cell,unitId:id,orderId:'o',issuedRound:1,commandCost:1,faction:'victoria' as const});
+const boundary=(w:WorldState)=>resolveReinforcementPhase({...w,turn:{...w.turn,phase:'reinforcement'}});
+const round=(w:WorldState,n:number)=>({...w,turn:{...w.turn,round:n}});
+const light=resolveCommittedOrders(world,[order('ignite')]).world;
+it('advances only one cell per boundary, forecasts danger and honours firebreaks',()=>{
+  expect(threatenedWoods(light)).toEqual(new Set(['5,17']));
+  const after=boundary(light);
+  expect(patchAt(after,second)).toEqual({kind:'fire',left:2});
+  expect(patchAt(after,pawn)).toBeUndefined();
+  expect(forecast(after,[]).hazards.map(h=>h.unit.id)).toContain('victoria-pawn-b');
+  expect(forecast(after,[order('douse',second)]).hazards).toHaveLength(0);
+  const cut=workLand(light,'victoria',id,second,'fell')!;
+  expect(patchAt(boundary(cut),second)?.kind).toBe('stumps');
+  expect(terrainAt(world,grove)).toBe('forest');
+  expect(terrainAt(light,grove)).toBeUndefined();
+  expect(deriveFactionSupply(light,'victoria').suppliedTileIds).not.toContain('5,16');
+  expect(boundary(JSON.parse(JSON.stringify(light)))).toEqual(after);
+});
+it('rejects illegal work, wet ignition, and attempts to burn occupied trees',()=>{
+  expect(workLand(world,'obsidian',id,grove,'ignite')).toBeNull();
+  expect(workLand(world,'victoria',id,{x:13,y:13},'fell')).toBeNull();
+  expect(workLand(world,'victoria',id,pawn,'ignite')).toBeNull();
+  expect(workLand(round(world,5),'victoria',id,grove,'ignite')).toBeNull();
+  expect(workLand({...world,field:newField(1)},'victoria',id,grove,'ignite')).toBeNull();
+  expect(workLand(light,'victoria',id,grove,'restore')).toBeNull();
+});
+it('stops spread in mist, quenches flames with rain and restores cover through saplings',()=>{
+  expect(threatenedWoods(round(light,3)).size).toBe(0);
+  const ash=boundary(round(light,4));
+  expect(patchAt(ash,grove)).toEqual({kind:'ash',left:4});
+  const young=boundary(boundary(ash));
+  expect(patchAt(young,grove)?.kind).toBe('saplings');
+  const recovered=boundary(boundary(young));
+  expect(terrainAt(recovered,grove)).toBe('forest');
+  const target={...world.units[id]!,position:grove};
+  const attacker=world.units['obsidian-king']!;
+  expect(coveredDamage(light,attacker,target,20)).toBe(20);
+  expect(coveredDamage(recovered,attacker,target,20)).toBe(15);
+  expect(terrainAt(workLand(ash,'victoria',id,grove,'restore')!,grove)).toBe('forest');
+});
+it('damages a soldier only after a chance to retreat, and attributes the casualty to fire',()=>{
+  const w=boundary(boundary(light));
+  const victim='victoria-pawn-b';
+  expect(w.combat[victim]!.health).toBe(world.combat[victim]!.health);
+  expect(boundary(w).combat[victim]!.health).toBe(world.combat[victim]!.health-12);
+  const save=workLand(w,'victoria',victim,pawn,'douse')!;
+  expect(boundary(save).combat[victim]!.health).toBe(world.combat[victim]!.health);
+  const injured={...w,combat:{...w.combat,[victim]:{...w.combat[victim]!,health:8}}};
+  const after=boundary(injured);
+  expect(after.units[victim]).toBeUndefined();
+  expect(after.occupancy['6,17']).toBeUndefined();
+  const playback=new OrderPlayback();
+  playback.boundary(injured,after);
+  expect(playback.casualties.has(victim)).toBe(true);
+  expect(playback.report.join(' ')).toContain('wildfire');
+});
+it('damages forts and blocks building until the ground recovers',()=>{
+  const built=buildFortification(world,{id:'oak',faction:'victoria',cell:grove}).state;
+  const burning=workLand(built,'victoria',id,grove,'ignite')!;
+  expect(fortificationsFor(boundary(burning)).oak!.durability).toBe(2);
+  const road={x:6,y:15};
+  const impact=devastate(world,road);
+  expect(terrainAt(impact,road)).toBeUndefined();
+  expect(canBuildFortification(impact,'victoria',road).allowed).toBe(false);
+  const grass=advanceField(advanceField(advanceField(advanceField(impact))));
+  expect(patchAt(grass,road)?.kind).toBe('meadow');
+  expect(terrainAt(advanceField(advanceField(grass)),road)).toBe('road');
+});
+it('resolves a lethal siege as a crater',()=>{
+  const rook={id:'crew',kind:'rook',faction:'victoria',position:{x:6,y:15}} as const;
+  const w=createWorld([rook],{topologyId:'triptych-v2'});
+  const fort={id:'target',faction:'obsidian',kind:'bastion',cell:{x:7,y:15},durability:1} as const;
+  const start={...w,field:newField(0),terrain:{},territory:{...w.territory,fortifications:{target:fort}}};
+  const after=resolveCommittedOrders(start,[{orderId:'s',issuedRound:1,commandCost:1,faction:'victoria',kind:'siege',unitId:'crew',fortificationId:'target'}]).world;
+  expect(patchAt(after,fort.cell)?.kind).toBe('crater');
+});
+it('replays mirrored lightning, with mist reducing ranged sight and the AI dousing danger',()=>{
+  const storm=boundary(round(world,6));
+  const keys=Object.keys(storm.field!.patches);
+  expect(keys).toHaveLength(2);
+  const [x,y]=keys[0]!.split(',').map(Number);
+  expect(keys).toContain((31-x!)+','+(31-y!));
+  const rook=world.units['victoria-rook-a']!;
+  expect(visibleCellsForUnit(round(world,3),rook).length).toBeLessThan(visibleCellsForUnit(world,rook).length);
+  const shadow=placeUnit({...createWorld([],{topologyId:'triptych-v2'}),field:light.field!},
+    {id:'knight',kind:'knight',faction:'obsidian',position:second});
+  expect(planShadowTurn({...shadow,turn:{...shadow.turn,phase:'shadow_command'}})).toContainEqual(expect.objectContaining({kind:'douse'}));
+  expect(sky(0,11)).not.toEqual(sky(0,3));
+});

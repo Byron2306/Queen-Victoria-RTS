@@ -1,3 +1,5 @@
+import { advanceField, burning } from './wildfire';
+import { damageFortification, fortificationsFor } from './fortifications';
 import { refreshAllIntelligence } from './intelligence';
 import { interpretSovereignDefeats, evaluateSovereignThreats } from './sovereign';
 import { applyCrownIncome } from './economy';
@@ -148,7 +150,11 @@ export function resolveReinforcementPhase(
     return world;
   }
 
-  let working = resolveGeographyStage(world);
+  let working=world;
+  for(const fort of Object.values(fortificationsFor(world))) {
+    if(burning(world,fort.cell)) working=damageFortification(working,fort.id,1);
+  }
+  working = advanceField(resolveGeographyStage(working));
   working = resolveManipulationStage(working);
   working = resolveForceDevelopmentStage(working);
   working = resolveHeroLifecycleStage(working);

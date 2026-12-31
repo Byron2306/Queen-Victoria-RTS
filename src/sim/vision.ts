@@ -1,3 +1,4 @@
+import { climate } from './wildfire';
 import { terrainAt, peak, clearShot } from './terrain';
 import {
   tileId,
@@ -95,7 +96,7 @@ export function visibleCellsForUnit(
   unit: UnitState,
 ): readonly Coord[] {
   const topology = topologyForWorld(world);
-  const range=terrainAt(world,unit.position)==='hill'?4:3;
+  const range=(terrainAt(world,unit.position)==='hill'?4:3)-(climate(world)==='mist'?1:0);
   switch (unit.kind) {
     case 'pawn': {
       const cells=surroundingCells(world,unit.position,1);

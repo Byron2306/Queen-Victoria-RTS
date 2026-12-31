@@ -1,3 +1,4 @@
+import { patchAt } from './wildfire';
 import { waterAt } from './rivers';
 import { peak } from './terrain';
 import { tileId } from './board-topology';
@@ -73,7 +74,7 @@ export function canBuildFortification(
     return { allowed: false, reason: 'not_friendly_territory' };
   }
 
-  if (waterAt(world,cell)) return { allowed:false, reason:"off_board" };
+  if (waterAt(world,cell) || patchAt(world,cell)) return { allowed:false, reason:"off_board" };
   if (getFortificationAt(world, cell)) {
     return { allowed: false, reason: 'already_fortified' };
   }
