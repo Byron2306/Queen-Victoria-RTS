@@ -1,4 +1,4 @@
-import { peak } from './terrain';
+import { blockedGround } from './terrain';
 import { deriveFactionSupply } from './supply';
 import { tileId } from './board-topology';
 import { fortificationsFor, getFortificationAt } from './fortifications';
@@ -107,7 +107,7 @@ export function canDeployReadyUnit(
   }
 
   const topology = topologyForWorld(world);
-  if (peak(world,cell) || !topology.isPlayableCell(cell.x, cell.y)) {
+  if (blockedGround(world,cell) || !topology.isPlayableCell(cell.x, cell.y)) {
     return { allowed: false, reason: 'unplayable_cell' };
   }
 

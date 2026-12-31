@@ -483,7 +483,7 @@ export function createTriptychBattlefieldSceneClass<
       super.preload();
       const scene = this as any;
       if (campaign) chapters.forEach((_,i)=>scene.load?.image?.('chapter-'+i,panorama(i)));
-      for (const key of ['relief','causeway']) scene.load?.image?.(key,assetUrl('assets/battlefield/'+key+'.webp'));
+      for (const key of ['relief','causeway','water']) scene.load?.image?.(key,assetUrl('assets/battlefield/'+key+'.webp'));
       scene.load?.image?.('royal-marble',assetUrl('assets/battlefield/marble.webp'));
       scene.load?.image?.('royal-lion',assetUrl('assets/battlefield/lion.webp'));
       for (const side of ['victoria','shadow']) {
@@ -493,11 +493,15 @@ export function createTriptychBattlefieldSceneClass<
 
     private readonly royalBoard = new RoyalBoard();
     private floor: any;
+    private floorWater: unknown;
+    private floorRound?: number;
     private floorMemory: unknown;
     private drawFloor(): void {
       const scene = this as any;
       if (!scene.add?.graphics) return;
       const {layout, runtime} = this.currentPresentationRuntime();
+      this.floorWater = scene.controller.displayWorld.rivers;
+      this.floorRound = scene.controller.displayWorld.turn.round;
       this.floorMemory = scene.controller.displayWorld.intelligence.byFaction.victoria;
       const topology = topologyForWorld(scene.controller.displayWorld);
       const key = 'chapter-'+campaign?.chapter;
@@ -677,7 +681,8 @@ export function createTriptychBattlefieldSceneClass<
       }
 
       super.update(time, delta);
-      if (this.floorMemory !== this.controller.displayWorld.intelligence.byFaction.victoria) this.drawFloor();
+      if (this.floorWater !== this.controller.displayWorld.rivers ||
+          this.floorRound !== this.controller.displayWorld.turn.round || this.floorMemory !== this.controller.displayWorld.intelligence.byFaction.victoria) this.drawFloor();
       const visible = this.enforceTriptychUnitPresentation();
       this.refreshBattlefieldIntelligence();
       this.refreshBannerSprites();

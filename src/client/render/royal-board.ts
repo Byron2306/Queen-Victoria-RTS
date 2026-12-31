@@ -1,3 +1,4 @@
+import { waterAt, highWater } from '../../sim/rivers';
 import { paintRelief } from './relief';
 import type { BattlefieldTopologyAuthority } from '../../sim/battlefield-topology-authority';
 import type { PresentedTile } from '../intelligence/presented-world';
@@ -176,7 +177,9 @@ export class RoyalBoard {
     const w=Math.ceil((width+2*pad)*scale),h=Math.ceil((height+2*pad)*scale);
     const size=(projection.bottomRight.y-projection.topLeft.y)/topology.width;
     const map=scene.controller?.displayWorld?.terrain;
-    const key=[width,height,chapter,!!map,topology.id,size.toFixed(5),tiles.map(marbleFrame).join('')].join('/');
+    const world=scene.controller?.displayWorld;
+    const waterKey=world?.rivers ? JSON.stringify(world.rivers)+highWater(world) : '';
+    const key=[waterKey,width,height,chapter,!!map,topology.id,size.toFixed(5),tiles.map(marbleFrame).join('')].join('/');
     const dx=projection.topLeft.x-this.origin.x,dy=projection.topLeft.y-this.origin.y;
     if (this.signature===key && Math.max(Math.abs(dx),Math.abs(dy))<pad-2) {
       this.sprite.setPosition(dx-pad,dy-pad);
@@ -210,6 +213,23 @@ export class RoyalBoard {
       slabs.forEach(({points},i)=>{
         if (points[1]!.y < -pad || points[0]!.y>height+pad+size ||
           points[2]!.x>width+pad || points[0]!.x < -pad) return;
+        const water=world && waterAt(world,tiles[i]!.cell);
+        if(water && scene.textures.exists('water')) {
+          const art=scene.textures.get('water').getSourceImage();
+          const frame=water.kind==='bridge'?5-water.hp:water.kind==='river'?(highWater(world)?2:0)
+            : water.kind==='shallows' && highWater(world)?2:1;
+          const [tr,br,bl,tl]=points as [ScreenPoint,ScreenPoint,ScreenPoint,ScreenPoint];
+          ctx.save();
+          ctx.beginPath();
+          for(const p of points) ctx.lineTo(p.x,p.y);
+          ctx.closePath();
+          ctx.clip();
+          ctx.transform(Math.max(tr.x-tl.x,br.x-bl.x)+1,0,(bl.x+br.x-tl.x-tr.x)/2,
+            bl.y-tl.y,(tl.x+tr.x)/2,tl.y);
+          ctx.drawImage(art,frame%3*192,Math.floor(frame/3)*192,192,192,-.5,0,1,1);
+          ctx.restore();
+          return;
+        }
         paintRelief(ctx,tiles[i]!.cell,points,map,land,road,chapter);
       });
     }

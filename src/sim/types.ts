@@ -254,6 +254,7 @@ export type SimEvent =
   | Readonly<{ type: 'command.rejected'; tick: number; sequence: number; unitId: string; commandType: MoveCommand['type'] | AttackCommand['type']; reason: 'match_ended' }>;
 
 export type WorldState = Readonly<{
+  rivers?: import('./rivers').Rivers;
   terrain?: import('./terrain').Landscape;
   startingCapacity?: number;
   tick: number;

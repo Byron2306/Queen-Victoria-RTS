@@ -1,3 +1,4 @@
+import { waterLabel, highWater } from '../../sim/rivers';
 import { member } from '../session/company';
 import { fortificationsFor } from '../../sim/fortifications';
 import { projectedIncome } from '../../sim/economy';
@@ -101,6 +102,7 @@ export class OrderPlayback {
         this.report.push('Enemy fort · −'+(hp(before)-hp(after))+' durability');
       }
     }
+    if(order.kind==='demolish' || order.kind==='rebuild') this.report.push(waterLabel(after,order.cell));
     const moving = order.kind === 'move';
     const strike = hit || order.kind==='siege';
     const side = order.faction === 'victoria' ? 'Royal' : 'Shadow';
@@ -115,6 +117,9 @@ export class OrderPlayback {
   readonly report: string[] = [];
 
   boundary(before: WorldState, after: WorldState) {
+    if(after.rivers && highWater(before)!==highWater(after)) {
+      this.report.unshift(highWater(after)?'Flood · low fords closed for two rounds':'Water recedes · low fords reopened');
+    }
     const income = projectedIncome(after, 'victoria');
     const spent = before.economy.crownPower.victoria + income - after.economy.crownPower.victoria;
     if (income) this.ledger.push('Beacons +' + income);

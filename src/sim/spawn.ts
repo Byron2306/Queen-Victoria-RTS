@@ -1,4 +1,4 @@
-import { peak } from './terrain';
+import { blockedGround } from './terrain';
 import { isFortificationBlockingCell } from './fortifications';
 import { topologyForWorld } from './territory';
 import type { Coord, Faction, WorldState } from './types';
@@ -37,7 +37,7 @@ export function findReinforcementSpawn(
 
     for (const candidate of candidates) {
       const key = `${candidate.x},${candidate.y}`;
-      if (!peak(world,candidate) && !world.occupancy[key] && !nodeCenterKeys.has(key) && !isFortificationBlockingCell(world,candidate)) {
+      if (!blockedGround(world,candidate) && !world.occupancy[key] && !nodeCenterKeys.has(key) && !isFortificationBlockingCell(world,candidate)) {
         return candidate;
       }
     }

@@ -1,3 +1,4 @@
+import { waterLabel } from '../../sim/rivers';
 import { terrainAt } from '../../sim/terrain';
 import { createPresentedWorld, createPresentedWorldState } from '../intelligence/presented-world';
 import { member } from '../session/company';
@@ -43,6 +44,7 @@ export function forecast(world:WorldState,orders:readonly TacticalOrder[]) {
       if (hit && !hit.healthAfter) defeated.add(hit.unitId);
       const gain=after.economy.crownPower.victoria-before.economy.crownPower.victoria;
       let description=hit?'−'+hit.damage+' HP · '+(hit.healthAfter?hit.healthAfter+' HP left':'Lethal'):'';
+      if(o.kind==='demolish' || o.kind==='rebuild') description=waterLabel(after,o.cell);
       if (o.kind==='siege') {
         const hp=fortificationsFor(after)[o.fortificationId]?.durability;
         description=hp?hp+' durability left':'Fort destroyed';

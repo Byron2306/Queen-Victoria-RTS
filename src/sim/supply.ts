@@ -1,3 +1,4 @@
+import { submerged, contested } from './rivers';
 import { fortificationsFor } from './fortifications';
 import { tileId, type TileId } from './board-topology';
 import { strategicTiles, topologyForWorld } from './territory';
@@ -94,7 +95,7 @@ export function deriveFactionSupply(
 
     const tile = tiles[id];
     if (
-      !tile ||
+      !tile || submerged(world,tile) || contested(world,tile) ||
       tile.factionControl !== faction ||
       blockedByLivingEnemy(world, faction, tile)
     ) {

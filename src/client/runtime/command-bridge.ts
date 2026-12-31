@@ -1,3 +1,4 @@
+import { type Work } from '../../sim/rivers';
 import type {
   Coord,
   Faction,
@@ -207,6 +208,13 @@ export class ClientCommandBridge {
       issuedRound: world.turn.round,
       commandCost: 1,
     });
+  }
+
+  bridge(world:WorldState,unitId:string,cell:Coord,kind:Work):void {
+    const faction='victoria';
+    if (!this.canStageTactical(world,faction) || world.units[unitId]?.faction!==faction) return;
+    this.pendingTactical.push({kind,unitId,cell,faction,orderId:this.tacticalOrderId(world,faction),
+      issuedRound:world.turn.round,commandCost:1});
   }
 
   siege(world: WorldState, unitId: string, fortificationId: string): void {

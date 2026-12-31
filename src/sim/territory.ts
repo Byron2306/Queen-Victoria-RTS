@@ -1,4 +1,4 @@
-import { peak } from './terrain';
+import { blockedGround } from './terrain';
 import {
   tileId,
   type BoardTile,
@@ -105,7 +105,7 @@ export function canFactionClaimTile(
   source: ClaimSource,
 ): ClaimDecision {
   void source;
-  if (peak(world,cell)) return {allowed:false,reason:'off_board'};
+  if (blockedGround(world,cell)) return {allowed:false,reason:'off_board'};
   const topology = topologyForWorld(world);
   if (!topology.isPlayableCell(cell.x, cell.y)) {
     return { allowed: false, reason: 'off_board' };

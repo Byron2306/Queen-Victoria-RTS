@@ -1,3 +1,5 @@
+import type { TacticalOrder } from "../../sim/orders";
+import { waterAt, waterLabel, highWater, submerged, contested } from '../../sim/rivers';
 import { terrainAt } from '../../sim/terrain';
 import { survey, benefits } from '../hud/terrain-map';
 import { Duel, weapon } from '../render/duel';
@@ -266,6 +268,44 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         this.refreshRoyalGuidance();
         this.redrawRoyalMoveMarkers();
         return;
+      }
+      const game=this.controller.world;
+      const water=cell && waterAt(game,cell);
+      if(cell && water && !exact) {
+        const id=self.selectedUnitId;
+        const unit=game.units[id];
+        const commands=this.controller.runtime.commands;
+        const staged=commands.peekTactical();
+        const nearby=unit?.faction==='victoria' &&
+          Math.max(Math.abs(unit.position.x-cell.x),Math.abs(unit.position.y-cell.y))===1;
+        if(water.kind==='bridge' && nearby) {
+          const busy=water.worked===game.turn.round || staged.some((o:TacticalOrder)=>
+            (o.kind==='demolish'||o.kind==='rebuild') && o.cell.x===cell.x && o.cell.y===cell.y);
+          const locked=contested(game,cell,'victoria');
+          const actions=[];
+          const refresh=()=>{
+            self.refreshHudText();
+            this.refreshRoyalGuidance();
+            this.redrawRoyalMoveMarkers();
+          };
+          if(self.currentSelectionOverlay.destinations.some((d:any)=>d.cell.x===cell.x && d.cell.y===cell.y))
+            actions.push({label:'March onto bridge',run:()=>{commands.move(game,id,cell);refresh();}});
+          for(const kind of ['demolish','rebuild'] as const) {
+            if(locked || busy || (kind==='demolish'?water.hp===0:water.hp===2)) continue;
+            actions.push({label:kind==='demolish'?'Demolish −1':'Rebuild +1',
+              run:()=>{commands.bridge(game,id,cell,kind);refresh();}});
+          }
+          showGuide({title:waterLabel(game,cell),lines:[
+            water.hp+'/2 integrity · One order per step, once per bridge each round. At zero, movement and supply stop.',
+            locked?'Contested · Clear the enemy to resume work and supply.':busy?'Work already assigned this round.':'Leave the span empty while working.'],
+            reason:staged.length>=game.turn.royalCommandsRemaining.victoria?'No orders left':'',actions});
+          return;
+        }
+        if(submerged(game,cell) || !unit) {
+          this.royalGuideInstruction.setText(waterLabel(game,cell)+(water.kind==='bridge'?' · Select an adjacent unit to work here.':''));
+          applyBattlefieldHudLayout(this);
+          return;
+        }
       }
       if (self.selectedUnitId && cell &&
           !self.controller.displayWorld.occupancy[`${cell.x},${cell.y}`] &&
@@ -909,6 +949,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     private speedButton: any;
     private payout: any;
     private warning: any;
+    private currentFoam:any;
     private healthBars: any;
     private xpMeter: any;
     private aura: any;
@@ -920,6 +961,57 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const bars = this.healthBars ??= self.add.graphics().setDepth(28000);
       bars.clear();
       const world = self.controller.displayWorld as WorldState;
+      if(world.rivers) {
+        const foam=this.currentFoam??=self.add.graphics().setDepth(878);
+        foam.clear();
+        const flood=highWater(world);
+        const clock=self.reducedMotion?0:(self.time?.now??0)/(flood?850:1800);
+        for(const [key,w] of Object.entries(world.rivers)) {
+          const [x,y]=key.split(',').map(Number);
+          const cell={x:x!,y:y!};
+          const p=tileCenter(cell,layout.projection,'triptych-v2');
+          if(p.x< -100 || p.x>self.scale.width+100 || p.y< -100 || p.y>layout.hud.y+100) continue;
+          const poly=awaitlessTilePolygon(cell,layout.projection,'triptych-v2');
+          const width=Math.abs(poly[2]!.x-poly[1]!.x), h=poly[1]!.y-poly[0]!.y;
+          for(let j=0;j<6;j++) {
+            const t=(clock+cell.y*.137+j*.382)%1;
+            if(w.kind!=='river' && Math.abs(t-.5)<.32 && !submerged(world,cell)) continue;
+            foam.fillStyle(0xe2ffff,Math.sin(t*Math.PI)*.73);
+            foam.fillEllipse(p.x+(t-.5)*width*.89,p.y+Math.cos(j*4.1+cell.y+t)*h*.24,width*.085,1.4);
+          }
+          const playback=this.controller.playback;
+          const action=playback.cue;
+          const mark=action?.highlight?.[0];
+          if(!self.reducedMotion && action && mark?.x===cell.x && mark.y===cell.y &&
+            (action.action==='demolish' || action.action==='rebuild')) {
+            const t=(playback.elapsed-action.impact)/(action.duration-action.impact);
+            if(t>=0) {
+              const blast=action.action==='demolish';
+              foam.lineStyle(2,blast?0xafffff:0xffce68,1-t).strokeEllipse(p.x,p.y,width*t*1.6,h*t);
+              for(let i=0;i<15;i++) {
+                const a=i*2.4, d=blast?t:1-t;
+                foam.fillStyle(blast && i%2?0x72eaff:0xffd177,1-t*t);
+                foam.fillEllipse(p.x+Math.cos(a)*width*d*.66,p.y+Math.sin(a)*h*d*.55-h*2*t*(1-t),4,3);
+              }
+            }
+          }
+          if(w.kind==='river') continue;
+          const clash=isTileObserved(world,'victoria',cell) && contested(world,cell,'victoria');
+          const color=clash?0xff473c:w.kind==='bridge'?0xffc34d:w.kind==='ford'?0xfff3d1:0x48fffc;
+          if(clash) foam.lineStyle(3,color,1).strokeEllipse(p.x,p.y,width*.87,h*.75);
+          if(w.kind==='bridge' && !w.hp || w.kind==='shallows' && flood) {
+            foam.lineStyle(3,0xff6244,1);
+            for(const sign of [-1,1]) foam.lineBetween(p.x-width*.1,p.y-sign*h*.12,p.x+width*.1,p.y+sign*h*.12);
+          } else {
+            const n=w.kind==='bridge'?w.hp:1;
+            for(let i=0;i<n;i++) {
+              const dx=(i-(n-1)/2)*width*.16;
+              foam.fillStyle(0x19101a,1).fillEllipse(p.x+dx,p.y+h*.35,10,10);
+              foam.fillStyle(color,1).fillEllipse(p.x+dx,p.y+h*.35,6,6);
+            }
+          }
+        }
+      } else this.currentFoam?.clear();
       const hero = world.heroes.victoria;
       const ability = hero.activeAbility;
       const queen = hero.heroUnitId && self.unitSprites.get(hero.heroUnitId);
@@ -1101,10 +1193,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.terrainButton ??= self.add.text(0,0,'Terrain',style).setDepth(190001).setOrigin(.5,0)
         .setInteractive().on('pointerdown',()=>click(()=>survey(this.controller.world,cell=>{
           this.centre(cell);
-          this.royalGuideInstruction.setText(benefits[terrainAt(this.controller.world,cell)??'plain']);
+          this.royalGuideInstruction.setText(waterLabel(this.controller.world,cell) || benefits[terrainAt(this.controller.world,cell)??'plain']);
           applyBattlefieldHudLayout(this);
         })));
-      this.terrainButton.setPosition(width-80,board.y+(campaign?87:46)).setVisible(active && !!world.terrain);
+      this.terrainButton.setText(world.rivers && highWater(world)?'Terrain · Flood':
+        world.rivers && world.turn.round%6===4?'Flood next turn':'Terrain').setPosition(width-80,board.y+(campaign?87:46)).setVisible(active && !!world.terrain);
       this.guideButton ??= self.add.text(0,0,'How to play',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
         showGuide({title:'Take the beacons',lines:[
           ...(world.terrain?['Open Terrain to scout the passes and jump to any square.',...Object.values(benefits)]:[]),

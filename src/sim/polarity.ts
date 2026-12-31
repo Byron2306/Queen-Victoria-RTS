@@ -1,4 +1,5 @@
-import { peak } from './terrain';
+import { waterAt } from './rivers';
+import { blockedGround } from './terrain';
 import {
   tileId,
   type BoardTile,
@@ -92,7 +93,7 @@ export function queueBanner(
   order: BannerOrder,
 ): BannerResult {
   const topology = topologyForWorld(world);
-  if (peak(world,order.cell) || !topology.isPlayableCell(order.cell.x, order.cell.y)) {
+  if (waterAt(world,order.cell) || blockedGround(world,order.cell) || !topology.isPlayableCell(order.cell.x, order.cell.y)) {
     return { state: world, accepted: false };
   }
 

@@ -1,3 +1,4 @@
+import { forecast, waterAt, submerged } from '../../sim/rivers';
 import { topologyForWorld } from '../../sim/territory';
 import { terrainAt } from '../../sim/terrain';
 import type { Coord, WorldState } from '../../sim/types';
@@ -20,6 +21,12 @@ export function survey(world:WorldState,centre:(cell:Coord)=>void) {
   const topology=topologyForWorld(world);
   const color={forest:'#399262',hill:'#d6c157',mountain:'#b4c9ec',road:'#de8540'};
   const key=panel.querySelector('div')!;
+  if(world.rivers) {
+    panel.querySelector('h2')!.textContent='Blood in the Water';
+    key.insertAdjacentHTML('beforeend','<p><b>'+forecast(world)+'</b></p>'+
+      '<small>Gold bridges · Orange damaged · Red ruined. Select an adjacent unit and tap an empty bridge to work on it. Opposing troops within one square cut supply and halt work.</small>'+
+      '<p><small>White fords stay open. Turquoise fords close for two rounds in six. Pawns can sidestep along the bank. Knights can leap water.</small></p>');
+  }
   for (const [i,k] of (['forest','hill','mountain','road'] as const).entries()) {
     const row=document.createElement('p');
     const art=document.createElement('span');
@@ -36,6 +43,9 @@ export function survey(world:WorldState,centre:(cell:Coord)=>void) {
   for (const cell of topology.allPlayableCells()) {
     const kind=terrainAt(world,cell);
     g.fillStyle=kind?color[kind]:(cell.x+cell.y)%2?'#574044':'#735657';
+    const water=waterAt(world,cell);
+    if(water) g.fillStyle=water.kind==='bridge'?['#ef4541','#fb9125','#ffdc63'][water.hp]!:
+      water.kind==='ford'?'#fff':submerged(world,cell)?'#1677ba':'#49ffe3';
     g.fillRect((31-cell.y)*15,cell.x*15,14,14);
   }
   g.fillStyle='white';

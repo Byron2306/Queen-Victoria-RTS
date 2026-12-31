@@ -1,3 +1,4 @@
+import { workBridge } from './rivers';
 import { coveredDamage } from './terrain';
 import { interpretHeroCombat } from './hero';
 import { applyKillRewards } from './economy';
@@ -530,6 +531,9 @@ export function resolveCommittedOrders(
       result = resolveRemoveBanner(current, order);
     } else if (order.kind === 'build_fortification') {
       result = resolveBuildFortification(current, order);
+    } else if (order.kind==='demolish' || order.kind==='rebuild') {
+      const next=workBridge(current,order.faction,order.unitId,order.cell,order.kind);
+      result=next ? resolvedWithoutMutation(next,order.orderId) : refused(current,order.orderId,'bridge_unavailable');
     } else if (order.kind === 'siege') {
       const actor = current.units[order.unitId];
       const fort = fortificationsFor(current)[order.fortificationId];

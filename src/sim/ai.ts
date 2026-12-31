@@ -1,3 +1,4 @@
+import { workBridge } from './rivers';
 import { terrainAt } from './terrain';
 import type { TacticalOrder } from './orders';
 import type {
@@ -793,9 +794,25 @@ export function planShadowTurn(
     return orders;
   }
 
+  // Cut a known enemy supply crossing, otherwise reopen friendly routes.
+  const ground=strategicTiles(planning);
+  for(const [key,span] of Object.entries(planning.rivers??{})) {
+    if(span.kind!=='bridge') continue;
+    const [x,y]=key.split(',').map(Number);
+    const cell={x:x!,y:y!};
+    const kind=ground[`${cell.x},${cell.y}`]?.factionControl==='victoria'?'demolish':'rebuild';
+    if(kind==='demolish'?span.hp===0:span.hp===2) continue;
+    const crew=Object.keys(planning.units).sort().find(id=>!usedActors.has(id) &&
+      workBridge(planning,faction,id,cell,kind));
+    if(crew) {
+      push({kind,faction,cell,unitId:crew});
+      usedActors.add(crew);
+      break;
+    }
+  }
   const doctrine = shadowDoctrine(planning);
   const topology = topologyForWorld(planning);
-  const tiles = Object.values(strategicTiles(planning));
+  const tiles = Object.values(ground);
   const open = tiles.filter(t=>!planning.occupancy[t.id] &&
     informed.intelligence.byFaction.obsidian[t.id]?.visibility==='observed');
   if (doctrine==='architect') {

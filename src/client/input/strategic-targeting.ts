@@ -1,4 +1,5 @@
-import { peak } from '../../sim/terrain';
+import { waterAt } from '../../sim/rivers';
+import { blockedGround } from '../../sim/terrain';
 import { canBuildFortification } from '../../sim/fortifications';
 import { getBannerAt } from '../../sim/polarity';
 import {
@@ -24,10 +25,10 @@ function isLegalStrategicTarget(
   mode: StrategicTargetMode,
   cell: Coord,
 ): boolean {
-  if (peak(world,cell)) return false;
+  if (blockedGround(world,cell)) return false;
   if (mode === 'deploy_banner') {
     return (
-      getTileFactionControl(world, cell) === faction &&
+      !waterAt(world,cell) && getTileFactionControl(world, cell) === faction &&
       getBannerAt(world, cell) === null
     );
   }

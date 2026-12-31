@@ -1,3 +1,4 @@
+import { waterAt } from './rivers';
 import { peak } from './terrain';
 import { tileId } from './board-topology';
 import { strategicAbilityModifiers } from './strategic-ability-hooks';
@@ -72,6 +73,7 @@ export function canBuildFortification(
     return { allowed: false, reason: 'not_friendly_territory' };
   }
 
+  if (waterAt(world,cell)) return { allowed:false, reason:"off_board" };
   if (getFortificationAt(world, cell)) {
     return { allowed: false, reason: 'already_fortified' };
   }
