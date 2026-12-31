@@ -1,3 +1,5 @@
+import {captain,warDusk,siegeOrder,warReport} from '../../sim/war';
+import {warRoom,coronation} from '../hud/crowns';
 import {questText,resolveQuest,roadEpilogue} from '../session/roads';
 import {atlas} from '../hud/atlas';
 import {ending,route} from '../session/overworld';
@@ -973,6 +975,23 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     }
 
     private courtButton:any;
+    private summonWar() {
+      const runtime=this.controller.runtime;
+      if(!runtime.world.council?.war||this.controller.playback.cue) return;
+      warRoom(()=>runtime.world,!!runtime.commands.peekTactical().length,(order,gate)=>{
+        if(runtime.commands.peekTactical().length) return false;
+        const next=siegeOrder(runtime.world,order,gate);
+        if(!next) return false;
+        const victory=!!campaign&&wonChapter(campaign.chapter,next);
+        runtime.world=refreshAllIntelligence(victory?resolveQuest(next,true):next);
+        checkpoint(runtime.world,this.company,this.legacy);
+        (this as any).refreshHudText();
+        this.redrawStrategicOverlay(true);
+        this.refreshRoyalGuidance();
+        this.updateTools();
+        return true;
+      },p=>{this.objective=p;this.centre(p);});
+    }
     private summonCourt() {
       const runtime=this.controller.runtime;
       if(!campaign || !runtime.world.council || this.controller.playback.cue) return;
@@ -1022,11 +1041,14 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const last = run && run.chapter===2;
       const survivors = Object.values(world.units).filter(u=>u.faction==='victoria' && u.kind!=='queen' && u.kind!=='king');
       const actions = [{label:'Return to title',run:()=>location.reload()}];
+      if(run&&won&&last) {
+        actions.unshift({label:run.crown?'View coronation':'Decide the crown',run:()=>coronation({...run,world})});
+      }
       if (run && won && !last) actions.unshift({label:'Choose your route',run:()=>atlas({...run,world,company:this.company,legacy:this.legacy},next=>this.enterChapter(next),()=>{this.finished=false;})});
       if (run && !won) actions.unshift({label:'Retry chapter',run:()=>this.enterChapter({...run,world:run.start,company:run.openingCompany,legacy:run.openingLegacy})});
 
-      showGuide({story:true,required:true,title:won ? last ? 'Campaign complete' : 'Victory' : world.match.status==='draw'?'Draw':'Defeat',
-        lines:[run ? chapters[run.chapter]!.title : 'Skirmish',...questText(world),...(run&&won&&last?[ending(run),...roadEpilogue(world)]:[]),survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
+      showGuide({story:true,required:true,leadAction:true,title:won ? last ? run?.crown?.ruler??'The throne is yours' : 'Victory' : world.match.status==='draw'?'Draw':'Defeat',
+        lines:[run ? chapters[run.chapter]!.title : 'Skirmish',...questText(world),...(run&&won&&last?[run.crown?.story??'Decide the crown to seal the succession.',ending(run),...roadEpilogue(world)]:[]),survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
           ...Object.values(world.brotherhood?.down??{}).map(d=>identity(d.unit.id).name+(won?' · evacuated wounded':' · left on the field')),
           ...Object.values(this.company).filter(r=>r.lost).map(r=>'✦ '+identity(r.id).name+' · '+r.rank+' · fell at '+r.lost),
           ...Object.values(this.company).filter(r=>r.deserted).map(r=>identity(r.id).name+' · deserted at '+r.deserted),
@@ -1192,6 +1214,13 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           bars.lineStyle(2,0xff633d,1).strokeCircle(sprite.x+12,sprite.y-12,7);
           bars.fillStyle(0xffce87,1).fillCircle(sprite.x+12,sprite.y-12,3);
         }
+        if(world.council?.war && captain(world).id===id && isTileObserved(world,'victoria',unit.position)) {
+          const gold=world.council.war.furious?0xff5630:0xffcf53;
+          bars.lineStyle(3,0x240721,1).strokeEllipse(sprite.x,sprite.y,42,18);
+          bars.lineStyle(2,gold,1).strokeEllipse(sprite.x,sprite.y,40,16);
+          const x=sprite.x-18,y=sprite.y-22;
+          bars.fillStyle(gold,1).fillTriangle(x-6,y-5,x-5,y+4,x,y+4).fillTriangle(x+6,y-5,x+5,y+4,x,y+4).fillTriangle(x,y-8,x-5,y+4,x+5,y+4);
+        }
         if(id.startsWith('isolde-rebel-') && isTileObserved(world,'victoria',unit.position)) {
           bars.lineStyle(3,0xe52a50,1).strokeEllipse(sprite.x,sprite.y,36,16);
           bars.lineStyle(1,0xffdf92,1).strokeEllipse(sprite.x,sprite.y,32,12);
@@ -1311,24 +1340,25 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           .setPosition(width-(supplyAlert?276:80),board.y+5).setVisible(active && !!world.council && (!supplyAlert || width>=600));
         this.missionButton ??= self.add.text(0,0,'',style).setDepth(190001).setOrigin(.5,0).setInteractive().on('pointerdown',()=>click(()=>{
           if (!campaign) return;
+          const world=this.controller.world;
           const mission = chapters[campaign.chapter]!;
           const nodes = Object.values(this.controller.world.territory.nodes) as WorldState['territory']['nodes'][string][];
           const held = nodes.filter(n=>n.owner==='victoria' && !n.contested);
           const targets = nodes.filter(n=>!held.includes(n)).sort((a,b)=>a.center.x-b.center.x);
           const target = campaign.chapter===3&&!held.some(n=>n.kind==='crown'&&n.center.y>16)?targets.find(n=>n.kind==='crown'&&n.center.y>16):
             campaign.chapter===3||campaign.chapter===4?targets.find(n=>n.kind==='minor'):(campaign.chapter===1 && !held.some(n=>n.kind==='crown') ? targets.find(n=>n.kind==='crown') : targets[0]);
-          showGuide({title:mission.title,lines:['Tap either portrait to hear earlier dialogue.',mission.goal,...questText(world),held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
+          showGuide({title:mission.title,leadAction:true,lines:[mission.goal,...warReport(world),...questText(world),held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
             'Defeat the Shadow King for immediate victory. Rival · '+mission.rival,
             world.field?forecastSky(campaign.chapter,world.turn.round):'Weather · '+sky(campaign.chapter,world.turn.round)+' · visual only',
             ...(this.legacy.response?['Shadow orders · '+this.legacy.response.profile+' · '+this.legacy.response.rounds+' rounds left']:[]),
             ...this.legacy.letters,
             saveFailed?'Saving unavailable on this browser.':'Autosaved after each commit. Leaving discards uncommitted changes.'],
-            actions:[{label:'Kingdom map',run:()=>atlas(campaign!)},{label:'The Royal Court',run:()=>this.summonCourt()},...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
+            actions:[...(world.council?.war?[{label:'Siege camp',run:()=>this.summonWar()}]:[]),{label:'Kingdom map',run:()=>atlas(campaign!)},{label:'The Royal Court',run:()=>this.summonCourt()},...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
               {label:'Replay intro',run:()=>showOpening(campaign!.chapter)},
               {label:'Return to title',run:()=>location.reload()}]});
         }));
         this.missionButton.setPosition(width-80,board.y+46).setVisible(active)
-          .setText((saveFailed?'Unsaved · ':'')+'Mission '+route(campaign).length+' · Map');
+          .setText((saveFailed?'Unsaved · ':'')+(!world.council?.war?'Mission '+route(campaign).length+' · Map':world.council.war.fallen?'Siege · Map':world.council.war.ward?'War · Guarded':'War · R'+world.council.war.next));
       }
       this.terrainButton ??= self.add.text(0,0,'Terrain',style).setDepth(190001).setOrigin(.5,0)
         .setInteractive().on('pointerdown',()=>click(()=>survey(this.controller.world,cell=>{
@@ -1581,6 +1611,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         self.controller.runtime.world={...resolved,ai:{...resolved.ai,obsidian:{...resolved.ai.obsidian,profile:before.ai.obsidian.profile}}};
       }
       let after=self.controller.world as WorldState;
+      if(after.council?.war&&!wonChapter(after.council.chapter,after)) {
+        const field=warDusk(after,before.turn.round);
+        if(field!==after) after=refreshAllIntelligence(field);
+      }
       const place=campaign?chapters[campaign.chapter]!.title:'Skirmish';
       const previous=this.company;
       const victory=campaign?wonChapter(campaign.chapter,after):after.match.victor==='victoria';
@@ -1648,6 +1682,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         }
       }
       if(before.council?.quest?.status==='open'&&after.council?.quest?.status==='fulfilled') homecoming.unshift('Promise kept · +4 Crown · +10 morale');
+      const siege=after.council?.war;
+      if(siege&&!victory) {
+        if(siege.report&&siege!==before.council?.war&&siege.report!==before.council?.war?.report) homecoming.unshift(siege.report);
+        if(!siege.fallen&&!siege.ward&&after.turn.round===siege.next) homecoming.unshift(captain(after).power+' this round · War → Siege camp');
+      }
       report.unshift(...homecoming);
       for (const u of Object.values(before.units)) {
         const record=this.company[u.id];

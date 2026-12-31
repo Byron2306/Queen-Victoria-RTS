@@ -1,3 +1,4 @@
+import {warModifier} from './war';
 import {favour} from './intrigue';
 import type {Coord,UnitState,UnitMilitaryRecord,WorldState} from './types';
 import {combatStateFor,UNIT_COMBAT_PROFILES} from './combat';
@@ -67,7 +68,7 @@ export function companyDamage(w:WorldState,a:string,b:string,damage:number) {
     (x.wound==='shoulder'?2:x.wound==='burns'?1:0);
   const armour=(royal?.spouse==='Fjords' && w.units[b]?.faction==='victoria'?1:0)+(w.units[b]?.faction==='victoria' && w.council?.network?.pact==='Ashford'?1:0)+(y.gear==='square'?2:y.gear==='clasp'?1:0)+(y.path==='sentinel'?3:0)+(nearbyBond(w,b)>=3?2:0)-
     (y.wound==='ribs'?2:y.wound==='burns'?1:0);
-  return Math.max(1,damage+attack-armour);
+  return Math.max(1,damage+attack-armour+warModifier(w,a,b));
 }
 
 // Track damage at its source, including attrition. A rescue reserves the

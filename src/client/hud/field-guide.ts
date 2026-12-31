@@ -101,6 +101,7 @@ export interface GuidePage {
   reason?:string;
   required?:boolean;
   story?:boolean;
+  leadAction?:boolean;
   actions?:{label:string; run:()=>void}[];
 }
 
@@ -120,11 +121,12 @@ export function showGuide(page:GuidePage) {
     panel.oncancel=event=>event.preventDefault();
   }
   close.onclick = () => panel.close();
-  add('h2',page.title);
+  const heading=add('h2',page.title);
   for (const line of page.lines) add('p',line);
   if (page.reason) add('strong',page.reason);
   else for (const action of page.actions ?? []) {
     const button = add('button',action.label);
+    if(page.leadAction&&action===page.actions?.[0]) heading.after(button);
     button.onclick = () => { panel.close(); action.run(); };
   }
   panel.onclose = () => { fieldAudio.speakers.release(panel); panel.remove(); };

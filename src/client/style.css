@@ -550,3 +550,34 @@ body > .weather:is(.storm,.mist,.torchlight) {
 @keyframes roll-cart {to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.caravan em{animation:none}}
 .road-art.hidden-site {background-image:url('/assets/ui/secret-roads.webp');}
+
+.field-guide.war-stage {padding:4px;width:min(94vw,860px);max-height:94dvh;box-sizing:border-box;background:linear-gradient(115deg,#311725,#120e19);overflow:auto;}
+.war-stage section {padding:14px 4% 18px;font-size:clamp(15px,1.75vw,18px);}
+.war-stage h2 {font-size:clamp(21px,3vw,36px);margin:3px 0;color:#ffdf98;}
+.war-stage small {display:block;letter-spacing:.09em;color:#e5bc79;}
+.war-stage button {margin:6px 7px 3px 0;min-height:40px;}
+.war-stage button:disabled {opacity:.6;cursor:default;background:#211921;}
+.war-stage button small {font:normal 13px/1.25 Georgia,serif;letter-spacing:0;margin-top:3px;}
+.war-shot {width:100%;aspect-ratio:4.36;overflow:hidden;border-bottom:1px solid #cc9d61;position:relative;}
+.war-shot div {position:absolute;inset:0;background-size:100% 436%;animation:war-zoom 10s ease-out both;}
+.siege-frame {background-image:url('/assets/ui/breach.webp');}
+.royal-frame {background-image:url('/assets/ui/coronation.webp');}
+.war-stage[aria-label="Siege camp"] .war-shot {aspect-ratio:6;}
+.war-stage[aria-label="Siege camp"] .war-shot div {background-size:100% 640%;}
+.war-face {display:block;float:left;width:clamp(66px,11vw,108px);aspect-ratio:.78;background:url('/assets/ui/warlords.webp') 0 0/300% 200%;border:2px double #d9a559;border-radius:45% 45% 5px 5px;box-shadow:0 3px 10px #0009;margin:0 15px 7px 0;}
+.captain-seal {position:absolute;z-index:2;top:32%;left:4%;display:flex;align-items:center;max-width:85%;padding-right:12px;border:1px solid #ffc26a;background:#1b0a19df;}
+.captain-seal .war-face {width:clamp(36px,5vw,68px);margin:0 9px 0 0;border-radius:0;}
+.siege-row {border-top:1px solid #b787544f;display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+.siege-row span {margin-right:auto;text-transform:capitalize;}
+.succession-grid {display:grid;grid-template-columns:repeat(2,1fr);}
+@keyframes war-zoom {from{transform:scale(1.025);filter:brightness(.78)}to{transform:scale(1.14);filter:brightness(1.06)}}
+@media(prefers-reduced-motion:reduce){.war-shot div{animation:none}}
+@media(max-height:480px){
+  .war-stage section {padding:8px 3%;font-size:14px;}
+  .war-stage h2 {font-size:21px;}
+  .war-stage p {margin:5px 0;}
+  .war-stage .war-shot {max-height:34dvh;}
+  .war-stage .war-shot div {width:100%;height:auto;aspect-ratio:4.36;top:50%;margin-top:-11.47%;}
+  .war-stage[aria-label="Siege camp"] .war-shot {display:none;}
+}
+@media(max-width:550px){.succession-grid{grid-template-columns:1fr}.siege-row span{width:100%;margin-top:5px;}}

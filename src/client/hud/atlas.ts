@@ -87,6 +87,7 @@ export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void) 
       if(r) add(book,'p',war?'This embassy closes permanently. Relations fall to zero. Other courts lose 15 relations. '+envoys[r].patron+' loses 20 loyalty. Isolde gains 15. A hostile levy fights here and at the throne.':
         envoys[r].patron+' gains 10 loyalty. Relations rise by 10 after opening the border. Victory adds 1 Crown to each later opening treasury.');
       else add(book,'p','The siege ends the campaign. Each conquered realm sends a levy and 2 Crown to the Shadow.');
+      if(war||confirm==='siege') add(book,'strong','Siege · Breach '+(war?'one fort':'two forts')+' or kill the King. Order trebuchets from War → Siege camp.');
       add(book,'p','Opening Crown · Victoria '+cash.victoria+' / Shadow '+cash.obsidian);
       button(book,war?'Confirm war':'March to '+kingdoms[selected],()=>{
         const next=march(run,selected,confirm);

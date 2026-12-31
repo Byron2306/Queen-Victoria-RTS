@@ -1,3 +1,4 @@
+import {openGates} from '../../sim/war';
 import {succession} from '../../sim/dynasty';
 import {network} from '../../sim/intrigue';
 import {convene} from '../../sim/council';
@@ -25,6 +26,7 @@ export const chapters = [
 ] as const;
 
 export interface Campaign {
+  crown?:import('./coronation').Crown;
   road?:import('./roads').Road;
   route?:import('./overworld').March[];
   legacy:Legacy;
@@ -38,6 +40,7 @@ export interface Campaign {
 
 export function wonChapter(chapter:number, world:WorldState) {
   if (world.match.status!=='active') return world.match.victor==='victoria';
+  if(!openGates(world)) return false;
   const nodes = Object.values(world.territory.nodes).filter(n=>n.owner==='victoria' && !n.contested);
   if(chapter===3) return nodes.some(n=>n.kind==='crown'&&n.center.y>16)&&nodes.some(n=>n.kind==='minor');
   if(chapter===4) return nodes.filter(n=>n.kind==='minor').length>=3;

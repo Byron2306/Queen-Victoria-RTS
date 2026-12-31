@@ -137,6 +137,7 @@ campaignButton.onclick = () => {
   showGuide({title:'The Five Kingdoms · '+kingdoms[chapter],lines:[
     'Secure two foreign passages to besiege the Obsidian Throne. A third is optional.',
     mission.title+' · '+mission.rival,
+    'War → Siege camp · Inspect the commander, intercept attacks or fire trebuchets. Invasions need one breach and the throne needs two.',
     mission.goal+' Defeating the Shadow King always wins.',
     'Court → Dynasty · One diplomatic act per round. Name an heir and beat Isolde by round six to avoid rebellion.',
     'Court → Whispers · Protect your adviser by round four. Each round allows one secret operation and public business.',
@@ -145,7 +146,7 @@ campaignButton.onclick = () => {
     'Progress saves on this browser after each commit. Uncommitted orders are temporary.',
   ],actions:saved ? [
     {label:'Kingdom map',run:()=>openMap(saved)},
-    {label:wonChapter(chapter,saved.world)?'View victory':'Resume campaign',run:()=>{setCampaign(saved);start?.click()}},
+    {label:wonChapter(chapter,saved.world)?saved.crown?'View coronation':'View victory':'Resume campaign',run:()=>{setCampaign(saved);start?.click()}},
     {label:'Hall of the Fallen',run:()=>hall()},
     {label:'New campaign',run:reset},
   ] : [{label:'Kingdom map',run:startChapter},{label:'Hall of the Fallen',run:()=>hall()}]})

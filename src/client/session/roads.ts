@@ -1,3 +1,4 @@
+import {arm} from '../../sim/war';
 import {regular,service} from '../../sim/brotherhood';
 import {refreshAllIntelligence} from '../../sim/intelligence';
 import {placeUnit} from '../../sim/world';
@@ -139,6 +140,7 @@ export function advance(run:Campaign,step:number,index:number):Campaign|null {
     world=refreshAllIntelligence(placeUnit(world,{id:'obsidian-ambush-'+run.chapter,kind:run.chapter===2||route(run).at(-1)?.via==='war'?'knight':'pawn',faction:'obsidian',position:cell}));
   }
   if(step<4) return {...run,world,road:next};
+  world=refreshAllIntelligence(arm(world,route(run).at(-1)?.via==='war'));
   const company={...run.company};
   for(const u of Object.values(world.units)) {
     const s=company[u.id];

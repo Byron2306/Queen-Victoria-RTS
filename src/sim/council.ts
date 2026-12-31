@@ -16,6 +16,7 @@ export interface Writ {
 interface Petition {id:string; title:string; text:string; choices:Writ[]}
 interface Decision {chapter:number; round:number; title:string; ruling:string; outcome:string}
 export interface Council {
+  war?:import('./war').War;
   quest?:{id:number;status:'open'|'fulfilled'|'missed'};
   dynasty?:Dynasty; network?:Network;
   chapter:number; loyalty:Record<House,number>; history:Decision[];

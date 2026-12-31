@@ -1,3 +1,6 @@
+import {campaign} from '../session/campaign';
+import {captain} from '../../sim/war';
+import {likeness} from '../hud/crowns';
 import { sky } from '../../sim/wildfire';
 import { assetUrl } from '../assets/base-url';
 import { kingdoms } from '../session/overworld';
@@ -50,6 +53,16 @@ export function showOpening(chapter:number) {
   title.textContent = mission.title;
   const footer = document.createElement('footer');
   footer.textContent = mission.goal;
+  const war=campaign?.world.council?.war;
+  if(war&&campaign) {
+    const boss=captain(campaign.world);
+    const seal=document.createElement('aside');
+    seal.className='captain-seal';
+    likeness(seal,chapter);
+    seal.append(boss.name+' · '+boss.power+' R'+war.next);
+    film.append(seal);
+    if(war.required) footer.textContent+=' Breach '+war.required+' enemy fort'+(war.required>1?'s':'')+' via Siege camp.';
+  }
   const skip = document.createElement('button');
   skip.textContent = 'Skip intro  ›';
   const end = ()=>{
