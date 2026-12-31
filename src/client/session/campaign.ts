@@ -1,3 +1,4 @@
+import {succession} from '../../sim/dynasty';
 import {network} from '../../sim/intrigue';
 import {convene} from '../../sim/council';
 import { newField } from '../../sim/wildfire';
@@ -102,7 +103,7 @@ export function readCampaign():Campaign|null {
     if(!data.start.council) data.start={...data.start,council:convene(data.chapter)};
     for(const key of ['start','world'] as const) {
       const w=data[key],c=w.council!;
-      if(!c.network) data[key]={...w,council:{...c,network:{...network(data.chapter),due:w.turn.round+3}}};
+      if(!c.network || !c.dynasty) data[key]={...w,council:{...c,network:c.network??{...network(data.chapter),due:w.turn.round+3},dynasty:c.dynasty??succession(data.chapter,undefined,w.turn.round)}};
     }
     data.legacy ??= freshLegacy();
     data.openingLegacy ??= freshLegacy();

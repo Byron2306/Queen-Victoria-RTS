@@ -1,3 +1,4 @@
+import {resolveSuccession} from '../../sim/dynasty';
 import {nightfall,web} from '../../sim/intrigue';
 import {openCourt} from '../hud/audience';
 import {audience,seal} from '../../sim/council';
@@ -1188,6 +1189,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           bars.lineStyle(2,0xff633d,1).strokeCircle(sprite.x+12,sprite.y-12,7);
           bars.fillStyle(0xffce87,1).fillCircle(sprite.x+12,sprite.y-12,3);
         }
+        if(id.startsWith('isolde-rebel-') && isTileObserved(world,'victoria',unit.position)) {
+          bars.lineStyle(3,0xe52a50,1).strokeEllipse(sprite.x,sprite.y,36,16);
+          bars.lineStyle(1,0xffdf92,1).strokeEllipse(sprite.x,sprite.y,32,12);
+        }
         if(service(world,id).warned || service(world,id).stand) {
           const color=service(world,id).warned?0xff482c:0xffdb60;
           bars.lineStyle(3,color,1).strokeEllipse(sprite.x,sprite.y,34,14);
@@ -1298,7 +1303,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         this.courtButton ??= self.add.text(0,0,'',style).setDepth(190001).setOrigin(.5,0).setInteractive().on('pointerdown',()=>click(()=>this.summonCourt()));
         const supplyAlert=Object.keys(world.supply.exposureRoundsByUnit).some(id=>world.units[id]?.faction==='victoria' && world.supply.exposureRoundsByUnit[id]!>0);
         const danger=world.council && !web(world.council).ending;
-        this.courtButton.setText(danger?'Court · '+Math.max(1,web(world.council!).due-world.turn.round+1)+' left':world.council?.plot?'Court · Plot':audience(world)?'Court · ✦':'Court')
+        const dynasty=world.council?.dynasty;
+        this.courtButton.setText(dynasty?.rebels?'Court · Revolt':dynasty&&!dynasty.settled&&world.turn.round>=dynasty.due-1?'Court · Vote':danger?'Court · '+Math.max(1,web(world.council!).due-world.turn.round+1)+' left':world.council?.plot?'Court · Plot':audience(world)?'Court · ✦':'Court')
           .setPosition(width-(supplyAlert?276:80),board.y+5).setVisible(active && !!world.council && (!supplyAlert || width>=600));
         this.missionButton ??= self.add.text(0,0,'',style).setDepth(190001).setOrigin(.5,0).setInteractive().on('pointerdown',()=>click(()=>{
           if (!campaign) return;
@@ -1575,7 +1581,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const previous=this.company;
       const victory=campaign?wonChapter(campaign.chapter,after):after.match.victor==='victoria';
       const winner=victory?'victoria':after.match.victor;
-      const dusk=nightfall(after,before.turn.round,victory);
+      const dusk=resolveSuccession(nightfall(after,before.turn.round,victory),before.turn.round,victory);
       after=settleSpirit(before,dusk===after?after:refreshAllIntelligence(dusk),victory);
       if (winner) this.controller.playback.celebrate(after,winner);
       this.company=chronicle(this.company,before,after,place,self.controller.playback.casualties,victory);
@@ -1629,6 +1635,12 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         const n=web(after.council);
         if(n.silenced && !web(before.council).silenced) homecoming.unshift(n.ending!);
         if(!n.ending && !victory) homecoming.unshift('Court · Whispers · Protect '+n.target+' by round '+n.due);
+        const d=after.council.dynasty;
+        if(d && !victory) {
+          if(d.rebels) homecoming.unshift('Isolde rises · Hunt the red rings or offer amnesty in Court → Dynasty');
+          else if(d.settled && !before.council.dynasty?.settled) homecoming.unshift(d.settled);
+          else if(!d.settled && after.turn.round>=d.due-2) homecoming.unshift('Court → Dynasty · '+(d.heir?'Vote at dusk, round ':'Name an heir by round ')+d.due);
+        }
       }
       report.unshift(...homecoming);
       for (const u of Object.values(before.units)) {

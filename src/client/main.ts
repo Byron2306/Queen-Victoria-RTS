@@ -127,6 +127,7 @@ campaignButton.onclick = () => {
   showGuide({title:'Royal campaign · '+(chapter+1)+' / 3',lines:[
     mission.title+' · '+mission.rival,
     mission.goal+' Defeating the Shadow King always wins.',
+    'Court → Dynasty · One diplomatic act per round. Name an heir and beat Isolde by round six to avoid rebellion.',
     'Court → Whispers · Protect your adviser by round four. Each round allows one secret operation and public business.',
     'Tap either portrait during battle to replay dialogue.',
     'HP refills between battles. Untreated wounds, friendships, specialisations, rank, reserves and Victoria’s XP carry over. Start with 10 Crown.',

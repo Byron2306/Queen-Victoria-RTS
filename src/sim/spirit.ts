@@ -40,7 +40,8 @@ export function settleSpirit(before:WorldState,w:WorldState,victory=false):World
     const rescued=(s.rescues??0)>(prior.rescues??0);
     const kill=(military[id]?.kills??0)>(before.military[id]?.kills??before.brotherhood?.down[id]?.military.kills??0);
     const stood=s.held && !prior.held;
-    const support=(w.council?.network?.pact==='Mere'?3:0)+(favour(w.council)==='Mere'?5:0)-(w.council?.plot==='Mere'?5:0);
+    const d=w.council?.dynasty;
+    const support=(d?.spouse==='Green March'?3:0)+(d?.treaty==='Green March'?6:0)+(d?.heir==='Brother'?2:0)+(w.council?.network?.pact==='Mere'?3:0)+(favour(w.council)==='Mere'?5:0)-(w.council?.plot==='Mere'?5:0);
     const delta=support+(victory?15:0)+(royal?4:0)+(near?5:0)+(s.gear==='bell'?4:0)
       +(kill?10:0)+(rescued?14:0)+(saved?10:0)+(stood?8:0)
       -(s.wound&&!prior.wound?15:0)-(cut?12:0)-(s.trauma?4:0)-(guilt?5:0)

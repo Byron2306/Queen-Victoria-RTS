@@ -61,10 +61,11 @@ export function companyDamage(w:WorldState,a:string,b:string,damage:number) {
   if(!w.brotherhood) return damage;
   const x=service(w,a),y=service(w,b);
   const resolve=(x.morale??65)>=85?2:(x.morale??65)<30?-2:0;
-  const court=w.units[a]?.faction==='victoria'?((favour(w.council)==='Ashford'?2:0)-(w.council?.plot==='Ashford'?2:0)):0;
+  const royal=w.council?.dynasty;
+  const court=w.units[a]?.faction==='victoria'?((royal?.treaty==='Fjords'?2:0)+(favour(w.council)==='Ashford'?2:0)-(w.council?.plot==='Ashford'?2:0)):0;
   const attack=court+resolve+(x.gear==='spurs'?2:0)+(x.vendetta===b?5:0)-(x.trauma && nearbyBond(w,a)<3?2:0)+(x.path==='vanguard'?3:0)+(nearbyBond(w,a)>=6?2:0)-
     (x.wound==='shoulder'?2:x.wound==='burns'?1:0);
-  const armour=(w.units[b]?.faction==='victoria' && w.council?.network?.pact==='Ashford'?1:0)+(y.gear==='square'?2:y.gear==='clasp'?1:0)+(y.path==='sentinel'?3:0)+(nearbyBond(w,b)>=3?2:0)-
+  const armour=(royal?.spouse==='Fjords' && w.units[b]?.faction==='victoria'?1:0)+(w.units[b]?.faction==='victoria' && w.council?.network?.pact==='Ashford'?1:0)+(y.gear==='square'?2:y.gear==='clasp'?1:0)+(y.path==='sentinel'?3:0)+(nearbyBond(w,b)>=3?2:0)-
     (y.wound==='ribs'?2:y.wound==='burns'?1:0);
   return Math.max(1,damage+attack-armour);
 }

@@ -1,3 +1,4 @@
+import {claims,envoys,realms,claimant,proposals,type Realm,type Edict} from '../../sim/dynasty';
 import {web,trust,letter,names,secrets,operations,pactBenefits} from '../../sim/intrigue';
 import {advisers,audience,houses,ruling,terms,type House,type Seal,type Writ} from '../../sim/council';
 import type {WorldState} from '../../sim/types';
@@ -25,7 +26,10 @@ export function openCourt(read:()=>WorldState,commit:(action:Seal)=>string,queue
     const i=houses.indexOf(h);
     icon.style.backgroundPosition=(i%2)*100+'% '+Math.floor(i/2)*100+'%';
   };
-  let tab:'Petitions'|'Whispers'|'Houses'|'Chronicle'='Petitions';
+  let tab:'Petitions'|'Whispers'|'Dynasty'|'Houses'|'Chronicle'='Petitions';
+  let edict:Edict|undefined;
+  let realm:Realm=read().council!.dynasty?.embassy??'Fjords';
+  let view:'Embassy'|'Succession'=read().council!.dynasty?.rebels?'Succession':'Embassy';
   let selected:House=read().council!.plot??'Ashford';
   let pending:Writ|undefined;
   let notice='';
@@ -47,26 +51,85 @@ export function openCourt(read:()=>WorldState,commit:(action:Seal)=>string,queue
     const w=read(),c=w.council!,p=audience(w),n=web(c);
     panel.replaceChildren();
     const header=add(panel,'header');
-    header.style.backgroundImage='linear-gradient(90deg,#120c19e8,#230e1777 58%,#180f1c33),url("'+assetUrl(tab==='Whispers'?'assets/ui/velvet.webp':'assets/ui/chamber.webp')+'")';
+    header.style.backgroundImage='linear-gradient(90deg,#120c19e8,#230e1777 58%,#180f1c33),url("'+assetUrl(tab==='Dynasty'?'assets/ui/dynasty.webp':tab==='Whispers'?'assets/ui/velvet.webp':'assets/ui/chamber.webp')+'")';
     button(header,'Close',()=>panel.close(),'dismiss');
     add(header,'small','ROUND '+w.turn.round+'    ◆    '+w.economy.crownPower.victoria+' CROWN');
-    add(header,'h2',tab==='Whispers'?'The Velvet Dagger':'The Royal Court');
+    add(header,'h2',tab==='Dynasty'?'A Crown Divided':tab==='Whispers'?'The Velvet Dagger':'The Royal Court');
     const nav=add(panel,'nav');
-    for(const name of ['Petitions','Whispers','Houses','Chronicle'] as const) {
-      const b=button(nav,name,()=>{tab=name;pending=undefined;notice='';render();});
+    for(const name of ['Petitions','Whispers','Dynasty','Houses','Chronicle'] as const) {
+      const b=button(nav,name,()=>{tab=name;edict=undefined;pending=undefined;notice='';render();});
       b.setAttribute('aria-pressed',String(name===tab));
       if(name==='Whispers' && !n.ending) b.className='urgent-letter';
     }
     const body=add(panel,'section','','court-body');
     if(notice) add(body,'p',notice,'court-notice').setAttribute('role','status');
-    if(c.plot && tab!=='Whispers') add(body,'p','Conspiracy · '+c.plot+' · '+advisers[c.plot][4],'court-danger');
+    if(c.plot && tab!=='Whispers' && tab!=='Dynasty') add(body,'p','Conspiracy · '+c.plot+' · '+advisers[c.plot][4],'court-danger');
     const waiting=houses.filter(h=>c.loyalty[h]<=25 && h!==c.plot);
-    if(waiting.length && tab!=='Whispers') add(body,'small','Plotting next · '+waiting.join(', '));
-    if(n.leak) add(body,'p',names[n.leak]+' leaked your routes · Shadow scouts see within four squares this battle.','court-danger');
-    if(n.silenced && tab!=='Whispers') add(body,'p',n.ending!,'court-danger');
-    if(c.favour && c.favour!==n.silenced && tab!=='Whispers') add(body,'p','Sworn · '+c.favour+' · '+advisers[c.favour][3],'court-blessing');
+    if(waiting.length && tab!=='Whispers' && tab!=='Dynasty') add(body,'small','Plotting next · '+waiting.join(', '));
+    if(n.leak && tab!=='Dynasty') add(body,'p',names[n.leak]+' leaked your routes · Shadow scouts see within four squares this battle.','court-danger');
+    if(n.silenced && tab!=='Whispers' && tab!=='Dynasty') add(body,'p',n.ending!,'court-danger');
+    if(c.favour && c.favour!==n.silenced && tab!=='Whispers' && tab!=='Dynasty') add(body,'p','Sworn · '+c.favour+' · '+advisers[c.favour][3],'court-blessing');
     if(queued && tab!=='Chronicle') add(body,'p','Commit or undo queued orders before sealing a decision.','court-danger');
-    if(tab==='Whispers') {
+    if(tab==='Dynasty' && c.dynasty) {
+      const d=c.dynasty,score=claims(c);
+      const menu=add(body,'div','','royal-menu');
+      for(const side of ['Embassy','Succession'] as const) {
+        const b=button(menu,side,()=>{view=side;edict=undefined;notice='';render();});
+        b.setAttribute('aria-pressed',String(view===side));
+      }
+      const status=d.settled??(d.rebels?'Rebellion':(d.heir?claimant(d,d.heir):'No heir')+' · Vote R'+d.due);
+      add(menu,'small',status+' · '+score.royal+' vs '+score.rival,d.rebels||(!d.settled&&score.royal<=score.rival)?'court-danger':'');
+      const cameo=(host:HTMLElement,i:number)=>{
+        const icon=add(host,'i','','envoy');
+        icon.style.backgroundImage='url("'+assetUrl('assets/ui/envoys.webp')+'")';
+        icon.style.backgroundPosition=(i%2)*100+'% '+Math.floor(i/2)*100+'%';
+      };
+      if(view==='Embassy') {
+        const cards=add(body,'div','','envoys');
+        realms.forEach((r,i)=>{
+          const b=button(cards,'',()=>{realm=r;edict=undefined;notice='';render();});
+          b.setAttribute('aria-pressed',String(realm===r));
+          cameo(b,i);
+          const label=add(b,'span');
+          add(label,'b',r);
+          add(label,'small',envoys[r].name);
+          add(label,'small',d.relations[r]+' / 100'+(d.spouse===r?' · Wed':'')+(d.treaty===r?' · Ally':''));
+        });
+        const e=envoys[realm];
+        add(body,'p','“'+e.line+'”','quote');
+        add(body,'b',e.offer+'   ◆   '+e.vow);
+        add(body,'small',(d.treaty?'Treaty with '+d.treaty:'Treaty needs 35 relations')+' · '+(d.spouse?'Married to '+envoys[d.spouse].name:'Marriage needs a treaty and 65 relations')+' · Treaty with a sworn '+e.patron+' gives +5 support.');
+      } else {
+        const row=add(body,'div','','court-review');
+        cameo(row,3);
+        const bio=add(row,'div');
+        add(bio,'h3','Duchess Isolde');
+        add(bio,'p','“Your brother has a birthright. I have the keys to the granaries.”','quote');
+        add(bio,'small',d.rebels?'Defeat the red-ringed rebels or pay for peace. '+d.rebels.length+' remain.':
+          d.settled?'The ruling stands for this battle.':'Name an heir and lead at dusk on round '+d.due+'. A tie, defeat or vacant throne brings rebels. Naming Isolde guarantees peace.');
+        add(body,'p','Royal support '+score.royal+' · Isolde '+score.rival+' · '+(d.heir?'Heir — '+claimant(d,d.heir):'No heir named'));
+        add(body,'small','Each loyal house (70+) adds 5 support. Each hostile house (25 or less) gives Isolde 10. A plot and a silenced adviser each give her 8.');
+      }
+      const offers=proposals(w).filter(({action:a})=>'realm' in a?view==='Embassy'&&a.realm===realm:view==='Succession');
+      const current=offers.find(o=>JSON.stringify(o.action)===JSON.stringify(edict));
+      if(current) {
+        const box=add(body,'article');
+        add(box,'b',current.label+' · '+current.price+' Crown');
+        add(box,'p',current.effect);
+        button(box,'Seal & save',()=>{edict=undefined;decide(current.action);},'seal');
+        button(box,'Cancel',()=>{edict=undefined;render();});
+      } else if(offers.length) {
+        const used=d.used===w.turn.round;
+        if(used) add(body,'small','Diplomacy resumes next round.','court-blessing');
+        const choices=add(body,'div','','royal-actions');
+        for(const o of offers) {
+          const b=button(choices,o.label+(o.price?' · '+o.price+' Crown':''),()=>{edict=o.action;render();});
+          b.disabled=queued||used||o.price>w.economy.crownPower.victoria;
+          b.title=o.effect;
+        }
+        if(!used) add(body,'small','One act per round · Review before sealing.');
+      }
+    } else if(tab==='Whispers') {
       const [title,text]=letter(c);
       const caseFile=add(body,'div','','case-file');
       const dossier=add(caseFile,'section');
@@ -173,6 +236,7 @@ export function openCourt(read:()=>WorldState,commit:(action:Seal)=>string,queue
       }
     }
     panel.scrollTop=0;
+    if(edict) panel.querySelector('article')?.scrollIntoView({block:'nearest'});
   }
   render();
   panel.onclose=()=>panel.remove();

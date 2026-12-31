@@ -1,3 +1,4 @@
+import {decree,succession,type Dynasty,type Edict} from './dynasty';
 import {intrigue,network,rememberVote,recall,web,type Move,type Network} from './intrigue';
 import type {WorldState} from './types';
 
@@ -15,12 +16,12 @@ export interface Writ {
 interface Petition {id:string; title:string; text:string; choices:Writ[]}
 interface Decision {chapter:number; round:number; title:string; ruling:string; outcome:string}
 export interface Council {
-  network?:Network;
+  dynasty?:Dynasty; network?:Network;
   chapter:number; loyalty:Record<House,number>; history:Decision[];
   resolved:string[]; next:number; plot?:House; favour?:House;
 }
 export function convene(chapter:number,prior?:Council):Council {
-  return {chapter,network:network(chapter,prior?.network),loyalty:prior?.loyalty??{Ashford:50,Vale:50,Mere:50,Vesper:50},
+  return {chapter,dynasty:succession(chapter,prior?.dynasty),network:network(chapter,prior?.network),loyalty:prior?.loyalty??{Ashford:50,Vale:50,Mere:50,Vesper:50},
     history:prior?.history??[],resolved:[],next:1,...(prior?.plot?{plot:prior.plot}:{})};
 }
 const petition=(id:string,title:string,text:string,...choices:Writ[]):Petition=>({id,title,text,choices});
@@ -89,10 +90,11 @@ export function terms(choice:Writ,enemyFunds:number) {
   return [[choice.crown,'Crown'],[choice.spirit,'troop morale'],[Math.max(-enemyFunds,choice.enemy??0),'Shadow Crown']]
     .filter(([v])=>v).map(([v,label])=>signed(Number(v))+' '+label).join(' · ');
 }
-export type Seal=Move|{petition:string;house:House}|{invoke:House};
+export type Seal=Edict|Move|{petition:string;house:House}|{invoke:House};
 export function seal(w:WorldState,action:Seal):WorldState|null {
   const c=w.council;
   if(!c || w.turn.phase!=='victoria_command' || w.match.status!=='active') return null;
+  if('edict' in action) return decree(w,action);
   if('scheme' in action) return intrigue(w,action);
   const stamp={round:w.turn.round,chapter:c.chapter};
   if('invoke' in action) {
