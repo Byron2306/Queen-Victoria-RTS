@@ -1,3 +1,4 @@
+import { peak } from './terrain';
 import {
   tileId,
   type BoardTile,
@@ -91,7 +92,7 @@ export function queueBanner(
   order: BannerOrder,
 ): BannerResult {
   const topology = topologyForWorld(world);
-  if (!topology.isPlayableCell(order.cell.x, order.cell.y)) {
+  if (peak(world,order.cell) || !topology.isPlayableCell(order.cell.x, order.cell.y)) {
     return { state: world, accepted: false };
   }
 

@@ -1,3 +1,4 @@
+import { terrainAt } from './terrain';
 import type { TacticalOrder } from './orders';
 import type {
   AICommanderState, Faction, SimCommand, SimEvent, StrategicCommitment, StrategicIntention,
@@ -318,7 +319,7 @@ function objectivePosition(world:WorldState,faction:Faction,commitment:Strategic
 function bestProgressMove(world:WorldState,faction:Faction,objective:Coord,used:ReadonlySet<string>):Extract<SimCommand,{type:'move'}>|null {
   const informed=refreshFactionIntelligence(world,faction);
   const planning=createFactionPlanningWorld(informed,faction);
-  type Candidate={unitId:string;to:Coord;after:number;before:number};
+  type Candidate={unitId:string;to:Coord;after:number;before:number;advantage:number};
   const candidates:Candidate[]=[];
   const playableCells=topologyForWorld(planning).allPlayableCells();
   for(const unitId of Object.keys(planning.units).sort()){
@@ -332,10 +333,13 @@ function bestProgressMove(world:WorldState,faction:Faction,objective:Coord,used:
       if(!validateMoveGeometry(planning,unit,to).legal) continue;
       const after=distance(to,objective);
       if(after>=before) continue;
-      candidates.push({unitId,to,after,before});
+      const ground=terrainAt(planning,to);
+      const advantage=ground==='hill' && ['bishop','rook','queen'].includes(unit.kind) ? 3 :
+        ground==='forest' ? 2 : ground==='road' && unit.kind==='pawn' ? 1 : 0;
+      candidates.push({unitId,to,after,before,advantage});
     }
   }
-  candidates.sort((a,b)=>a.after-b.after||(b.before-b.after)-(a.before-a.after)||a.to.y-b.to.y||a.to.x-b.to.x||a.unitId.localeCompare(b.unitId));
+  candidates.sort((a,b)=>a.after-b.after||b.advantage-a.advantage||(b.before-b.after)-(a.before-a.after)||a.to.y-b.to.y||a.to.x-b.to.x||a.unitId.localeCompare(b.unitId));
   const best=candidates[0];
   return best?{type:'move',sequence:0,issuedTick:informed.tick,unitId:best.unitId,to:best.to}:null;
 }

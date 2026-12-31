@@ -1,3 +1,4 @@
+import { peak } from './terrain';
 import { combatStateFor } from './combat';
 import { createInitialMatchState } from './sovereign';
 import { createInitialTerritoryState } from './nodes';
@@ -85,7 +86,7 @@ export function placeUnit(world: WorldState, unit: UnitState): WorldState {
   const topology = topologyForWorld(world);
   const requiresMaskedPlacement = topology.id === 'triptych-v2';
   if (
-    !isInWorldBounds(world, unit.position)
+    peak(world,unit.position) || !isInWorldBounds(world, unit.position)
     || (
       requiresMaskedPlacement
       && !topology.isPlayableCell(unit.position.x, unit.position.y)

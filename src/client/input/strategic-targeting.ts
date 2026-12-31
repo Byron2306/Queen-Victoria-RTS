@@ -1,3 +1,4 @@
+import { peak } from '../../sim/terrain';
 import { canBuildFortification } from '../../sim/fortifications';
 import { getBannerAt } from '../../sim/polarity';
 import {
@@ -23,6 +24,7 @@ function isLegalStrategicTarget(
   mode: StrategicTargetMode,
   cell: Coord,
 ): boolean {
+  if (peak(world,cell)) return false;
   if (mode === 'deploy_banner') {
     return (
       getTileFactionControl(world, cell) === faction &&

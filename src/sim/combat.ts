@@ -1,3 +1,4 @@
+import { coveredDamage, clearShot } from './terrain';
 import { evaluatePositionalAttack } from './position';
 import { effectiveAttackRange, effectiveCooldownReload, incomingHeroDamageBps, outgoingHeroDamageBps } from './abilities';
 import { combatModifiersForRank, militaryRecordFor } from './rank';
@@ -35,7 +36,8 @@ export function canUnitAttackTarget(world: WorldState, attackerId: string, targe
   const targetCombat = world.combat[targetId];
   if (!attacker || !attackerCombat || attackerCombat.health <= 0 || !target || !targetCombat || targetCombat.health <= 0) return false;
   if (attacker.faction === target.faction) return false;
-  return chebyshevDistance(attacker.position, target.position) <= effectiveAttackRange(world, attackerId);
+  return chebyshevDistance(attacker.position, target.position) <= effectiveAttackRange(world, attackerId)
+    && clearShot(world,attacker.position,target.position);
 }
 
 type AttackIntent = Readonly<{ unitId: string; targetId: string; damage: number; positionalTags: readonly string[] }>;
@@ -70,7 +72,7 @@ export function resolveCombatTick(world: WorldState): CombatTickResult {
     const rankedDamage = Math.floor((outgoingDamage * combatModifiersForRank(militaryRecordFor(world, unitId).rank).damageBps) / 10000);
     const heroAdjusted = Math.floor((rankedDamage * incomingHeroDamageBps(world, target.id)) / 10000);
     const damage = Math.max(1, Math.floor((heroAdjusted * combatModifiersForRank(militaryRecordFor(world, target.id).rank).defenseBps) / 10000));
-    intents.push({ unitId, targetId: target.id, damage, positionalTags: [...positional.tags].sort() });
+    intents.push({ unitId, targetId: target.id, damage: coveredDamage(world,attacker,target,damage), positionalTags: [...positional.tags].sort() });
     nextCombat[unitId] = { ...nextState, cooldownTicks: effectiveCooldownReload(world, unitId) };
   }
 

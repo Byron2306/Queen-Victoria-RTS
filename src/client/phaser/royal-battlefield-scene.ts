@@ -1,3 +1,5 @@
+import { terrainAt } from '../../sim/terrain';
+import { survey, benefits } from '../hud/terrain-map';
 import { Duel, weapon } from '../render/duel';
 import { court } from '../hud/court';
 import { scarArt } from '../render/field-scars';
@@ -231,6 +233,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const cell = this.resolvePointerCell(point, layout.projection);
       if (this.mode) {
         if (cell) this.targetAction(cell);
+        return;
+      }
+      if (cell && terrainAt(self.controller.displayWorld,cell)==='mountain') {
+        this.royalGuideInstruction.setText(benefits.mountain);
+        applyBattlefieldHudLayout(this);
         return;
       }
       const fort = cell && getFortificationAt(self.controller.world,cell);
@@ -527,7 +534,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         productionFeedback: this.lastProductionFeedback,
       });
       this.royalGuideHeadline?.setText?.(guidance.headline);
-      this.royalGuideInstruction?.setText?.(guidance.instruction);
+      const unit=self.controller.displayWorld.units[self.selectedUnitId];
+      const ground=unit && terrainAt(self.controller.displayWorld,unit.position);
+      this.royalGuideInstruction?.setText?.((ground ? ground.toUpperCase()+' · ' : '')+guidance.instruction);
       this.royalGuideDetail?.setText?.(guidance.detail);
       applyBattlefieldHudLayout(this);
     }
@@ -844,6 +853,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     private ignoreTap = false;
     private menu: any[] = [];
     private toolButton: any;
+    private terrainButton: any;
     private missionButton: any;
     private objective: Point | null = null;
     private objectivePin: any;
@@ -1088,8 +1098,16 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         this.missionButton.setPosition(width-80,board.y+46).setVisible(active)
           .setText((saveFailed?'Unsaved · ':'')+'Mission '+(campaign.chapter+1)+'/3');
       }
+      this.terrainButton ??= self.add.text(0,0,'Terrain',style).setDepth(190001).setOrigin(.5,0)
+        .setInteractive().on('pointerdown',()=>click(()=>survey(this.controller.world,cell=>{
+          this.centre(cell);
+          this.royalGuideInstruction.setText(benefits[terrainAt(this.controller.world,cell)??'plain']);
+          applyBattlefieldHudLayout(this);
+        })));
+      this.terrainButton.setPosition(width-80,board.y+(campaign?87:46)).setVisible(active && !!world.terrain);
       this.guideButton ??= self.add.text(0,0,'How to play',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
         showGuide({title:'Take the beacons',lines:[
+          ...(world.terrain?['Open Terrain to scout the passes and jump to any square.',...Object.values(benefits)]:[]),
           'Start with 10 Crown. Buy a pawn immediately or save for powers. Tap Crown for income and costs. Tap Speed during turns, or Replay afterwards.',
           'Tap Orders at the top for War council. Preview damage, check visible threats, reorder or remove commands and read the last round.',
           'Friends form after three rounds within two squares. Sworn companions share six watches. Select a soldier to mark their friend in teal. Army lists decorations. Open Parade ground there to preview both armies.',
@@ -1156,7 +1174,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       }
       // Keep the painted button and its interactive label on the same bounds.
       for (const label of [this.toolButton,this.guideButton,this.rosterButton,this.replayButton,
-        this.speedButton,this.missionButton,this.warning]) {
+        this.speedButton,this.missionButton,this.terrainButton,this.warning]) {
         if (!label) continue;
         const plate = label.plate ??= self.add.image(0,0,'court',label===this.missionButton?1:4).setDepth(190000);
         plate.setOrigin(label.originX,label.originY).setPosition(label.x,label.y)

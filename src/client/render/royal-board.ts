@@ -1,3 +1,4 @@
+import { paintRelief } from './relief';
 import type { BattlefieldTopologyAuthority } from '../../sim/battlefield-topology-authority';
 import type { PresentedTile } from '../intelligence/presented-world';
 import { tilePolygon, type BoardProjection, type ScreenPoint } from '../board/projection';
@@ -174,7 +175,8 @@ export class RoyalBoard {
     const scale=Math.min(1.5,2048/(Math.max(width,height)+2*pad));
     const w=Math.ceil((width+2*pad)*scale),h=Math.ceil((height+2*pad)*scale);
     const size=(projection.bottomRight.y-projection.topLeft.y)/topology.width;
-    const key=[width,height,chapter,topology.id,size.toFixed(5),tiles.map(marbleFrame).join('')].join('/');
+    const map=scene.controller?.displayWorld?.terrain;
+    const key=[width,height,chapter,!!map,topology.id,size.toFixed(5),tiles.map(marbleFrame).join('')].join('/');
     const dx=projection.topLeft.x-this.origin.x,dy=projection.topLeft.y-this.origin.y;
     if (this.signature===key && Math.max(Math.abs(dx),Math.abs(dy))<pad-2) {
       this.sprite.setPosition(dx-pad,dy-pad);
@@ -202,6 +204,15 @@ export class RoyalBoard {
       drawSlab(ctx,atlas,slab,chapter);
     }
     compass(ctx,projection,size,topology.width);
+    if (map && scene.textures.exists('relief') && scene.textures.exists('causeway')) {
+      const land=scene.textures.get('relief').getSourceImage();
+      const road=scene.textures.get('causeway').getSourceImage();
+      slabs.forEach(({points},i)=>{
+        if (points[1]!.y < -pad || points[0]!.y>height+pad+size ||
+          points[2]!.x>width+pad || points[0]!.x < -pad) return;
+        paintRelief(ctx,tiles[i]!.cell,points,map,land,road,chapter);
+      });
+    }
     ctx.restore();
     this.texture.refresh();
     this.origin=projection.topLeft;

@@ -1,3 +1,4 @@
+import { terrainAt, peak, clearShot } from './terrain';
 import {
   tileId,
   type TileId,
@@ -45,7 +46,7 @@ function surroundingCells(
     for (let dx = -range; dx <= range; dx += 1) {
       if (dx === 0 && dy === 0) continue;
       const cell = { x: center.x + dx, y: center.y + dy };
-      if (topology.isPlayableCell(cell.x, cell.y)) cells.push(cell);
+      if (topology.isPlayableCell(cell.x, cell.y) && clearShot(world,center,cell)) cells.push(cell);
     }
   }
   return sortedCells(cells);
@@ -61,7 +62,7 @@ function localBeaconCells(
   for (let dy = -range; dy <= range; dy += 1) {
     for (let dx = -range; dx <= range; dx += 1) {
       const cell = { x: center.x + dx, y: center.y + dy };
-      if (topology.isPlayableCell(cell.x, cell.y)) cells.push(cell);
+      if (topology.isPlayableCell(cell.x, cell.y) && clearShot(world,center,cell)) cells.push(cell);
     }
   }
   return sortedCells(cells);
@@ -83,7 +84,7 @@ function rayCells(
       };
       if (!topology.isPlayableCell(cell.x, cell.y)) break;
       cells.push(cell);
-      if (getFortificationAt(world, cell)) break;
+      if (peak(world,cell) || getFortificationAt(world, cell)) break;
     }
   }
   return sortedCells(cells);
@@ -94,9 +95,17 @@ export function visibleCellsForUnit(
   unit: UnitState,
 ): readonly Coord[] {
   const topology = topologyForWorld(world);
+  const range=terrainAt(world,unit.position)==='hill'?4:3;
   switch (unit.kind) {
-    case 'pawn':
-      return surroundingCells(world, unit.position, 1);
+    case 'pawn': {
+      const cells=surroundingCells(world,unit.position,1);
+      const dx=unit.faction==='victoria'?1:-1;
+      const ahead={x:unit.position.x+dx*2,y:unit.position.y};
+      const mid={x:unit.position.x+dx,y:ahead.y};
+      return terrainAt(world,unit.position)==='road' && terrainAt(world,mid)==='road' &&
+        terrainAt(world,ahead)==='road' && !world.occupancy[tileId(mid)] && !getFortificationAt(world,mid)
+        ? sortedCells([...cells,ahead]) : cells;
+    }
     case 'knight': {
       const offsets = [
         { x: -2, y: -1 }, { x: -2, y: 1 },
@@ -109,13 +118,13 @@ export function visibleCellsForUnit(
         .filter(cell => topology.isPlayableCell(cell.x, cell.y)));
     }
     case 'rook':
-      return rayCells(world, unit.position, ORTHOGONAL_DIRECTIONS, 3);
+      return rayCells(world, unit.position, ORTHOGONAL_DIRECTIONS, range);
     case 'bishop':
-      return rayCells(world, unit.position, DIAGONAL_DIRECTIONS, 3);
+      return rayCells(world, unit.position, DIAGONAL_DIRECTIONS, range);
     case 'queen':
       return sortedCells([
-        ...rayCells(world, unit.position, ORTHOGONAL_DIRECTIONS, 3),
-        ...rayCells(world, unit.position, DIAGONAL_DIRECTIONS, 3),
+        ...rayCells(world, unit.position, ORTHOGONAL_DIRECTIONS, range),
+        ...rayCells(world, unit.position, DIAGONAL_DIRECTIONS, range),
       ]);
     case 'king':
       return surroundingCells(world, unit.position, 2);

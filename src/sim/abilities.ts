@@ -1,3 +1,4 @@
+import { terrainAt } from './terrain';
 import type { CombatProfile, Faction, HeroAbilityCommand, HeroAbilityId, HeroLevel, SimEvent, WorldState } from './types';
 import { UNIT_COMBAT_PROFILES } from './combat';
 import { HERO_ABILITY_IDS } from './hero';
@@ -154,7 +155,8 @@ export function incomingHeroDamageBps(world:WorldState,defenderId:string):number
 export function effectiveAttackRange(world:WorldState,attackerId:string):number {
   const unit=world.units[attackerId];
   if (!unit) return 0;
-  const base=UNIT_COMBAT_PROFILES[unit.kind].range;
+  const high=terrainAt(world,unit.position)==='hill' && ['queen','bishop','rook'].includes(unit.kind);
+  const base=UNIT_COMBAT_PROFILES[unit.kind].range+(high?1:0);
   const active=activeHeroUnit(world,unit.faction);
   if (active?.ability==='sovereign_line' && attackerId!==active.heroId && isUnitAlignedWithHero(world,unit.faction,attackerId,5)) return base+1;
   return base;

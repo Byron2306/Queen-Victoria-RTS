@@ -1,3 +1,4 @@
+import { coveredDamage } from './terrain';
 import { interpretHeroCombat } from './hero';
 import { applyKillRewards } from './economy';
 import { resolveAbilityOrder } from './turn-abilities';
@@ -265,7 +266,7 @@ export function rootDamage(
       10000,
   );
   return {
-    damage: Math.max(1, defended),
+    damage: coveredDamage(world,attacker,world.units[targetId]!,Math.max(1, defended)),
     positionalTags: [...positional.tags].sort(),
   };
 }

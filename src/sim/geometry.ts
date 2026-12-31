@@ -1,3 +1,4 @@
+import { terrainAt, peak } from './terrain';
 import type { Coord, UnitState, WorldState } from './types';
 import { coordKey } from './world';
 import { isFortificationBlockingCell } from './fortifications';
@@ -30,7 +31,7 @@ function rayIsClear(world: WorldState, from: Coord, to: Coord): boolean {
   while (x !== to.x || y !== to.y) {
     const cell = { x, y };
     if (
-      !selectedTopologyAllows(world, cell) ||
+      peak(world,cell) || !selectedTopologyAllows(world, cell) ||
       world.occupancy[coordKey(cell)] ||
       isFortificationBlockingCell(world, cell)
     ) {
@@ -83,7 +84,7 @@ export function validateMoveGeometry(world: WorldState, unit: UnitState, to: Coo
   const ay = Math.abs(dy);
   if (ax === 0 && ay === 0) return { legal: false, reason: 'illegal_geometry' };
 
-  if (isFortificationBlockingCell(world, to)) {
+  if (peak(world,to) || isFortificationBlockingCell(world, to)) {
     return { legal: false, reason: 'blocked' };
   }
 
@@ -91,6 +92,12 @@ export function validateMoveGeometry(world: WorldState, unit: UnitState, to: Coo
     case 'pawn': {
       const forward = unit.faction === 'victoria' ? 1 : -1;
       if (topologyForWorld(world).id === 'triptych-v2') {
+        if (dx===2*forward && dy===0 && !world.occupancy[coordKey(to)]) {
+          const mid={x:unit.position.x+forward,y:to.y};
+          if ([unit.position,mid,to].every(cell=>terrainAt(world,cell)==='road')) {
+            return rayIsClear(world,unit.position,to) ? {legal:true} : {legal:false,reason:'blocked'};
+          }
+        }
         return dx === forward && dy === 0
           ? { legal: true }
           : { legal: false, reason: 'illegal_geometry' };

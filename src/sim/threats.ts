@@ -1,3 +1,4 @@
+import { peak } from './terrain';
 import type { Coord, Faction, UnitState, WorldState } from './types';
 import { topologyForWorld } from './territory';
 import { coordKey, isInWorldBounds } from './world';
@@ -43,7 +44,7 @@ function sortCoords(cells: Coord[]): readonly Coord[] {
 }
 
 function isThreatCell(world: WorldState, cell: Coord): boolean {
-  if (!isInWorldBounds(world, cell)) return false;
+  if (peak(world,cell) || !isInWorldBounds(world, cell)) return false;
   const topology = topologyForWorld(world);
   return topology.id === 'triptych-v1' || topology.isPlayableCell(cell.x, cell.y);
 }

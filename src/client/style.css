@@ -334,3 +334,14 @@ body > .weather:is(.storm,.mist,.torchlight) {
   .parade section { grid-template-columns:repeat(3,1fr); }
   .parade figure span { width:min(24vw,12dvh); }
 }
+
+.survey { width:min(88vw,780px); }
+.survey section { display:flex; align-items:center; gap:16px; }
+.survey canvas { width:min(40vw,64dvh,380px); cursor:crosshair; flex:none; }
+.survey p { display:flex; align-items:center; gap:10px; line-height:1.2; }
+.survey span { width:46px; height:46px; flex:none; border-bottom:3px solid; background-repeat:no-repeat; }
+@media(max-height:480px) {
+  .survey { font-size:13px; padding:10px 15px; max-height:86dvh; }
+  .survey p { margin:5px 0; }
+  .survey span { width:37px; height:37px; }
+}

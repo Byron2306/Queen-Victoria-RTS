@@ -1,0 +1,92 @@
+import type { Coord, UnitState, WorldState } from './types';
+
+export type Terrain = 'forest'|'hill'|'mountain'|'road';
+export type Landscape = Readonly<Record<string,Terrain>>;
+export const terrainAt = (world:WorldState,cell:Coord) => world.terrain?.[cell.x+','+cell.y];
+export const peak = (world:WorldState,cell:Coord) => terrainAt(world,cell)==='mountain';
+
+// Half maps, rotated through 180 degrees for the other army. Rows in
+// the outer arm run across x=12..19, the main theatre across x=0..15.
+const fields = [
+  {
+    arm:['F......F','F......H','.H.R....','..FR..FF','M..R...M','MM.R..F.','.H.R..H.','FF.R....','...R..MM','.F.R..H.','...R....'],
+    front:[
+      'FF.H.F..FM..F..R',
+      'F..H..F..M.H...R',
+      '...R....H...FF.R',
+      '..FR.H..RRR....R',
+      '...RRRRRR.RRR..R',
+      '....F...H..H....',
+      '...H..F.FF...H..',
+      '.F......F.M..FF.',
+      'FF...H...MM.H...',
+      '...F...HH...F..F',
+    ],
+  },
+  {
+    arm:['.H....FF','......F.','..FRRR..','MM...R.H','.MM..R..','..H..R.F','F.RRRR.F','..R..H..','M.R.F..M','H.R....H','..R..F..'],
+    front:[
+      'H.FF..H..MRRRRR.',
+      '..H......MR..FM.',
+      '.F..F...H.R...M.',
+      '...H....F.R..H..',
+      '..RRRRRRRRRRR...',
+      '....H...M.F..RRR',
+      'FF...H..M...F...',
+      '.F..H......H.M..',
+      '...F...H.FF..M..',
+      'H....F..H...FF.H',
+    ],
+  },
+  {
+    arm:['M......M','..H...H.','F..R..FF','F..R.H..','.M.R..M.','.M.R..M.','...R....','H..RRR.H','FF...R.F','...H.R..','..H..R..'],
+    front:[
+      'F.F..H..M..HRRRR',
+      '..HH....M..FRH..',
+      'F....F..H.F.RM..',
+      '..H..F...FF.RM..',
+      '....H...RRRRR..H',
+      '..RRRRRRR.H..F..',
+      'F....H..H..M...F',
+      'FF.....F..MM.H..',
+      '....H...F..H.F..',
+      'H.F.....M....F.H',
+    ],
+  },
+] as const;
+
+export function landscape(chapter:number):Landscape {
+  const map:Record<string,Terrain>={};
+  const symbols:Record<string,Terrain>={F:'forest',H:'hill',M:'mountain',R:'road'};
+  const field=fields[chapter]!;
+  function paint(rows:readonly string[],left:number,top:number) {
+    rows.forEach((row,j)=>[...row].forEach((mark,i)=>{
+      const kind=symbols[mark];
+      if (!kind) return;
+      const x=left+i,y=top+j;
+      map[x+','+y]=map[(31-x)+','+(31-y)]=kind;
+    }));
+  }
+  paint(field.arm,12,0);
+  paint(field.front,0,11);
+  return map;
+}
+
+// Sample the centre line using integer weights. Reversing a shot visits
+// the same squares, including exact half-cell ties.
+export function clearShot(world:WorldState,a:Coord,b:Coord) {
+  if (!world.terrain) return true;
+  const n=Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
+  for (let i=1;i<n;i++) {
+    const x=Math.round((a.x*(n-i)+b.x*i)/n);
+    const y=Math.round((a.y*(n-i)+b.y*i)/n);
+    if (peak(world,{x,y})) return false;
+  }
+  return true;
+}
+
+export function coveredDamage(world:WorldState,attacker:UnitState,target:UnitState,damage:number) {
+  const distance=Math.max(Math.abs(attacker.position.x-target.position.x),Math.abs(attacker.position.y-target.position.y));
+  return distance>1 && terrainAt(world,target.position)==='forest'
+    ? Math.max(1,Math.floor(damage*.75)) : damage;
+}

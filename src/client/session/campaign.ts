@@ -1,3 +1,4 @@
+import { landscape } from '../../sim/terrain';
 import { freshLegacy, nextField, type Legacy } from './legacy';
 import { muster, type Company } from './company';
 import { fortifyChapter } from './battlefields';
@@ -59,7 +60,7 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
       heroes:{...fresh.heroes,victoria:{...fresh.heroes.victoria,level:hero.level,xp:hero.xp}},
     });
   }
-  world = fortifyChapter(world,chapter);
+  world = fortifyChapter({...world,terrain:landscape(chapter)},chapter);
   world = refreshAllIntelligence({...world,ai:{...world.ai,obsidian:{...world.ai.obsidian,profile:scenario.rival}}});
   const company=muster(world,priorCompany);
   const legacy=nextField(history);

@@ -1,3 +1,4 @@
+import { terrainAt } from '../../sim/terrain';
 import { createPresentedWorld, createPresentedWorldState } from '../intelligence/presented-world';
 import { member } from '../session/company';
 import { cameo } from '../render/company-lines';
@@ -27,7 +28,7 @@ export function orderTitle(world:WorldState,o:TacticalOrder) {
   const target='targetUnitId' in o ? world.units[o.targetUnitId] : undefined;
   const cell='cell' in o?o.cell:o.kind==='move'?o.destination:
     'fortificationId' in o?fortificationsFor(world)[o.fortificationId]?.cell:target?.position;
-  return [actor,action.replaceAll('_',' '),target?.kind,cell&&square(cell)].filter(Boolean).join(' · ');
+  return [actor,action.replaceAll('_',' '),target?.kind,cell&&square(cell),cell&&terrainAt(world,cell)].filter(Boolean).join(' · ');
 }
 
 // Resolve only the player's visible position. Never plan a Shadow turn or

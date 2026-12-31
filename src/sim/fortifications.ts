@@ -1,3 +1,4 @@
+import { peak } from './terrain';
 import { tileId } from './board-topology';
 import { strategicAbilityModifiers } from './strategic-ability-hooks';
 import {
@@ -63,7 +64,7 @@ export function canBuildFortification(
   cell: Coord,
 ): FortificationDecision {
   const topology = topologyForWorld(world);
-  if (!topology.isPlayableCell(cell.x, cell.y)) {
+  if (peak(world,cell) || !topology.isPlayableCell(cell.x, cell.y)) {
     return { allowed: false, reason: 'off_board' };
   }
 
