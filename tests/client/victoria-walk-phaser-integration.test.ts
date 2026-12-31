@@ -14,14 +14,15 @@ describe('animated battlefield', () => {
       load = {
         spritesheet(key:string, url:string, size:unknown) {
           expect(url).toContain(key + '.webp');
-          const span=key==='features'?96:128; expect(size).toEqual({frameWidth:span,frameHeight:span});
+          const span=key==='features'?96:key==='regalia'?112:128;
+          expect(size).toEqual(key==='court'?{frameWidth:512,frameHeight:152}:{frameWidth:span,frameHeight:span});
           sheets.push(key);
         },
         image(_key:string,url:string) { expect(url).not.toContain('victoria-walk'); },
       };
     });
     new Scene().preload();
-    expect(new Set(sheets).size).toBe(13); expect(sheets).toContain('obsidian-knight');
+    expect(new Set(sheets).size).toBe(15); expect(sheets).toEqual(expect.arrayContaining(['court','regalia'])); expect(sheets).toContain('obsidian-knight');
   });
 
   it('keeps a committed walk in progress and ignores double commits until playback ends', () => {

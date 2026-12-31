@@ -15,7 +15,7 @@ class Item {
   setDisplaySize(w:number,h:number){this.displayWidth=w;this.displayHeight=h;return this;}
 }
 
-for(const [width,height] of [[915,360],[915,412],[1638,508],[1600,900]] as const) {
+for(const [width,height] of [[667,375],[740,360],[844,390],[915,360],[915,412],[1638,508],[1600,900]] as const) {
   it(`keeps HUD text and controls separate at ${width}x${height}`,()=>{
     const labels={zoomIn:'+',zoomOut:'−',deployLabel:'RECRUIT',pawnCost:'20',knightCost:'40',bishopCost:'45',rookCost:'60',crown:'CROWN 1200',nodes:'NODES 8/8',command:'ARMY 24/24',royalCommands:'ORDERS 4/4',round:'ROUND 999',phase:'YOUR TURN',pendingOrders:'4 ORDERS QUEUED',victoriaName:'VICTORIA',victoriaHealth:'180/180',enemyName:'SHADOW KING',enemyHealth:'300/300',cancelLast:'UNDO',commitOrders:'COMMIT ORDERS',selectedName:'VICTORIA · QUEEN',selectedHealth:'HP 180/180',turnBanner:'YOUR TURN'};
     const hudText=Object.fromEntries(Object.entries(labels).map(([key,label])=>[key,new Item(label)]));
@@ -83,4 +83,12 @@ it('keeps all four recruitment touch zones inside the footer after creation and 
  }
  scene.scale={width:1638,height:508};applyBattlefieldHudLayout(scene);
  expect(scene.recruitTouchZones[0].x).toBeGreaterThan(1300);
+});
+
+it('gives short landscape phones more space while keeping power icons clear of the order buttons',()=>{
+  const L=battlefieldHudLayout(915,412);
+  expect(L.field.board.height).toBe(252);
+  expect(L.ability.x+L.ability.width).toBeLessThan(L.undo.x);
+  expect(L.ability.width/4).toBeGreaterThanOrEqual(40);
+  expect(L.commit.y+L.commit.height).toBeLessThan(412);
 });

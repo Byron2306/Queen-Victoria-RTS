@@ -18,7 +18,9 @@ describe('Triptych live camera layout runtime', () => {
     expect(layout.boardRender.width).toBeCloseTo(2400);
     expect(layout.boardRender.height).toBeCloseTo(1350);
     expect(layout.boardRender.x).toBeCloseTo(-400);
-    expect(layout.boardRender.y).toBeCloseTo(-252);
+    expect(layout.board.height).toBe(680);
+    expect(layout.boardRender.y+layout.boardRender.height/2)
+      .toBeCloseTo(layout.board.y+layout.board.height/2);
   });
 
   it('moves and zooms the battlefield while leaving the HUD rectangle anchored', () => {

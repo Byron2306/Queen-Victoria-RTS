@@ -64,7 +64,8 @@ body {
   max-height: 78dvh;
   padding: 16px 20px;
   color: #fff3da;
-  background: linear-gradient(135deg,#321a27,#171321);
+  background: linear-gradient(120deg,#230b17e8,#210f16f5),url('/assets/ui/court.webp') left top / 200% 300%;
+  box-shadow: inset 0 0 0 3px #28120c, inset 0 0 0 4px #aa7c46, 0 8px 32px #0009;
   border: 1px solid #c59250;
   border-radius: 8px;
   font: 15px/1.4 Georgia,serif;
@@ -123,7 +124,7 @@ body:has(.field-guide[open]) { touch-action:pan-y; }
 @keyframes address { 50% { transform:translateY(-2px) rotate(2deg); } }
 .royal-caption {
   pointer-events:none; position:fixed; z-index:100; left:50%;
-  bottom:max(19%,114px); transform:translateX(-50%);
+  bottom:clamp(114px,calc(15dvh + 4px),136px); transform:translateX(-50%);
   display:flex; align-items:center; gap:14px;
   box-sizing:border-box; width:max-content; max-width:min(71vw,650px);
   padding:4px 16px 4px 8px; border:1px solid var(--glow);
@@ -140,6 +141,7 @@ body:has(dialog[open]) > .royal-caption { visibility:hidden; }
 .story-panel .royal-caption { position:static; transform:none; width:100%; max-width:none; }
 .journal button:not(.dismiss) { display:flex; gap:12px; align-items:center; width:98%; text-align:left; }
 .journal .royal-face { width:36px; height:40px; }
+@media (max-height:479px) and (min-width:720px) { body > .royal-caption { bottom:92px; } }
 @media (max-height:480px) {
   body > .royal-caption { max-width:71vw; font-size:14px; gap:9px; }
   body > .royal-caption .royal-face { width:38px; height:43px; }

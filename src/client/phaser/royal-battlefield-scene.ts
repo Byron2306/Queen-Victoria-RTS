@@ -24,7 +24,7 @@ import { STRATEGIC_COMMAND_BUTTONS } from '../input/strategic-controls';
 import { legalStrategicTargets, stageStrategicTarget, type StrategicTargetMode } from '../input/strategic-targeting';
 import { tileCenter } from '../board/projection';
 import { inPromotionZone } from '../../sim/promotion';
-import { applyBattlefieldHudLayout } from '../hud/responsive-layout';
+import { applyBattlefieldHudLayout, hudSideWidth } from '../hud/responsive-layout';
 import { topologyForWorld } from '../../sim/territory';
 import { createBattlefieldSceneClass } from './phaser-scene';
 import { createRoyalBattlefieldGuidance } from './royal-battlefield-guidance';
@@ -472,7 +472,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           hero.abilities[ability]?.cooldownTicksRemaining === 0 &&
           world.turn.phase === 'victoria_command',
         );
-        artwork?.setAlpha?.(available ? 1 : 0.42);
+        artwork?.setAlpha?.(available ? 1 : 0.58);
       });
 
       const deployArt = [
@@ -487,7 +487,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         const available = !recruitCard(world,kind,self.controller.runtime.commands.peekTactical(),
           pawn?.kind === 'pawn' && inPromotionZone(world,pawn.id) ? pawn.id : undefined).reason &&
           world.turn.phase === 'victoria_command';
-        artwork?.setAlpha?.(available ? 1 : 0.35);
+        artwork?.setAlpha?.(available ? 1 : 0.62);
       });
     }
 
@@ -915,14 +915,14 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const queen = hero.heroUnitId && self.unitSprites.get(hero.heroUnitId);
       const {cue,elapsed} = this.controller.playback;
       if (self.scale && bars.fillRect) {
-        const width = Math.min(240, Math.max(140, self.scale.width*.22))-64;
+        const width = hudSideWidth(self.scale.width)-82;
         const thresholds = [0,40,100,180,280];
         const base = thresholds[hero.level-1]!;
         const progress = hero.level === 5 ? 1 : (hero.xp-base)/(thresholds[hero.level]!-base);
         const meter = this.xpMeter ??= self.add.graphics().setDepth(200015);
         meter.clear();
-        meter.fillStyle(0x554054,1).fillRect(54,58,width,3);
-        meter.fillStyle(0xfac365,1).fillRect(54,58,width*progress,3);
+        meter.fillStyle(0x554054,1).fillRect(63,layout.board.y/2+22,width,3);
+        meter.fillStyle(0xfac365,1).fillRect(63,layout.board.y/2+22,width*progress,3);
       }
       const shadows=this.shadows??=self.add.graphics().setDepth(874);
       shadows.clear();
@@ -1049,8 +1049,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if (this.toolSignature === signature) return;
       this.toolSignature = signature;
       const {board} = createResponsiveBattlefieldLayout(width,height);
-      const style = {fontSize:'13px',fontFamily:'Georgia',color:'#ffe2a0',backgroundColor:'#241825',
-        padding:{x:10,y:11}};
+      const style = {fontSize:'13px',fontFamily:'Georgia',fontStyle:'bold',color:'#ffecbe',stroke:'#1c0a06',strokeThickness:2,
+        padding:{x:14,y:9}};
       const click = (fn: () => void) => {
         this.ignoreTap = true;
         fn();
@@ -1154,6 +1154,14 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           this.royalGuideInstruction.setText('Supply · ' + status + ' · ' + (world.supply.exposureRoundsByUnit[selected.id] ?? 0) + ' rounds exposed');
         }));
       }
+      // Keep the painted button and its interactive label on the same bounds.
+      for (const label of [this.toolButton,this.guideButton,this.rosterButton,this.replayButton,
+        this.speedButton,this.missionButton,this.warning]) {
+        if (!label) continue;
+        const plate = label.plate ??= self.add.image(0,0,'court',label===this.missionButton?1:4).setDepth(190000);
+        plate.setOrigin(label.originX,label.originY).setPosition(label.x,label.y)
+          .setDisplaySize(label.width,label.height).setVisible(label.visible);
+      }
       this.menu.forEach(item => item.destroy());
       this.menu = [];
       if (!this.menuOpen) return;
@@ -1171,7 +1179,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           : kind ? self.add.image(x+17,y+row/2,'forts',fortFrame(kind,'victoria'))
           : self.add.image(x+17,y+row/2,'features',mode==='annex_tile' ? 8 : 6);
         icon.setDisplaySize(28,28).setDepth(190003);
-        this.menu.push(button,icon);
+        const plate=self.add.image(x,y,'court',3).setOrigin(0).setDisplaySize(stride-1,row-1).setDepth(190001);
+        this.menu.push(plate,button,icon);
         if (mode === 'ready' && !ready.length) { button.setAlpha(.6); return; }
         button.setInteractive().on('pointerdown', () => click(() => {
           this.menuOpen = false;

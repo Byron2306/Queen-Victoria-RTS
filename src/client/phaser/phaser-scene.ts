@@ -217,75 +217,9 @@ export function createBattlefieldSceneClass<
         scene.load.spritesheet(key,assetUrl('assets/units/living/'+key+'.webp?v=paint2'),{frameWidth:128,frameHeight:128});
       }
 
-      scene.load.image(
-        'hud-top-status',
-        assetUrl('assets/ui/top-status.png'),
-      );
+      scene.load.spritesheet('court',assetUrl('assets/ui/court.webp'),{frameWidth:512,frameHeight:152});
+      scene.load.spritesheet('regalia',assetUrl('assets/ui/regalia.webp'),{frameWidth:112,frameHeight:112});
 
-      scene.load.image(
-        'hud-selected-unit',
-        assetUrl('assets/ui/selected-unit-panel.png'),
-      );
-
-      scene.load.image(
-        'hud-abilities',
-        assetUrl('assets/ui/abilities-frame.png'),
-      );
-
-      scene.load.image(
-        'hud-deploy-units',
-        assetUrl('assets/ui/deploy-units.png'),
-      );
-
-      scene.load.image(
-        'hud-ability-royal-decree',
-        assetUrl('assets/ui/ability-royal-decree.png'),
-      );
-
-      scene.load.image(
-        'hud-ability-hold-the-crown',
-        assetUrl('assets/ui/ability-hold-the-crown.png'),
-      );
-
-      scene.load.image(
-        'hud-ability-sovereign-line',
-        assetUrl('assets/ui/ability-sovereign-line.png'),
-      );
-
-      scene.load.image(
-        'hud-ability-imperial-gambit',
-        assetUrl('assets/ui/ability-imperial-gambit.png'),
-      );
-
-      scene.load.image(
-        'hud-deploy-pawn',
-        assetUrl('assets/ui/deploy-pawn.png'),
-      );
-
-      scene.load.image(
-        'hud-deploy-knight',
-        assetUrl('assets/ui/deploy-knight.png'),
-      );
-
-      scene.load.image(
-        'hud-deploy-bishop',
-        assetUrl('assets/ui/deploy-bishop.png'),
-      );
-
-      scene.load.image(
-        'hud-deploy-rook',
-        assetUrl('assets/ui/deploy-rook.png'),
-      );
-
-      scene.load.image(
-        'hud-victoria-status',
-        assetUrl('assets/ui/victoria-status.png'),
-      );
-
-      scene.load.image(
-        'hud-shadow-king-status',
-        assetUrl('assets/ui/shadow-king-status.png'),
-      );
     }
 
     create(): void {
@@ -425,58 +359,15 @@ export function createBattlefieldSceneClass<
           textureKey,
         ) as DisplayObjectLike;
 
-      this.hudRegions = {
-        victoriaStatus:
-          makeArtwork('hud-victoria-status'),
-
-        topStatus:
-          makeArtwork('hud-top-status'),
-
-        enemyStatus:
-          makeArtwork('hud-shadow-king-status'),
-
-        selectedUnit:
-          makeArtwork('hud-selected-unit'),
-
-        abilities:
-          makeArtwork('hud-abilities'),
-
-        deployUnits:
-          makeArtwork('hud-deploy-units'),
-      };
-
       this.hudArtwork = {
-        royalDecree:
-          makeArtwork(
-            'hud-ability-royal-decree',
-          ),
-
-        holdTheCrown:
-          makeArtwork(
-            'hud-ability-hold-the-crown',
-          ),
-
-        sovereignLine:
-          makeArtwork(
-            'hud-ability-sovereign-line',
-          ),
-
-        imperialGambit:
-          makeArtwork(
-            'hud-ability-imperial-gambit',
-          ),
-
-        pawn:
-          makeArtwork('hud-deploy-pawn'),
-
-        knight:
-          makeArtwork('hud-deploy-knight'),
-
-        bishop:
-          makeArtwork('hud-deploy-bishop'),
-
-        rook:
-          makeArtwork('hud-deploy-rook'),
+        royalDecree: scene.add.image(0,0,'regalia',0),
+        holdTheCrown: scene.add.image(0,0,'regalia',1),
+        sovereignLine: scene.add.image(0,0,'regalia',2),
+        imperialGambit: scene.add.image(0,0,'regalia',3),
+        pawn: makeArtwork('victoria-pawn'),
+        knight: makeArtwork('victoria-knight'),
+        bishop: makeArtwork('victoria-bishop'),
+        rook: makeArtwork('victoria-rook'),
       };
 
       for (const artwork of Object.values(
@@ -485,19 +376,6 @@ export function createBattlefieldSceneClass<
         artwork
           ?.setOrigin?.(0.5)
           ?.setDepth?.(5001);
-      }
-
-      for (const region of Object.values(
-        this.hudRegions,
-      )) {
-        region
-          ?.setOrigin?.(0.5)
-          ?.setDepth?.(5000)
-          ?.setStrokeStyle?.(
-            2,
-            0xd6ad4a,
-            0.9,
-          );
       }
 
       this.createHudTextLayer();
@@ -595,8 +473,6 @@ export function createBattlefieldSceneClass<
           makeText({
             ...royalLabelStyle,
             fontSize: '15px',
-            backgroundColor:
-              '#352014',
             padding: {
               x: 12,
               y: 8,
@@ -607,8 +483,6 @@ export function createBattlefieldSceneClass<
           makeText({
             ...royalLabelStyle,
             fontSize: '17px',
-            backgroundColor:
-              '#6f351d',
             padding: {
               x: 16,
               y: 10,
@@ -713,7 +587,7 @@ export function createBattlefieldSceneClass<
       this.hudText.round
         ?.setText?.(text.top.round);
 
-      this.hudText.commitOrders?.setText?.(this.controller.playback.replaying ? 'REPLAY' : this.controller.playback.cue ? 'RESOLVING…' : 'COMMIT ORDERS');
+      this.hudText.commitOrders?.setText?.(this.controller.playback.replaying ? 'REPLAY' : this.controller.playback.cue ? 'RESOLVING…' : (this as any).scale?.width < 860 ? 'COMMIT' : 'COMMIT ORDERS');
       this.hudText.phase
         ?.setText?.(`${this.controller.playback.replaying ? 'REPLAY' : text.top.turnBanner} · ${text.top.round}`);
 
