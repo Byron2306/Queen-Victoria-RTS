@@ -1,4 +1,6 @@
 import { type Care, eligible, service } from '../../sim/brotherhood';
+import {hall} from './vigil';
+import {temper,morale} from '../../sim/spirit';
 import {aidCard,badge} from './aid';
 import { parade } from './parade';
 import type { WorldState } from '../../sim/types';
@@ -24,6 +26,13 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
   const production=world.production;
   add(panel,'p','Queued · '+(production.queues.victoria.map(q=>q.unitKind).join(', ')||'none')+
     '   /   Ready · '+(production.ready.victoria.map(q=>q.unitKind).join(', ')||'none'));
+  add(panel,'button','Hall of the Fallen').onclick=()=>hall();
+  const departed=Object.values(company).filter(r=>r.deserted);
+  if(departed.length) {
+    const book=add(panel,'details','');
+    add(book,'summary','Left the ranks · '+departed.length);
+    for(const r of departed) add(book,'p',identity(r.id).name+' · '+r.deserted);
+  }
   const help=add(panel,'details','');
   add(help,'summary','Blood & Brotherhood · Field manual');
   add(help,'p','Three shared watches within two squares create friendship. Friends take 2 less direct damage together. Six watches add 2 attack. A rescue seals a friendship or deepens it to a sworn bond.');
@@ -31,7 +40,9 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
   add(help,'p','Rescue a fallen troop within two turns. Friends and surgeons reach two squares. A sworn rescuer adds 10 HP. A second fall in the same battle is final. Win the field to evacuate anyone still alive.');
   add(help,'p','Five kills or two rescues unlock a permanent choice of Sentinel, Vanguard or Surgeon. The king and Victoria can help but keep their royal roles.');
   add(help,'p','Prisoners of the Crown · An enemy within one square at the rescue deadline takes your soldier captive. Clear the camp, buy their freedom or win the battle. A rescued prisoner still needs treatment.');
-  const priority=(id:string)=>world.brotherhood?.down[id]?3:service(world,id).wound?2:eligible(world,id)?1:0;
+  add(help,'p','The Weight of War · Friends and Victoria within two squares raise morale. Wounds, deaths and prolonged isolation drain it. Below 30 costs 2 attack. At 85 gain 2 attack or spend 20 morale to survive one lethal strike at 1 HP.');
+  add(help,'p','Zero morale gives one turn to restore supply, reunite or rally. A soldier still broken and cut off then deserts. Rally beside a friend, Victoria or a surgeon to heal guilt. Fallen veterans pass gear to an unequipped companion.');
+  const priority=(id:string)=>world.brotherhood?.down[id]?3:service(world,id).warned?4:service(world,id).wound?2:eligible(world,id)?1:0;
   const records=Object.values(muster(world,company)).sort((a,b)=>priority(b.id)-priority(a.id));
   const lost=records.filter(r=>r.lost);
   const rows=add(panel,'section','');
@@ -53,6 +64,11 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
       const label=add(head,'span','');
       add(label,'strong',soldier.name+' · '+entry.kind);
       const status=service(world,entry.id);
+      if(!fallen && !down && entry.kind!=='king') {
+        const m=morale(world,entry.id);
+        add(label,'small',temper(m)+' · '+m+' morale'+(status.guilt?' · Grieving':'')+(status.stand?' · Last stand':''));
+        if(status.warned) card.className='urgent';
+      }
       if(!fallen && (down || status.trauma || status.wound || status.path || eligible(world,entry.id))) {
         head.append(badge(down?4:status.wound?5:status.path?['sentinel','vanguard','surgeon'].indexOf(status.path):3));
         add(label,'small',down?.camp?'CAPTIVE · '+down.camp.title:down?'RESCUE · by round '+down.until:status.wound?'Wounded':status.trauma?'Night terrors':status.path??'Choose specialisation');
@@ -64,14 +80,14 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
       card.ontoggle=()=>{if (card.open) card.scrollIntoView({block:'start'});};
       if(down?.camp) add(card,'button','Find camp').onclick=()=>{panel.close();locate(entry.id);};
       if(!fallen && queue) aidCard(preview,entry.id,card,queue);
-      if(!fallen && (focus===entry.id || (!focus && down))) card.open=true;
+      if(!fallen && (focus===entry.id || (!focus && (down || status.warned)))) card.open=true;
       add(card,'p',soldier.trait);
       if (entry.friend) {
         const friend=identity(entry.friend);
         const other=company[entry.friend];
         const bond=entry.bond??0;
         const title=bond>=6?'Sworn companion':bond>=3?'Friend':'On watch';
-        add(card,'strong',title+' · '+friend.name+' · '+bond+'/6'+(other?.lost?' · Fallen':''));
+        add(card,'strong',title+' · '+friend.name+' · '+bond+'/6'+(other?.lost?' · Fallen':other?.deserted?' · Departed':''));
         if (!other?.lost && world.units[friend.id]) {
           const find=add(card,'button','Find '+friend.name);
           find.onclick=()=>{panel.close();locate(friend.id);};

@@ -163,7 +163,9 @@ it('requires Victoria, one counteroffer, time and funds, then transfers the exac
   expect(companyDamage(home,kit,'raid',10)).toBe(13);
   expect(companyDamage(home,kit,'other',10)).toBe(8);
   const calm=care(home,{...royal,kind:'rally'})!;
-  expect(companyDamage(calm,kit,'raid',10)).toBe(15);
+  expect(service(calm,kit).morale).toBe(100);
+  expect(companyDamage(calm,kit,'other',10)).toBe(12);
+  expect(companyDamage(calm,kit,'raid',10)-companyDamage(calm,kit,'other',10)).toBe(5);
   expect(service(calm,kit).wound).toBe('ribs');
   const units={...home.units};
   delete units.raid;

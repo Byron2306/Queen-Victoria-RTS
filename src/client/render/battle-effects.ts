@@ -41,7 +41,7 @@ export function soundTrack(cue:Cue) {
     beat(impact-130,'swing');
     beat(impact,'hammer',.85,.7);
     beat(impact+210,'clang',.64,.77);
-  } else if(action==='parley'||action==='breakout'||action==='ransom'||action==='rally'||action==='rescue'||action==='treat'||action==='specialise') {
+  } else if(action==='stand'||action==='parley'||action==='breakout'||action==='ransom'||action==='rally'||action==='rescue'||action==='treat'||action==='specialise') {
     beat(0,'cloth',.5);
     beat(impact,'clang',.4,1.25);
     beat(impact+220,'clang',.28,1.53);

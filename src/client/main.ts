@@ -1,3 +1,4 @@
+import {hall,importRoll} from './hud/vigil'
 import {fieldAudio} from './render/field-audio'
 import './style.css'
 import {beginChapter, chapters, readCampaign, setCampaign, wonChapter} from './session/campaign'
@@ -116,6 +117,7 @@ document.getElementById('credits')!.onclick = () => showGuide({title:'Queen Vict
 ]})
 const campaignButton = document.getElementById('campaign')!
 const saved = readCampaign()
+if(saved) importRoll(saved.company)
 if (saved) campaignButton.textContent = 'Campaign · '+(saved.chapter+1)+'/3'
 campaignButton.onclick = () => {
   const startChapter = () => {setCampaign(beginChapter()); start?.click()}
@@ -130,8 +132,9 @@ campaignButton.onclick = () => {
     'Progress saves on this browser after each commit. Uncommitted orders are temporary.',
   ],actions:saved ? [
     {label:wonChapter(chapter,saved.world)?'View victory':'Resume campaign',run:()=>{setCampaign(saved);start?.click()}},
+    {label:'Hall of the Fallen',run:()=>hall()},
     {label:'New campaign',run:reset},
-  ] : [{label:'Begin the march',run:startChapter}]})
+  ] : [{label:'Begin the march',run:startChapter},{label:'Hall of the Fallen',run:()=>hall()}]})
 }
 start?.addEventListener('click', async () => {
   fieldAudio.start(battleMusic, musicEnabled)

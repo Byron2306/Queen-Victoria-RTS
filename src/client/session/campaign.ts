@@ -55,6 +55,10 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
     const records={...prior.brotherhood?.records};
     for(const [id,r] of Object.entries(records)) {
       const copy={...r};
+      delete copy.stand;
+      delete copy.held;
+      delete copy.ralliedRound;
+      delete copy.warned;
       delete copy.recovered;
       delete copy.savedBy;
       delete copy.release;

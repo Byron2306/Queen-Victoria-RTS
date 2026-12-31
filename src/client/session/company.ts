@@ -1,3 +1,4 @@
+import {heirloom,type Gear} from '../../sim/spirit';
 import { gaoler, service, injuries, type Service, type Brotherhood } from '../../sim/brotherhood';
 import type { WorldState,UnitState } from '../../sim/types';
 import { militaryRecordFor } from '../../sim/rank';
@@ -36,6 +37,7 @@ export function member(u:UnitState|undefined) {
 export interface RecordEntry {
   id:string; kind:string; rank:string; kills:number;
   friend?:string; bond?:number; medals?:string[];
+  gear?:Gear; deserted?:string; bequest?:string;
   keepsake?:string; battles:string[]; memories:string[]; lost?:string; mourns?:string;
 }
 export type Company=Record<string,RecordEntry>;
@@ -57,6 +59,7 @@ export function withCompany(w:WorldState,roll:Company):WorldState {
     const r=roll[id];
     if(!r) continue;
     const s:Service={...service(w,id)};
+    if(r.gear) s.gear=r.gear;
     delete s.friend;
     delete s.bond;
     if(r.friend && r.bond) { s.friend=r.friend; s.bond=r.bond; }
@@ -77,20 +80,21 @@ export function chronicle(prior:Company,before:WorldState,after:WorldState,place
     const {id,kind}=d.unit;
     roll[id]??={id,kind,...d.military,battles:[],memories:[]};
   }
-  const fallen=present.filter(u=>member(u) && !after.units[u.id] && !pending[u.id]);
+  const fallen=present.filter(u=>member(u) && !after.units[u.id] && !pending[u.id] && !after.brotherhood?.records[u.id]?.deserted);
   // A decorated casualty leaves a token with a friend, then the nearest survivor.
   for (const lost of fallen) {
     const final=casualties.get(lost.id)??before;
-    if ((previous[lost.id]?.military??militaryRecordFor(final,lost.id)).kills<5) continue;
+    if (!roll[lost.id]?.gear && (previous[lost.id]?.military??militaryRecordFor(final,lost.id)).kills<5) continue;
     const cell=final.units[lost.id]?.position??lost.position;
     const distance=(u:UnitState)=>Math.abs(u.position.x-cell.x)+Math.abs(u.position.y-cell.y);
     const friend=(roll[lost.id]?.bond??0)>=3?roll[lost.id]?.friend:undefined;
-    const heir=Object.values(after.units).filter(u=>member(u) && roll[u.id])
+    const heir=Object.values(after.units).filter(u=>member(u) && u.kind!=='king' && roll[u.id] && !roll[u.id]?.gear)
       .sort((a,b)=>Number(b.id===friend)-Number(a.id===friend)||distance(a)-distance(b)||a.id.localeCompare(b.id))[0];
     if (!heir) continue;
     const old=roll[heir.id]!;
-    const token=identity(lost.id).name+'’s '+({rook:'mason’s square',knight:'spurs',bishop:'bell'}[lost.kind as string]??'shield clasp');
-    roll[heir.id]={...old,keepsake:token,memories:[...old.memories,place+' · Entrusted with '+token+'.']};
+    const token=roll[lost.id]?.keepsake??identity(lost.id).name+'’s '+({rook:'mason’s square',knight:'spurs',bishop:'bell'}[lost.kind as string]??'shield clasp');
+    roll[lost.id]={...roll[lost.id]!,bequest:token+' → '+identity(heir.id).name};
+    roll[heir.id]={...old,gear:roll[lost.id]?.gear??heirloom(lost.kind),keepsake:token,memories:[...old.memories,place+' · Entrusted with '+token+'.']};
   }
   for (const u of present) {
     if (!member(u)) continue;
@@ -104,6 +108,20 @@ export function chronicle(prior:Company,before:WorldState,after:WorldState,place
     if (entry.kind!==old.kind) note('Promoted from '+old.kind+' to '+entry.kind+'.');
     if (service.kills>old.kills) note('Kills · '+service.kills+' · '+service.rank);
     const then=before.brotherhood?.records[u.id], now=after.brotherhood?.records[u.id];
+    if(now?.deserted) {
+      entry.deserted=place+' · Round '+round;
+      note('I left my colours by the road. I could not march another mile.');
+      roll[u.id]=entry;
+      continue;
+    }
+    if(now?.warned && !then?.warned) note('I packed my kit before first light. Give me a reason to stay.');
+    if(then?.warned && living && !now?.warned) note('I unpacked my kit. I am staying.');
+    if(now?.guilt && !then?.guilt) note('I promised to bring '+identity(now.guilt).name+' home. Why am I the one still here?');
+    if(then?.guilt && now && !now.guilt) note('We spoke of '+identity(then.guilt).name+' until sunrise. I can carry the good memories now.');
+    if(now?.held && !then?.held) {
+      note('My shield split. The line held.');
+      if(!entry.medals?.includes('Last Light')) entry.medals=[...(entry.medals??[]),'Last Light'];
+    }
     const prison=pending[u.id]?.camp;
     if(prison && !previous[u.id]?.camp) note('Taken to '+prison.title+' by '+gaoler(prison.captor)+'. I counted the steps to the gate.');
     if(!prison && previous[u.id]?.camp && living) note(now?.release==='ransom'?'The Crown paid for my freedom. I still wake at the sound of keys.':'The gate came down. I ran until I saw our colours.');

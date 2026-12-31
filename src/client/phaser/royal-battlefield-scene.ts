@@ -1,3 +1,5 @@
+import {hall,rememberFallen} from '../hud/vigil';
+import {settleSpirit} from '../../sim/spirit';
 import { eligible, service, care } from '../../sim/brotherhood';
 import { groundReport, patchAt, forecastSky } from '../../sim/wildfire';
 import {fireWatch, forestOrders} from '../hud/fire-watch';
@@ -1000,6 +1002,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         lines:[run ? chapters[run.chapter]!.title : 'Skirmish',survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
           ...Object.values(world.brotherhood?.down??{}).map(d=>identity(d.unit.id).name+(won?' · evacuated wounded':' · left on the field')),
           ...Object.values(this.company).filter(r=>r.lost).map(r=>'✦ '+identity(r.id).name+' · '+r.rank+' · fell at '+r.lost),
+          ...Object.values(this.company).filter(r=>r.deserted).map(r=>identity(r.id).name+' · deserted at '+r.deserted),
           ...survivors.map(u=>identity(u.id).name+' · '+u.kind+' · '+world.military[u.id]?.rank+' · '+world.military[u.id]?.kills+' kills'),
           ...(saveFailed ? ['Browser storage unavailable. Progress is temporary.'] : [])],actions});
       if (run && (last || !won)) fieldAudio.scene(this.narrative.outcome(won),!won);
@@ -1161,6 +1164,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           Object.values(world.brotherhood?.records??{}).some(r=>r.vendetta===id)) {
           bars.lineStyle(2,0xff633d,1).strokeCircle(sprite.x+12,sprite.y-12,7);
           bars.fillStyle(0xffce87,1).fillCircle(sprite.x+12,sprite.y-12,3);
+        }
+        if(service(world,id).warned || service(world,id).stand) {
+          const color=service(world,id).warned?0xff482c:0xffdb60;
+          bars.lineStyle(3,color,1).strokeEllipse(sprite.x,sprite.y,34,14);
         }
         if(service(world,id).wound) {
           bars.fillStyle(0x8b1f26,1).fillCircle(sprite.x-14,sprite.y-8,6);
@@ -1344,9 +1351,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const patients=Object.values(world.brotherhood?.down??{});
       const urgent=patients.filter(d=>!d.camp).length;
       const held=patients.length-urgent;
+      const breaking=Object.keys(world.units).filter(id=>service(world,id).warned).length;
       const wounded=Object.keys(world.units).filter(id=>service(world,id).wound).length;
-      this.rosterButton.setText(urgent?'Rescue · '+urgent:held?'Captive · '+held:wounded?'Army · '+wounded+' hurt':
-        Object.keys(world.units).some(id=>eligible(world,id))?'Army · ✦':'Army');
+      const inspired=Object.keys(world.units).some(id=>(service(world,id).morale??65)>=85 && !service(world,id).held && !service(world,id).stand);
+      this.rosterButton.setText(breaking?'Rally · '+breaking:urgent?'Rescue · '+urgent:held?'Captive · '+held:wounded?'Army · '+wounded+' hurt':
+        Object.keys(world.units).some(id=>eligible(world,id))?'Army · ✦':inspired?'Army · ⚔':'Army');
       this.rosterButton.setPosition(6,board.y+87).setVisible(active);
       const playback = this.controller.playback;
       this.replayButton ??= self.add.text(0,0,'↻ Replay',style).setDepth(190001).setInteractive().on('pointerdown',()=>click(()=>{
@@ -1511,7 +1520,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           {x:aim.x,y:aim.y-(aim.actionSize??size)*.4},size);
       }
       if (target && elapsed>=cue.impact) {
-        const result = cue.after.units[cue.target] ? '−' + cue.damage + ' HP' : 'DEFEATED';
+        const held=service(cue.after,cue.target).held && !service(cue.before,cue.target).held;
+        const result = held?'LAST STAND · 1 HP':cue.after.units[cue.target] ? '−' + cue.damage + ' HP' : 'DEFEATED';
         this.feedback ??= self.add.text(0,0,result,{fontSize:'17px',color:'#ffdfad',stroke:'#440609',
           strokeThickness:4}).setDepth(30001).setOrigin(.5);
         this.feedback.setPosition(target.x,target.y-30-(elapsed-cue.impact)*.035);
@@ -1537,8 +1547,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const previous=this.company;
       const victory=campaign?wonChapter(campaign.chapter,after):after.match.victor==='victoria';
       const winner=victory?'victoria':after.match.victor;
+      after=settleSpirit(before,after,victory);
       if (winner) this.controller.playback.celebrate(after,winner);
       this.company=chronicle(this.company,before,after,place,self.controller.playback.casualties,victory);
+      const dead=rememberFallen(previous,this.company);
       after=withCompany(after,this.company);
       self.controller.runtime.world=after;
       const past=this.legacy;
@@ -1547,9 +1559,17 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const letter=campaign && this.legacy.letters!==past.letters ? this.legacy.letters[0] : undefined;
       const medals=honours(previous,this.company);
       if (medals.length || letter) this.dispatch=()=>court(medals,letter);
+      if(dead.length) {
+        const follow=this.dispatch;
+        const witness=Object.values(this.company).find(r=>after.units[r.id] && dead.some(d=>d.id===r.friend));
+        this.dispatch=()=>{this.dispatch=follow;hall(dead,witness?.id);};
+      }
       const report=self.controller.playback.report as string[];
       const homecoming=friendshipNews(previous,this.company);
       for(const id of Object.keys(after.units)) {
+        if((service(after,id).morale??65)>=85 && (service(before,id).morale??65)<85) homecoming.push(identity(id).name+' inspired · Last stand ready in Army');
+        if(service(after,id).warned) homecoming.unshift(identity(id).name+' may desert · Rally this turn');
+        if(service(after,id).held && !service(before,id).held) homecoming.unshift(identity(id).name+' held the line at 1 HP');
         if(!service(before,id).wound && service(after,id).wound) homecoming.push(identity(id).name+' wounded · Open Army');
         if(eligible(after,id) && !eligible(before,id)) homecoming.push(identity(id).name+' · Choose a path in Army');
       }
@@ -1566,6 +1586,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if (letter) homecoming.push(letter);
       for (const soldier of Object.values(this.company)) {
         const old=previous[soldier.id];
+        if(soldier.deserted && !old?.deserted) homecoming.unshift(identity(soldier.id).name+' deserted at dawn.');
         if (!old || soldier.lost) continue;
         const name=identity(soldier.id).name;
         if (soldier.kind!==old.kind) homecoming.push(name+' promoted to '+soldier.kind);

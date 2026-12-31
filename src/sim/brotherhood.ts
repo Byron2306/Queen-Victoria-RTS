@@ -22,6 +22,9 @@ type Injury=keyof typeof injuries;
 export interface Service {
   wound?:Injury; path?:Path; friend?:string; bond?:number;
   rescues?:number; savedBy?:string; treatedBy?:string; scars?:number;
+  morale?:number; guilt?:string; warned?:boolean; deserted?:boolean;
+  gear?:import('./spirit').Gear;
+  ralliedRound?:number; stand?:boolean; held?:boolean;
   recovered?:boolean;
   captivity?:number;
   trauma?:boolean;
@@ -56,9 +59,10 @@ export function gaoler(id:string) {
 export function companyDamage(w:WorldState,a:string,b:string,damage:number) {
   if(!w.brotherhood) return damage;
   const x=service(w,a),y=service(w,b);
-  const attack=(x.vendetta===b?5:0)-(x.trauma && nearbyBond(w,a)<3?2:0)+(x.path==='vanguard'?3:0)+(nearbyBond(w,a)>=6?2:0)-
+  const resolve=(x.morale??65)>=85?2:(x.morale??65)<30?-2:0;
+  const attack=resolve+(x.gear==='spurs'?2:0)+(x.vendetta===b?5:0)-(x.trauma && nearbyBond(w,a)<3?2:0)+(x.path==='vanguard'?3:0)+(nearbyBond(w,a)>=6?2:0)-
     (x.wound==='shoulder'?2:x.wound==='burns'?1:0);
-  const armour=(y.path==='sentinel'?3:0)+(nearbyBond(w,b)>=3?2:0)-
+  const armour=(y.gear==='square'?2:y.gear==='clasp'?1:0)+(y.path==='sentinel'?3:0)+(nearbyBond(w,b)>=3?2:0)-
     (y.wound==='ribs'?2:y.wound==='burns'?1:0);
   return Math.max(1,damage+attack-armour);
 }
@@ -134,7 +138,7 @@ export function expire(w:WorldState) {
     economy:{...w.economy,crownPower:{...w.economy.crownPower,obsidian:gold}}};
 }
 
-export type Care={kind:'rescue'|'treat'|'parley'|'ransom'|'breach'|'breakout'|'rally';unitId:string;patient:string}|
+export type Care={kind:'rescue'|'treat'|'parley'|'ransom'|'breach'|'breakout'|'rally'|'stand';unitId:string;patient:string}|
   {kind:'specialise';unitId:string;path:Path};
 export function careRange(w:WorldState,id:string,patient:string) {
   const r=service(w,id);
@@ -152,11 +156,18 @@ export function care(w:WorldState,o:Care):WorldState|null {
   }
   const id=o.patient, p=service(w,id),victim=down[id];
   const camp=victim?.camp;
+  if(o.kind==='stand') {
+    if(id!==actor.id || !regular(actor) || p.held || p.stand || (p.morale??65)<85) return null;
+    records[id]={...p,stand:true,morale:p.morale!-20};
+    return {...w,brotherhood:{records,down}};
+  }
   if(o.kind==='rally') {
     const ally=w.units[id];
-    if(!ally || !regular(ally) || !p.trauma || actor.id===id || distance(actor.position,ally.position)>1 ||
+    if(!ally || !regular(ally) || (!p.trauma && !p.guilt && (p.morale??65)>=65) || p.ralliedRound===w.turn.round || actor.id===id || distance(actor.position,ally.position)>1 ||
       !(actor.kind==='queen'||old.path==='surgeon'||(p.friend===actor.id && (p.bond??0)>=3))) return null;
-    const healed={...p,ralliedBy:actor.id};
+    const healed={...p,ralliedBy:actor.id,ralliedRound:w.turn.round,morale:Math.min(100,(p.morale??65)+35)};
+    delete healed.guilt;
+    delete healed.warned;
     delete healed.trauma;
     records[id]=healed;
     return {...w,brotherhood:{records,down}};

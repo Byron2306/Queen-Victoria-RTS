@@ -91,7 +91,11 @@ export class Speakers {
       panel.dataset.voice = caption.classList.contains('shadow') ? 'shadow' : 'queen';
       panel.querySelector('h2')!.after(caption);
     }
-    else document.body.append(caption);
+    else {
+      const vigil=document.querySelector('dialog.vigil[open] header');
+      if(vigil) vigil.append(caption);
+      else document.body.append(caption);
+    }
   }
 
   // A chapter card can be dismissed halfway through a line.

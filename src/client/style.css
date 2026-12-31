@@ -363,3 +363,36 @@ body > .weather:is(.storm,.mist,.torchlight) {
   border:1px solid #c59553; border-radius:6px; color:#ffdfa3;
   font:bold 17px Georgia,serif; text-shadow:0 2px 3px #170d19;
 }
+.field-guide.vigil {
+  width:min(690px,91vw); max-height:88dvh; padding:0;
+  background:#14111b; border-color:#e7b56a; color:#f8e5c3;
+}
+.vigil header { background-size:cover; background-position:center 51%; padding:clamp(26px,6vh,64px) 5%; text-shadow:0 1px 6px #000; }
+.vigil header small { letter-spacing:.2em; color:#f3c581; font-size:11px; }
+.vigil header h2 { font-size:clamp(22px,4vw,32px); margin:6px 0; }
+.vigil .dismiss { position:sticky; top:10px; margin:10px; z-index:1; }
+.vigil article,.vigil>p { padding:14px 5%; border-top:1px solid #976637; }
+.vigil article>div { display:flex; align-items:center; gap:16px; }
+.vigil article small { display:block; color:#e8c8a3; margin:4px 0; }
+.vigil article strong { font-size:19px; color:#ffe3ac; }
+.vigil article p { font-style:italic; }
+.vigil article.lit { background:radial-gradient(ellipse at left bottom,#68331d,transparent 74%); }
+.vigil article.lit button { background:#4e2d1e; color:#ffde8b; cursor:default; }
+.vigil summary { cursor:pointer; padding:8px 0; color:#fdd59a; }
+.company-roll meter {width:100%;height:16px;accent-color:#dfac49;}
+@media (max-height:500px) {
+  .vigil header {padding:16px 5%;}
+  .vigil header p {margin:0;}
+  .vigil article {padding:10px 5%;}
+  .vigil article p {margin:5px 0;}
+}
+.relic {display:inline-block; width:38px; height:38px; margin-right:9px; vertical-align:middle; flex:none; background:url('/assets/ui/heirlooms.webp') 0 0 / 200% 200%;}
+.vigil article {position:relative;}
+.vigil .votive {position:absolute; right:6%; top:42px; width:13px; height:35px; border-radius:2px; background:linear-gradient(90deg,#ad6332,#fff2bf,#995329);}
+.vigil .votive::before {content:''; position:absolute; left:1px; top:-21px; width:11px; height:20px; background:radial-gradient(ellipse at bottom,#fffce1 28%,#ffc240 66%,#e64c10); border-radius:80% 10% 60% 45%; box-shadow:0 0 15px 4px #ff9d2d99;}
+@media(prefers-reduced-motion:no-preference) {
+  .vigil .votive::before {transform-origin:bottom;animation:votive 1.4s ease-in-out infinite alternate;}
+  @keyframes votive {0%{transform:skew(-6deg) scaleY(.93)} 40%{transform:skew(9deg) scaleY(1.1)} 100%{transform:skew(-4deg)}}
+}
+.vigil .royal-caption {position:static;transform:none;display:flex;align-items:center;width:auto;max-width:90%;font:14px Georgia,serif;animation:none;margin:6px 0;padding:4px;}
+.vigil .royal-caption .royal-face,.vigil .royal-caption .company-face {width:32px;height:32px;}

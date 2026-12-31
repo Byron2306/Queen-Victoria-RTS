@@ -1,3 +1,5 @@
+import {relic} from './vigil';
+import {gear,morale} from '../../sim/spirit';
 import {gaoler,care,eligible,injuries,nearbyBond,paths,service,type Care,type Path} from '../../sim/brotherhood';
 import type {WorldState} from '../../sim/types';
 import {assetUrl} from '../assets/base-url';
@@ -54,8 +56,23 @@ export function aidCard(w:WorldState,id:string,card:HTMLElement,queue:(action:Ca
     }
     return;
   }
-  if(s.trauma && !down) {
-    add('Night terrors · −2 attack away from a friend. Rally beside Victoria, a friend or surgeon to recover.');
+  if(!down && w.units[id] && w.units[id]?.kind!=='king') {
+    const m=morale(w,id);
+    const meter=document.createElement('meter');
+    meter.max=100;meter.low=30;meter.high=85;meter.optimum=100;meter.value=m;
+    meter.setAttribute('aria-label','Morale');
+    card.append(meter);
+    if(s.warned) add('At risk of desertion. Restore supply, rally or get within two squares of a friend or Victoria this turn.');
+    if(s.guilt) add('Survivor guilt · '+name(s.guilt)+' · −5 morale per turn until rallied.');
+    if(s.gear) add('Inherited · '+gear[s.gear]).prepend(relic(s.gear));
+    if(s.stand) add('Last stand ready · Survive one lethal direct strike at 1 HP.');
+    if(s.held) add('Last Light · Last stand spent this battle.');
+    const stand:Care={kind:'stand',patient:id,unitId:id};
+    if(care(w,stand)) choice('Last stand · 20 morale · Survive a lethal strike',stand);
+  }
+  if((s.trauma || s.guilt || morale(w,id)<65) && !down && w.units[id]) {
+    add('Rally · +35 morale beside Victoria, a friend or a surgeon. Clears grief and night terrors.');
+    if(s.trauma) add('Night terrors · −2 attack away from a friend and −4 morale per turn.');
     for(const u of Object.values(w.units)) {
       const action:Care={kind:'rally',patient:id,unitId:u.id};
       if(care(w,action)) choice('Rally · '+name(u.id),action);

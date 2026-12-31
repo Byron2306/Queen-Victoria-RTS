@@ -54,7 +54,7 @@ export function forecast(world:WorldState,orders:readonly TacticalOrder[]) {
       if(o.kind==='ignite'||o.kind==='douse'||o.kind==='fell'||o.kind==='restore')
         description=groundReport(after,o.cell)||'Land restored';
       if(o.kind==='demolish' || o.kind==='rebuild') description=waterLabel(after,o.cell);
-      if('patient' in o) description=o.kind==='parley'?'Ransom −4 next turn':o.kind==='breach'?'Extraction next turn':
+      if('patient' in o) description=o.kind==='stand'?'Last stand · −20 morale':o.kind==='parley'?'Ransom −4 next turn':o.kind==='breach'?'Extraction next turn':
         after.combat[o.patient]?.health+' HP · '+(after.units[o.patient]?square(after.units[o.patient]!.position):'Unavailable');
       if (o.kind==='siege') {
         const hp=fortificationsFor(after)[o.fortificationId]?.durability;

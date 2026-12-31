@@ -315,7 +315,10 @@ function resolveCombatOrder(
 
   const root = rootDamage(world, attacker.id, target.id);
   const supportPressure = supportChain ? supportPressureForChain(world, supportChain) : 0;
-  const damage = Math.max(1, root.damage + supportPressure);
+  const incoming = Math.max(1, root.damage + supportPressure);
+  const oath=world.brotherhood?.records[target.id];
+  const held=oath?.stand && incoming>=targetCombat.health;
+  const damage=held?targetCombat.health-1:incoming;
   const healthAfter = Math.max(0, targetCombat.health - damage);
   const supportIds = supportChain?.links.map(link => link.unitId) ?? [];
 
@@ -346,6 +349,10 @@ function resolveCombatOrder(
     },
   };
 
+  if(held && world.brotherhood) {
+    afterAttack={...afterAttack,brotherhood:{...world.brotherhood,records:{...world.brotherhood.records,
+      [target.id]:{...oath,stand:false,held:true}}}};
+  }
   if (healthAfter === 0) {
     const wounded=canFall(world,target.id);
     if(!wounded) events.push({
