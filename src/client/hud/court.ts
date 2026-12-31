@@ -29,7 +29,7 @@ export function court(awards:RecordEntry[],letter?:string) {
       add(label,'strong',soldier.name+' · '+r.rank);
       add(label,'small',r.medals!.join('  ◆  '));
       const salute=add(row,'span','','salute');
-      salute.style.backgroundImage='url("'+assetUrl('assets/units/living/victoria-'+r.kind+'.webp')+'")';
+      salute.style.backgroundImage='url("'+assetUrl('assets/units/living/victoria-'+r.kind+'.webp?v=paint2')+'")';
     }
     fieldAudio.scene(['crown']);
     void fieldAudio.play('clang',.45,1.2);

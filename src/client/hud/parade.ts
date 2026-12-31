@@ -26,7 +26,7 @@ export function parade() {
     const [side,kind]=key.split('-');
     const figure=document.createElement('figure');
     const image=document.createElement('span');
-    image.style.backgroundImage='url("'+assetUrl('assets/units/living/'+key+'.webp')+'")';
+    image.style.backgroundImage='url("'+assetUrl('assets/units/living/'+key+'.webp?v=paint2')+'")';
     const label=document.createElement('figcaption');
     label.textContent=kind!;
     figure.className=side!;

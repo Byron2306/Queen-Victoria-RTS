@@ -38,9 +38,10 @@ export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardP
     return pose();
   }
   if (!cue || (cue.actor!==unit.id && cue.target!==unit.id)) {
-    const cycle=clock?Math.floor((clock+offset)/185)%8:0;
-    column=injured?clips.wound+5+Math.round(1-Math.cos(cycle*Math.PI/4)):clips.watch+cycle;
-    if (selected && clock && !injured && cycle===7) column=clips.strike+1;
+    // A lowered lance is an order stance. Keep it steady while selected.
+    const cycle=clock?Math.floor((clock+offset)/380)%8:0;
+    column=injured?clips.wound+6:clips.watch+(selected?4:kind==='knight'?0:cycle);
+    if (clock) angle=facing*(heavy ? .45 : injured ? 1.6 : .9)*Math.sin((clock+offset)/520);
     return pose();
   }
   const topology=topologyForWorld(cue.before).id;

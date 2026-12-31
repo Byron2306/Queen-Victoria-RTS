@@ -214,7 +214,7 @@ export function createBattlefieldSceneClass<
       scene.load.image(runtime.frame.board.textureKey, assetUrl('assets/battlefield/citadel.webp'));
       scene.load.spritesheet('features',assetUrl('assets/units/features.webp'),{frameWidth:96,frameHeight:96});
       for (const key of miniatureSheets) {
-        scene.load.spritesheet(key,assetUrl('assets/units/living/'+key+'.webp'),{frameWidth:128,frameHeight:128});
+        scene.load.spritesheet(key,assetUrl('assets/units/living/'+key+'.webp?v=paint2'),{frameWidth:128,frameHeight:128});
       }
 
       scene.load.image(
