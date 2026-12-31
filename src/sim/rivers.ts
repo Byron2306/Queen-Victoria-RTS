@@ -14,8 +14,8 @@ export function forecast(world:WorldState) {
 
 export function waterways(chapter:number):Rivers {
   const map:Record<string,Water>={};
-  const x=chapter===1?11:10;
-  const bridges=[[14,15],[13,17],[15,18]][chapter]!;
+  const x=chapter===1||chapter===4?11:10;
+  const bridges=[[14,15],[13,17],[15,18],[16,18],[12,15]][chapter]!;
   for(let y=11;y<=20;y++) {
     const tile:Water=bridges.includes(y)?{kind:'bridge',hp:2}
       :{kind:y===(chapter===1?12:19)?'ford':y===(chapter===1?19:12)?'shallows':'river'};

@@ -1,3 +1,5 @@
+import {atlas} from './hud/atlas'
+import {kingdoms} from './session/overworld'
 import {hall,importRoll} from './hud/vigil'
 import {fieldAudio} from './render/field-audio'
 import './style.css'
@@ -118,25 +120,28 @@ document.getElementById('credits')!.onclick = () => showGuide({title:'Queen Vict
 const campaignButton = document.getElementById('campaign')!
 const saved = readCampaign()
 if(saved) importRoll(saved.company)
-if (saved) campaignButton.textContent = 'Campaign · '+(saved.chapter+1)+'/3'
+if (saved) campaignButton.textContent = 'Campaign · '+kingdoms[saved.chapter]!
 campaignButton.onclick = () => {
-  const startChapter = () => {setCampaign(beginChapter()); start?.click()}
+  const openMap=(run:ReturnType<typeof beginChapter>)=>atlas(run,next=>{setCampaign(next);start?.click()})
+  const startChapter = () => openMap(beginChapter())
   const reset = () => showGuide({title:'Restart campaign?',lines:['This replaces the campaign saved in this browser.'],actions:[{label:'Replace save',run:startChapter}]})
   const chapter = saved?.chapter ?? 0
   const mission = chapters[chapter]!
-  showGuide({title:'Royal campaign · '+(chapter+1)+' / 3',lines:[
+  showGuide({title:'The Five Kingdoms · '+kingdoms[chapter],lines:[
+    'Secure two foreign passages to besiege the Obsidian Throne. A third is optional.',
     mission.title+' · '+mission.rival,
     mission.goal+' Defeating the Shadow King always wins.',
     'Court → Dynasty · One diplomatic act per round. Name an heir and beat Isolde by round six to avoid rebellion.',
     'Court → Whispers · Protect your adviser by round four. Each round allows one secret operation and public business.',
     'Tap either portrait during battle to replay dialogue.',
-    'HP refills between battles. Untreated wounds, friendships, specialisations, rank, reserves and Victoria’s XP carry over. Start with 10 Crown.',
+    'HP refills between battles. Untreated wounds, friendships, specialisations, rank, reserves and Victoria’s XP carry over.',
     'Progress saves on this browser after each commit. Uncommitted orders are temporary.',
   ],actions:saved ? [
+    {label:'Kingdom map',run:()=>openMap(saved)},
     {label:wonChapter(chapter,saved.world)?'View victory':'Resume campaign',run:()=>{setCampaign(saved);start?.click()}},
     {label:'Hall of the Fallen',run:()=>hall()},
     {label:'New campaign',run:reset},
-  ] : [{label:'Begin the march',run:startChapter},{label:'Hall of the Fallen',run:()=>hall()}]})
+  ] : [{label:'Kingdom map',run:startChapter},{label:'Hall of the Fallen',run:()=>hall()}]})
 }
 start?.addEventListener('click', async () => {
   fieldAudio.start(battleMusic, musicEnabled)

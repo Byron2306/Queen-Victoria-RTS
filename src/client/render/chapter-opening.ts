@@ -1,5 +1,6 @@
 import { sky } from '../../sim/wildfire';
 import { assetUrl } from '../assets/base-url';
+import { kingdoms } from '../session/overworld';
 import { chapters } from '../session/campaign';
 import { fieldAudio } from './field-audio';
 import { opening } from './royal-dialogue';
@@ -44,7 +45,7 @@ export function showOpening(chapter:number) {
   image.src = panorama(chapter);
   image.alt = '';
   const heading = document.createElement('header');
-  heading.textContent = 'CHAPTER  '+['I','II','III'][chapter]+'   ◆   '+mission.rival.toUpperCase();
+  heading.textContent = kingdoms[chapter]!.toUpperCase()+'   ◆   '+mission.rival.toUpperCase();
   const title = document.createElement('h2');
   title.textContent = mission.title;
   const footer = document.createElement('footer');

@@ -114,6 +114,8 @@ function drawSlab(ctx:Context,atlas:Art,{points,frame}:Slab, chapter?:number) {
   if (chapter!==undefined) {
     const dark=frame===1 || frame===2;
     ctx.fillStyle = chapter===1 ? (dark?'#082e55a6':'#93dcff62')
+      : chapter===3 ? (dark?'#084f57a6':'#ffcf7277')
+      : chapter===4 ? (dark?'#082d1aad':'#8ec58677')
       : chapter===2 ? (dark?'#20073899':'#d896f049')
       : (dark?'#7a260f40':'#ffaf3424');
     ctx.fillRect(-bleed,0,width+bleed*2,bl.y-tl.y);

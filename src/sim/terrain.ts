@@ -57,6 +57,13 @@ const fields = [
       'H.F.....M....F.H',
     ],
   },
+  {
+    arm:['H......F','..HR....','..FRR...','M...R..M','...HR.F.','...RRR..','F....R..','.F...R..','..H.RR..','..H.R..M','....R...'],
+    front:['..HF..H..F..R.H.', 'F.H....H....R..H','....H..H...FR...', '..RRR..F....R..F','..R.RRR.....R...', '..R...RRRRRRR.H.', 'F.R...H.....RRRR','..RRRRRRRRRRR...', '....HH..F...R.H.', 'F..H..H.....R...'],
+  },{
+    arm:['FF....FF','F..R...H','FF.R.FF.','..FRR.F.','M...R..M','..F.RF..','FF..R..F','..H.RFF.','..FRR..H','.FFR..FF','F..R..FH'],
+    front:['F.HFF..F.H..FF..','FF...FF.RRRRR..H','..F.H..FR..FR..F','FF...F..R.F.R.F.', '....F.RRRRRRRRRR','..RRRRR..F..RF.F','FF.R..FF..F.R...', '.H.R.F..FFF.RR..','..FRR...H...FR.F','FF..RRRRRRR..R..'],
+  },
 ] as const;
 
 export function landscape(chapter:number):Landscape {

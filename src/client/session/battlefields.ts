@@ -8,6 +8,8 @@ const shores: readonly (readonly Work[])[] = [
   [], // The March uses the original Triptych opening.
   [[12,'bastion'],[13,'redoubt'],[14,'barracks'],[18,'redoubt'],[19,'bastion']],
   [[12,'battery'],[14,'bastion'],[15,'redoubt'],[17,'redoubt'],[18,'bastion'],[20,'battery']],
+  [[11,'battery'],[13,'barracks'],[15,'redoubt'],[19,'battery']],
+  [[12,'redoubt'],[14,'bastion'],[17,'barracks'],[20,'bastion']],
 ];
 
 export function fortifyChapter(world:WorldState, chapter:number):WorldState {

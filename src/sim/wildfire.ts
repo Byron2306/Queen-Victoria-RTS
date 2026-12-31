@@ -4,7 +4,9 @@ import type {Coord, Faction, WorldState} from './types';
 const skies=[
   ['leaves','mist','storm','torchlight'],
   ['snow','storm','mist','torchlight'],
-  ['sparks','torchlight','storm','mist']
+  ['sparks','torchlight','storm','mist'],
+  ['storm','leaves','mist','torchlight'],
+  ['mist','torchlight','leaves','storm']
 ] as const;
 export function sky(chapter:number,round:number) {
   // Repeatable forecasts for saves and replays. Later seasons rotate

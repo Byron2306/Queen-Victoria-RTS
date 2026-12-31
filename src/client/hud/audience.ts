@@ -1,3 +1,4 @@
+import {kingdoms} from "../session/overworld";
 import {claims,envoys,realms,claimant,proposals,type Realm,type Edict} from '../../sim/dynasty';
 import {web,trust,letter,names,secrets,operations,pactBenefits} from '../../sim/intrigue';
 import {advisers,audience,houses,ruling,terms,type House,type Seal,type Writ} from '../../sim/council';
@@ -93,10 +94,11 @@ export function openCourt(read:()=>WorldState,commit:(action:Seal)=>string,queue
           const label=add(b,'span');
           add(label,'b',r);
           add(label,'small',envoys[r].name);
-          add(label,'small',d.relations[r]+' / 100'+(d.spouse===r?' · Wed':'')+(d.treaty===r?' · Ally':''));
+          add(label,'small',d.relations[r]+' / 100'+(d.wars?.includes(r)?' · WAR':'')+(d.spouse===r?' · Wed':'')+(d.treaty===r?' · Ally':''));
         });
         const e=envoys[realm];
-        add(body,'p','“'+e.line+'”','quote');
+        if(d.wars?.includes(realm)) add(body,'p','War declared · The embassy has withdrawn for the campaign.','court-danger');
+        else add(body,'p','“'+e.line+'”','quote');
         add(body,'b',e.offer+'   ◆   '+e.vow);
         add(body,'small',(d.treaty?'Treaty with '+d.treaty:'Treaty needs 35 relations')+' · '+(d.spouse?'Married to '+envoys[d.spouse].name:'Marriage needs a treaty and 65 relations')+' · Treaty with a sworn '+e.patron+' gives +5 support.');
       } else {
@@ -230,7 +232,7 @@ export function openCourt(read:()=>WorldState,commit:(action:Seal)=>string,queue
       if(!c.history.length) add(body,'p','No rulings have been sealed.');
       for(const record of c.history) {
         const entry=add(body,'article');
-        add(entry,'small','Chapter '+(record.chapter+1)+' · Round '+record.round+' · '+record.title);
+        add(entry,'small',kingdoms[record.chapter]+' · Round '+record.round+' · '+record.title);
         add(entry,'strong',record.ruling);
         add(entry,'small',record.outcome);
       }

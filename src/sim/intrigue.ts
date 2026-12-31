@@ -13,6 +13,8 @@ const letters=[
   ['The empty saddle','“At the third bell, the rider in the red cloak will not reach the western gate. Send the balance in silver.”'],
   ['Under the ferry boards','“A place at supper for our guest. A place in the river for the witness. Burn this before the crossing.”'],
   ['A seat beside the throne','“When the Queen kneels, the chair beside her must stand empty. The King will honour our bargain.”'],
+  ['Salt in the ink','“Silas boards the last ship. Cut the mooring when the tide turns.”'],
+  ['Among the yews','“Tell the marshal the abbey path is safe. Leave the rest to the archers.”'],
 ] as const;
 export interface Memory {trust:number; notes:string[]}
 export interface Network {

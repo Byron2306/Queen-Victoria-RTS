@@ -20,15 +20,20 @@ export const envoys:Record<Realm,{name:string;patron:House;offer:string;vow:stri
 };
 export type Claim='Brother'|'Consort'|'Isolde'|'Estates';
 export interface Dynasty {
+  wars?:Realm[];
   relations:Record<Realm,number>; treaty?:Realm; spouse?:Realm; heir?:Claim;
   used?:number; due:number; support:number; rival:number; settled?:string;
   rebels?:string[]; embassy?:Realm; estatesPaid?:boolean;
+}
+export function declarations(d:Dynasty) {
+  return realms.filter(r=>d.wars?.includes(r)||(r!==d.spouse&&r!==d.treaty&&d.relations[r]<20));
 }
 export type Edict={edict:'treaty'|'marry'|'gift'|'renounce';realm:Realm}|
   {edict:'nominate';claim:Claim}|{edict:'settle'|'buy'|'suppress'|'amnesty'};
 export function succession(chapter:number,prior?:Dynasty,round=1):Dynasty {
   const state:Dynasty={relations:prior?.relations??{Fjords:50,'Sun Coast':50,'Green March':50},
     support:prior?.support??55,rival:35+chapter*8,due:round+5};
+  if(prior?.wars) state.wars=prior.wars;
   if(prior?.spouse) state.spouse=prior.spouse;
   if(prior?.heir) state.heir=prior.heir;
   return state;
@@ -53,6 +58,7 @@ export function proposals(w:WorldState) {
   if(!c||!d) return choices;
   const add=(action:Edict,label:string,price:number,effect:string)=>choices.push({action,label,price,effect});
   for(const realm of realms) {
+    if(d.wars?.includes(realm)) continue;
     const e=envoys[realm];
     if(!d.treaty && d.relations[realm]>=35) add({edict:'treaty',realm},'Sign treaty',e.price,e.offer+' this battle. +15 relations, +5 support.');
     if(d.treaty===realm) add({edict:'renounce',realm},'Break treaty',0,'Lose treaty, 30 relations and 15 support. Isolde gains 15.');
@@ -127,8 +133,11 @@ export function decree(w:WorldState,action:Edict):WorldState|null {
     next.heir='Isolde';next.settled='Amnesty · Isolde recognised';delete next.rebels;
   }
   next.support=clamp(next.support);next.rival=clamp(next.rival);
+  const declared=declarations(next);
+  const news=declared.filter(r=>!d.wars?.includes(r));
+  if(news.length) next.wars=declared;
   const result=record({...field,economy:{crownPower:{...w.economy.crownPower,victoria:power}}},next,round,
-    offer.label+('realm' in action?' · '+action.realm:''),offer.effect);
+    offer.label+('realm' in action?' · '+action.realm:''),offer.effect+(news.length?' War declared by '+news.join(', ')+'.':''));
   return action.edict==='settle'?resolveSuccession(result,round,false,true):result;
 }
 export function resolveSuccession(w:WorldState,round:number,victory=false,vote=false):WorldState {

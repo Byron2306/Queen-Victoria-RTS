@@ -48,6 +48,16 @@ const docket=[
       writ('Vale','Sign the charter',8,-10),writ('Ashford','Renew the military oath',-2,18),writ('Vesper','Find the other signatories',0,5,-2)),
     petition('keys','Keys to the black gate','The servants will open the gate if their families can leave. The vanguard is already at the wall.',
       writ('Mere','Escort the families',-3,24),writ('Ashford','Sound the advance',0,9),writ('Vesper','Smuggle out the keys',-1,0,-5)),
+  ],[
+    petition('pilots','The blind channel','The harbour pilots know a passage below the chains. Their families are still aboard the grain ships.',
+      writ('Vale','Buy the charts',-2,5,-3),writ('Mere','Escort the grain ships',-3,20),writ('Ashford','Press the pilots',4,-10)),
+    petition('lights','The false lighthouse','A second light draws our convoy onto the rocks. A boy has seen who tends the lamp.',
+      writ('Vesper','Turn the light against them',0,0,-4),writ('Mere','Send the lifeboats',-2,15),writ('Vale','Salvage the wreck',5,-5)),
+  ],[
+    petition('grove','The last orchard','The abbey shelters a hundred families. The shortest road to safety runs through their winter stores.',
+      writ('Mere','Feed the families',-3,20),writ('Ashford','Cut a road',3,-5),writ('Vesper','Hide the trail',0,3,-3)),
+    petition('bells','A bell in the mist','The bell rings once for each cart that leaves. Enemy scouts have begun counting.',
+      writ('Ashford','Send a false convoy',-1,5,-4),writ('Mere','Keep the bells ringing',0,12),writ('Vale','Melt the bronze',6,-9)),
   ],
 ];
 const captive=petition('captives','A ring in the ransom bag','A prisoner’s signet arrives sewn into a purse. The gaoler demands a public pledge before the next exchange.',

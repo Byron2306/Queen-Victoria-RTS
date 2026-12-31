@@ -20,9 +20,12 @@ export const chapters = [
   {title:'The Western March', rival:'conqueror', goal:'Capture one beacon and hold it at round end.'},
   {title:'The Iron Crossing', rival:'architect', goal:'Hold two beacons at round end, including a Crown beacon.'},
   {title:'The Obsidian Throne', rival:'strategist', goal:'Defeat the Shadow King or hold four beacons at once.'},
+  {title:'The Lantern Fleet', rival:'economist', goal:'Hold the southern Crown beacon and one minor beacon at dusk.'},
+  {title:'The Hollow Road', rival:'executioner', goal:'Hold three minor beacons at dusk to evacuate the abbey.'},
 ] as const;
 
 export interface Campaign {
+  route?:import('./overworld').March[];
   legacy:Legacy;
   openingLegacy:Legacy;
   company:Company;
@@ -35,6 +38,8 @@ export interface Campaign {
 export function wonChapter(chapter:number, world:WorldState) {
   if (world.match.status!=='active') return world.match.victor==='victoria';
   const nodes = Object.values(world.territory.nodes).filter(n=>n.owner==='victoria' && !n.contested);
+  if(chapter===3) return nodes.some(n=>n.kind==='crown'&&n.center.y>16)&&nodes.some(n=>n.kind==='minor');
+  if(chapter===4) return nodes.filter(n=>n.kind==='minor').length>=3;
   return chapter===0 ? nodes.length>=1 : chapter===1 ? nodes.length>=2 && nodes.some(n=>n.kind==='crown') : nodes.length>=4;
 }
 

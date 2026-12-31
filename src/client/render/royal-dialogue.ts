@@ -30,6 +30,8 @@ export const opening = [
   ['march','lantern','wait'],
   ['crossing','signal','bait'],
   ['bridge','throne'],
+  ['colours','flags','ride'],
+  ['hold','worth','returning'],
 ] as const;
 const rescue = ['third','escape'] as const;
 
