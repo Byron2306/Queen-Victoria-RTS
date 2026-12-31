@@ -1,3 +1,4 @@
+import { type Care } from '../../sim/brotherhood';
 import { type LandOrder } from '../../sim/wildfire';
 import { type Work } from '../../sim/rivers';
 import type {
@@ -209,6 +210,14 @@ export class ClientCommandBridge {
       issuedRound: world.turn.round,
       commandCost: 1,
     });
+  }
+
+  care(world:WorldState,action:Care):boolean {
+    const faction='victoria';
+    if(!this.canStageTactical(world,faction) || world.units[action.unitId]?.faction!==faction) return false;
+    this.pendingTactical.push({...action,faction,orderId:this.tacticalOrderId(world,faction),
+      issuedRound:world.turn.round,commandCost:1});
+    return true;
   }
 
   landscape(world:WorldState,unitId:string,cell:Coord,kind:LandOrder):void {

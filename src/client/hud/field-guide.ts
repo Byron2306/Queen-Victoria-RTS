@@ -1,3 +1,4 @@
+import { service } from '../../sim/brotherhood';
 import { fieldAudio } from '../render/field-audio';
 import { HERO_ABILITY_CONFIG, qualifiesForSovereignLine } from '../../sim/abilities';
 import { POWER_ROUNDS, HERO_ABILITY_CROWN_COST } from '../../sim/turn-abilities';
@@ -45,7 +46,7 @@ export function recruitCard(world:WorldState, kind:RecruitableUnitKind, staged:r
   const weight = CAPACITY_WEIGHT[kind] - Number(promotion);
   const nodes = RECRUIT_UNLOCK_NODE_COUNT[kind];
   const available = commandCapacity(world,'victoria') - capacityUsage(world,'victoria');
-  const crowns = world.economy.crownPower.victoria - staged.reduce((n,o)=>n+(o.kind==='ability'?HERO_ABILITY_CROWN_COST[o.abilityId]:0),0);
+  const crowns = world.economy.crownPower.victoria - staged.reduce((n,o)=>n+(o.kind==='ability'?HERO_ABILITY_CROWN_COST[o.abilityId]:o.kind==='treat' && service(world,o.unitId).path!=='surgeon'?3:0),0);
   const reason = ownedNodeCount(world,'victoria') < nodes ? 'Hold '+nodes+' nodes to unlock'
     : crowns < cost ? 'Need '+(cost-crowns)+' more Crown'
     : weight > available ? 'Capture more nodes for army space'
@@ -70,7 +71,7 @@ export function supplyText(world:WorldState,id:string) {
 export function treasury(world:WorldState, ledger:readonly string[], staged:readonly TacticalOrder[]): GuidePage {
   const nodes = Object.values(world.territory.nodes).filter(n => n.owner === 'victoria');
   const minor = nodes.filter(n=>n.kind==='minor').length;
-  const reserved = staged.reduce((sum,o)=>sum+(o.kind==='ability'?HERO_ABILITY_CROWN_COST[o.abilityId]:0),0);
+  const reserved = staged.reduce((sum,o)=>sum+(o.kind==='ability'?HERO_ABILITY_CROWN_COST[o.abilityId]:o.kind==='treat' && service(world,o.unitId).path!=='surgeon'?3:0),0);
   const gold = world.economy.crownPower.victoria;
   return {title:'Royal treasury · '+gold+' Crown',lines:[
     'Next income if held · +'+projectedIncome(world,'victoria')+' Crown per round',
@@ -79,7 +80,7 @@ export function treasury(world:WorldState, ledger:readonly string[], staged:read
     'Battle rewards · '+Object.entries(KILL_REWARD).filter(([,n])=>n).map(([kind,n])=>kind+' +'+n).join(', ')+'. Positional kills earn 25% extra, rounded down.',
     'Last resolution · '+(ledger.join(' · ') || 'No change'),
     ...world.production.queues.victoria.filter(q=>q.queuedRound===world.turn.round).map(q=>'Paid for '+q.unitKind+' · −'+q.cost+' Crown'),
-    (gold-reserved)+' available · '+reserved+' reserved for powers',
+    (gold-reserved)+' available · '+reserved+' reserved for powers and care',
     'Tap a recruit below to buy. Commit, then use Build & deploy → Deploy on a green home or barracks tile.',
   ]};
 }

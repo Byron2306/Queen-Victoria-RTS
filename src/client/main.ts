@@ -126,7 +126,7 @@ campaignButton.onclick = () => {
     mission.title+' · '+mission.rival,
     mission.goal+' Defeating the Shadow King always wins.',
     'Tap either portrait during battle to replay dialogue.',
-    'Survivors heal and keep their rank, kills and class. Reserves and Victoria’s XP travel with you. Each battle starts with 10 Crown.',
+    'HP refills between battles. Untreated wounds, friendships, specialisations, rank, reserves and Victoria’s XP carry over. Start with 10 Crown.',
     'Progress saves on this browser after each commit. Uncommitted orders are temporary.',
   ],actions:saved ? [
     {label:wonChapter(chapter,saved.world)?'View victory':'Resume campaign',run:()=>{setCampaign(saved);start?.click()}},

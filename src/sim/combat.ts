@@ -1,3 +1,4 @@
+import { companyDamage } from './brotherhood';
 import { coveredDamage, clearShot } from './terrain';
 import { evaluatePositionalAttack } from './position';
 import { effectiveAttackRange, effectiveCooldownReload, incomingHeroDamageBps, outgoingHeroDamageBps } from './abilities';
@@ -72,7 +73,7 @@ export function resolveCombatTick(world: WorldState): CombatTickResult {
     const rankedDamage = Math.floor((outgoingDamage * combatModifiersForRank(militaryRecordFor(world, unitId).rank).damageBps) / 10000);
     const heroAdjusted = Math.floor((rankedDamage * incomingHeroDamageBps(world, target.id)) / 10000);
     const damage = Math.max(1, Math.floor((heroAdjusted * combatModifiersForRank(militaryRecordFor(world, target.id).rank).defenseBps) / 10000));
-    intents.push({ unitId, targetId: target.id, damage: coveredDamage(world,attacker,target,damage), positionalTags: [...positional.tags].sort() });
+    intents.push({ unitId, targetId: target.id, damage: companyDamage(world,unitId,target.id,coveredDamage(world,attacker,target,damage)), positionalTags: [...positional.tags].sort() });
     nextCombat[unitId] = { ...nextState, cooldownTicks: effectiveCooldownReload(world, unitId) };
   }
 

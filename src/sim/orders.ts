@@ -90,6 +90,7 @@ export interface AnnexTileOrder extends TacticalOrderBase {
 }
 
 export type TacticalOrder =
+  | (TacticalOrderBase & import('./brotherhood').Care)
   | MoveOrder
   | AttackOrder
   | AssaultOrder

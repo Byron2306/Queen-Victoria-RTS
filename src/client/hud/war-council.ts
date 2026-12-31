@@ -23,10 +23,16 @@ function knownWorld(world:WorldState):WorldState {
     banners:visible(banners??{})} as WorldState['territory']};
 }
 
+export function plannedCompany(world:WorldState,orders:readonly TacticalOrder[]) {
+  const known=knownWorld(world);
+  return resolveCommittedOrders({...known,turn:{...known.turn,phase:'victoria_resolve'}},orders).world;
+}
+
 const square=({x,y}:Coord)=>'('+x+', '+y+')';
 export function orderTitle(world:WorldState,o:TacticalOrder) {
   const actor='unitId' in o ? member(world.units[o.unitId])?.name??'Victoria' : '';
-  const action=o.kind==='ability'?o.abilityId:o.kind==='build_fortification'?'build '+o.fortificationKind:o.kind;
+  const action='patient' in o ? o.kind+' '+(member(world.units[o.patient]??world.brotherhood?.down[o.patient]?.unit)?.name??''):
+    o.kind==='specialise'?o.path:o.kind==='ability'?o.abilityId:o.kind==='build_fortification'?'build '+o.fortificationKind:o.kind;
   const target='targetUnitId' in o ? world.units[o.targetUnitId] : undefined;
   const cell='cell' in o?o.cell:o.kind==='move'?o.destination:
     'fortificationId' in o?fortificationsFor(world)[o.fortificationId]?.cell:target?.position;
@@ -48,6 +54,7 @@ export function forecast(world:WorldState,orders:readonly TacticalOrder[]) {
       if(o.kind==='ignite'||o.kind==='douse'||o.kind==='fell'||o.kind==='restore')
         description=groundReport(after,o.cell)||'Land restored';
       if(o.kind==='demolish' || o.kind==='rebuild') description=waterLabel(after,o.cell);
+      if('patient' in o) description=after.combat[o.patient]!.health+' HP · '+square(after.units[o.patient]!.position);
       if (o.kind==='siege') {
         const hp=fortificationsFor(after)[o.fortificationId]?.durability;
         description=hp?hp+' durability left':'Fort destroyed';

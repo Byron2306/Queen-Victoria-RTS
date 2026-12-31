@@ -35,7 +35,7 @@ export function remember(old:Legacy,cues:readonly Cue[],before:WorldState,after:
   const lessons=next.lessons;
   for (const cue of cues) {
     const victim=cue.target && cue.before.units[cue.target];
-    if (victim && !cue.after.units[victim.id]) {
+    if (victim && !cue.after.units[victim.id] && !cue.after.brotherhood?.down[victim.id]) {
       mark(victim.position,'shield',victim.faction==='victoria');
       if (victim.faction==='obsidian' && cue.faction==='victoria') lessons.raids=(lessons.raids??0)+1;
     }

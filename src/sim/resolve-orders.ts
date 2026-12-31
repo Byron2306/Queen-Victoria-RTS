@@ -1,3 +1,4 @@
+import { care, canFall, casualties, companyDamage } from './brotherhood';
 import { workLand, devastate } from './wildfire';
 import { workBridge } from './rivers';
 import { coveredDamage } from './terrain';
@@ -268,7 +269,7 @@ export function rootDamage(
       10000,
   );
   return {
-    damage: coveredDamage(world,attacker,world.units[targetId]!,Math.max(1, defended)),
+    damage: companyDamage(world,attackerId,targetId,coveredDamage(world,attacker,world.units[targetId]!,Math.max(1, defended))),
     positionalTags: [...positional.tags].sort(),
   };
 }
@@ -346,7 +347,8 @@ function resolveCombatOrder(
   };
 
   if (healthAfter === 0) {
-    events.push({
+    const wounded=canFall(world,target.id);
+    if(!wounded) events.push({
       type: 'unit.killed',
       tick: world.tick,
       unitId: target.id,
@@ -365,7 +367,7 @@ function resolveCombatOrder(
     delete military[target.id];
 
     const record = militaryRecordFor(afterAttack, attacker.id);
-    military[attacker.id] = { ...record, kills: record.kills + 1 };
+    if(!wounded) military[attacker.id] = { ...record, kills: record.kills + 1 };
 
     for (const id of Object.keys(combat)) {
       const state = combat[id];
@@ -406,6 +408,7 @@ function resolveCombatOrder(
     }
   }
 
+  afterAttack=casualties(world,afterAttack,attacker.id,root.positionalTags.length>0);
   const rewards = applyKillRewards(afterAttack, world, events);
   const hero = interpretHeroCombat(world, rewards.state, events);
   events.push(...rewards.events, ...hero.events);
@@ -520,6 +523,9 @@ export function resolveCommittedOrders(
       const chain = graph.valid ? graph.chains[order.orderId] : undefined;
       for (const link of chain?.links ?? []) usedSupportOrderIds.add(link.orderId);
       result = resolveCombatOrder(current, order, chain);
+    } else if(order.kind==='rescue'||order.kind==='treat'||order.kind==='specialise') {
+      const next=order.faction==='victoria' && care(current,order);
+      result=next?resolvedWithoutMutation(next,order.orderId):refused(current,order.orderId,'care_unavailable');
     } else if (order.kind === 'move') {
       result = resolveMove(current, order);
     } else if (order.kind === 'guard') {

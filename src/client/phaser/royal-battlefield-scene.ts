@@ -1,3 +1,4 @@
+import { eligible, service, care } from '../../sim/brotherhood';
 import { groundReport, patchAt, forecastSky } from '../../sim/wildfire';
 import {fireWatch, forestOrders} from '../hud/fire-watch';
 import {FireFront} from '../render/fire-front';
@@ -9,9 +10,9 @@ import { Duel, weapon } from '../render/duel';
 import { court } from '../hud/court';
 import { scarArt } from '../render/field-scars';
 import { freshLegacy, remember, honours, friendshipNews } from '../session/legacy';
-import { warCouncil } from '../hud/war-council';
+import { plannedCompany, warCouncil } from '../hud/war-council';
 import { showRoll } from '../hud/company-roll';
-import { chronicle, member, identity, muster, type Company } from '../session/company';
+import { withCompany, chronicle, member, identity, muster, type Company } from '../session/company';
 import { setClimate, showOpening, sky } from '../render/chapter-opening';
 import { BattleStory } from '../render/royal-dialogue';
 import { fieldAudio } from '../render/field-audio';
@@ -236,6 +237,14 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       // Empty legal cells win over oversized unit touch targets. Otherwise
       // tapping an adjacent move simply reselects the same nearby sprite.
       const cell = this.resolvePointerCell(point, layout.projection);
+      if(cell && !this.mode && typeof document!=='undefined') {
+        const down=Object.values(this.controller.world.brotherhood?.down??{}) as import('../../sim/brotherhood').Casualty[];
+        const patient=down.find(d=>d.unit.position.x===cell.x && d.unit.position.y===cell.y);
+        if(patient && !this.controller.world.occupancy[cell.x+','+cell.y] && !self.selectedUnitId) {
+          this.openCompany(patient.unit.id);
+          return;
+        }
+      }
       if (this.mode) {
         if (cell) this.targetAction(cell);
         return;
@@ -944,6 +953,26 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       showOpening(next.chapter);
     }
 
+    private openCompany(focus?:string) {
+      const current=this.controller.world as WorldState;
+      const commands=this.controller.runtime.commands;
+      const preview=plannedCompany(current,commands.peekTactical());
+      showRoll(current,this.company,campaign?chapters[campaign.chapter]!.title:'Skirmish',this.controller.playback.report,id=>{
+        this.selectUnit(current.units[id]?id:null);
+        const pos=current.units[id]?.position??current.brotherhood?.down[id]?.unit.position;
+        if(pos) this.centre(pos);
+      },action=>{
+        const pending:readonly TacticalOrder[]=commands.peekTactical();
+        if(pending.some(o=>('patient' in o && 'patient' in action && o.patient===action.patient) ||
+          (o.kind==='specialise' && action.kind==='specialise' && action.unitId===o.unitId))) return false;
+        if(!care(preview,action) || !commands.care(current,action)) return false;
+        (this as any).refreshHudText();
+        this.redrawRoyalMoveMarkers();
+        this.royalGuideInstruction.setText('Queued · '+action.kind+' · Commit orders to confirm');
+        return true;
+      },focus,preview);
+    }
+
     private checkResult() {
       if (this.finished || this.controller.playback.cue || typeof document==='undefined' || document.querySelector('dialog[open]')) return;
       const world = this.controller.world as WorldState;
@@ -959,6 +988,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
 
       showGuide({story:true,required:true,title:won ? last ? 'Campaign complete' : 'Victory' : world.match.status==='draw'?'Draw':'Defeat',
         lines:[run ? chapters[run.chapter]!.title : 'Skirmish',survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
+          ...Object.values(world.brotherhood?.down??{}).map(d=>identity(d.unit.id).name+(won?' · evacuated wounded':' · left on the field')),
           ...Object.values(this.company).filter(r=>r.lost).map(r=>'✦ '+identity(r.id).name+' · '+r.rank+' · fell at '+r.lost),
           ...survivors.map(u=>identity(u.id).name+' · '+u.kind+' · '+world.military[u.id]?.rank+' · '+world.military[u.id]?.kills+' kills'),
           ...(saveFailed ? ['Browser storage unavailable. Progress is temporary.'] : [])],actions});
@@ -1084,6 +1114,15 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         const t = (elapsed-cue.impact)/(cue.duration-cue.impact);
         fx.lineStyle(3,0xffdc76,1-t).strokeCircle(queen.x,queen.y,14+110*t);
       }
+      for(const d of Object.values(world.brotherhood?.down??{})) {
+        const p=tileCenter(d.unit.position,projection,topologyForWorld(world).id);
+        const x=p.x,y=p.y-6;
+        const pulse=self.reducedMotion?0:Math.sin((self.time?.now??0)/145);
+        bars.fillStyle(0xff911d,.25).fillCircle(x,y,16+2*pulse);
+        bars.fillStyle(0x470f1a,1).fillCircle(x,y,11);
+        bars.lineStyle(2,d.until<=world.turn.round?0xff5031:0xffdc81,1).strokeCircle(x,y,11);
+        bars.fillStyle(0xfff3c1,1).fillRect(x-2,y-7,4,14).fillRect(x-7,y-2,14,4);
+      }
       for (const [id,sprite] of self.unitSprites) {
         const unit = world.units[id];
         const hp = world.combat[id]?.health;
@@ -1096,6 +1135,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           fx.fillStyle(colour,.28).fillEllipse(sprite.x,sprite.y,span,span*.38);
           fx.lineStyle(2,colour,.95).strokeEllipse(sprite.x,sprite.y,span,span*.38);
           if (ability==='sovereign_line' && queen) fx.lineBetween(queen.x,queen.y,sprite.x,sprite.y);
+        }
+        if(service(world,id).wound) {
+          bars.fillStyle(0x8b1f26,1).fillCircle(sprite.x-14,sprite.y-8,6);
+          bars.fillStyle(0xffedbd,1).fillRect(sprite.x-15,sprite.y-12,2,8).fillRect(sprite.x-18,sprite.y-9,8,2);
         }
         if (hp >= max) continue;
         const tile = awaitlessTilePolygon(unit.position,projection,topologyForWorld(world).id);
@@ -1234,6 +1277,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       }
       this.guideButton ??= self.add.text(0,0,'How to play',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
         showGuide({title:'Take the beacons',lines:[
+          'Open Army to treat wounds, rescue troops and choose veteran specialisations. A gold cross marks a casualty. Red means the final turn.',
           ...(world.field?['Tap the weather for a forecast and active fires. Gold outlines warn of spread. Select a unit and tap adjacent woods to fell, ignite, douse or restore.']:[]),
           ...(world.terrain?['Open Terrain to scout the passes and jump to any square.',...Object.values(benefits)]:[]),
           'Start with 10 Crown. Buy a pawn immediately or save for powers. Tap Crown for income and costs. Tap Speed during turns, or Replay afterwards.',
@@ -1269,12 +1313,12 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       }));
       this.guideButton.setPosition(6,board.y+46).setVisible(active);
       this.rosterButton ??= self.add.text(0,0,'Army',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
-        const current = self.controller.world as WorldState;
-        showRoll(current,this.company,campaign?chapters[campaign.chapter]!.title:"Skirmish",self.controller.playback.report,id=>{
-          this.selectUnit(id);
-          this.centre(current.units[id]!.position);
-        });
+        this.openCompany();
       }));
+      const urgent=Object.keys(world.brotherhood?.down??{}).length;
+      const wounded=Object.keys(world.units).filter(id=>service(world,id).wound).length;
+      this.rosterButton.setText(urgent?'Rescue · '+urgent:wounded?'Army · '+wounded+' hurt':
+        Object.keys(world.units).some(id=>eligible(world,id))?'Army · ✦':'Army');
       this.rosterButton.setPosition(6,board.y+87).setVisible(active);
       const playback = this.controller.playback;
       this.replayButton ??= self.add.text(0,0,'↻ Replay',style).setDepth(190001).setInteractive().on('pointerdown',()=>click(()=>{
@@ -1416,14 +1460,15 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         }
       }
       if (cue?.target && elapsed >= cue.impact) {
-        const fallen = !cue.after.units[cue.target] && member(cue.before.units[cue.target]);
+        const down=cue.after.brotherhood?.down[cue.target];
+        const fallen = !down && !cue.after.units[cue.target] && member(cue.before.units[cue.target]);
         if (fallen && !this.memorialPlayed && !self.controller.playback.replaying) {
           this.memorialPlayed=true;
           const witnesses=Object.values(this.company).filter(r=>!r.lost && r.id!==fallen.id);
           const witness=witnesses.find(r=>r.friend===fallen.id && (r.bond??0)>=3) ?? witnesses.find(r=>r.keepsake?.startsWith(fallen.name)) ?? witnesses.find(r=>r.kind==='pawn') ?? witnesses[0];
           if (witness) fieldAudio.scene([{soldier:identity(witness.id),take:4}]);
         }
-        const damage = fallen ? fallen.name+' fell' : cue.after.units[cue.target] ? '−' + cue.damage + ' HP' : 'Defeated';
+        const damage = down?'down · Rescue by round '+down.until:fallen ? fallen.name+' fell' : cue.after.units[cue.target] ? '−' + cue.damage + ' HP' : 'Defeated';
         this.royalGuideInstruction.setText(cue.label + ' · ' + cue.before.units[cue.target].kind + ' ' + damage);
       }
       const target = cue?.target && self.unitSprites.get(cue.target);
@@ -1459,13 +1504,15 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         const resolved=self.controller.world;
         self.controller.runtime.world={...resolved,ai:{...resolved.ai,obsidian:{...resolved.ai.obsidian,profile:before.ai.obsidian.profile}}};
       }
-      const after=self.controller.world as WorldState;
+      let after=self.controller.world as WorldState;
       const place=campaign?chapters[campaign.chapter]!.title:'Skirmish';
       const previous=this.company;
       const victory=campaign?wonChapter(campaign.chapter,after):after.match.victor==='victoria';
       const winner=victory?'victoria':after.match.victor;
       if (winner) this.controller.playback.celebrate(after,winner);
       this.company=chronicle(this.company,before,after,place,self.controller.playback.casualties,victory);
+      after=withCompany(after,this.company);
+      self.controller.runtime.world=after;
       const past=this.legacy;
       this.priorScars=past.scars;
       this.legacy=remember(past,self.controller.playback.resolvedCues,before,after,place);
@@ -1474,6 +1521,18 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if (medals.length || letter) this.dispatch=()=>court(medals,letter);
       const report=self.controller.playback.report as string[];
       const homecoming=friendshipNews(previous,this.company);
+      for(const id of Object.keys(after.units)) {
+        if(!service(before,id).wound && service(after,id).wound) homecoming.push(identity(id).name+' wounded · Open Army');
+        if(eligible(after,id) && !eligible(before,id)) homecoming.push(identity(id).name+' · Choose a path in Army');
+      }
+      for(const id of Object.keys(before.brotherhood?.down??{})) {
+        if(after.units[id]) homecoming.push(identity(id).name+' returned wounded');
+        else if(!after.brotherhood?.down[id]) {
+          homecoming.unshift(identity(id).name+' · The lantern went out.');
+          const witness=Object.values(this.company).find(r=>r.friend===id && after.units[r.id]);
+          if(witness) fieldAudio.scene([{soldier:identity(witness.id),take:4}]);
+        }
+      }
       for (const r of medals) homecoming.push(identity(r.id).name+' · '+r.medals!.at(-1));
       if (letter) homecoming.push(letter);
       for (const soldier of Object.values(this.company)) {

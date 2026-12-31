@@ -1,3 +1,4 @@
+import { casualties, expire } from './brotherhood';
 import { advanceField, burning } from './wildfire';
 import { damageFortification, fortificationsFor } from './fortifications';
 import { refreshAllIntelligence } from './intelligence';
@@ -99,7 +100,7 @@ function resolveGeographyStage(world: WorldState): WorldState {
   // can immediately supply a node at this same round boundary.
   let working = resolveSettlement(world);
   working = evaluateNodeControlForRound(working).state;
-  const supplied = resolveSupplyAttrition(working);
+  const supplied = casualties(working,resolveSupplyAttrition(working));
   const losses = Object.keys(working.units).filter(id => !supplied.units[id]).map(unitId => ({
     type:'unit.killed' as const, unitId, tick:working.tick, byUnitIds:[], positionalBonusApplied:false,
   }));
@@ -154,7 +155,7 @@ export function resolveReinforcementPhase(
   for(const fort of Object.values(fortificationsFor(world))) {
     if(burning(world,fort.cell)) working=damageFortification(working,fort.id,1);
   }
-  working = advanceField(resolveGeographyStage(working));
+  working = expire(advanceField(resolveGeographyStage(working)));
   working = resolveManipulationStage(working);
   working = resolveForceDevelopmentStage(working);
   working = resolveHeroLifecycleStage(working);

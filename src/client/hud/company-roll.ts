@@ -1,3 +1,5 @@
+import { type Care, eligible, service } from '../../sim/brotherhood';
+import {aidCard,badge} from './aid';
 import { parade } from './parade';
 import type { WorldState } from '../../sim/types';
 import { identity, muster, type Company } from '../session/company';
@@ -5,7 +7,7 @@ import { cameo, type ArmyLine } from '../render/company-lines';
 import { fieldAudio } from '../render/field-audio';
 import { supplyText } from './field-guide';
 
-export function showRoll(world:WorldState,company:Company,currentBattle:string,report:string[],locate:(id:string)=>void) {
+export function showRoll(world:WorldState,company:Company,currentBattle:string,report:string[],locate:(id:string)=>void,queue?:(action:Care)=>boolean,focus?:string,preview:WorldState=world) {
   const panel=document.createElement('dialog');
   panel.className='field-guide company-roll';
   const add=(parent:HTMLElement,tag:string,text:string)=>{
@@ -15,15 +17,21 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
     return el;
   };
   const close=add(panel,'button','Close');
-  close.className='dismiss';
+  close.className='dismiss roll-close';
   close.onclick=()=>panel.close();
   add(panel,'h2','The Queen’s Company');
   add(panel,'button','Parade ground').onclick=parade;
   const production=world.production;
   add(panel,'p','Queued · '+(production.queues.victoria.map(q=>q.unitKind).join(', ')||'none')+
     '   /   Ready · '+(production.ready.victoria.map(q=>q.unitKind).join(', ')||'none'));
-  add(panel,'p','End three rounds together within two squares to become friends. Six shared watches forge a sworn bond.');
-  const records=Object.values(muster(world,company));
+  const help=add(panel,'details','');
+  add(help,'summary','Blood & Brotherhood · Field manual');
+  add(help,'p','Three shared watches within two squares create friendship. Friends take 2 less direct damage together. Six watches add 2 attack. A rescue seals a friendship or deepens it to a sworn bond.');
+  add(help,'p','At 40% HP or less, injuries last until treated. Each action costs one order. Treatment also costs 3 Crown unless a surgeon helps. A soldier may treat themselves.');
+  add(help,'p','Rescue a fallen troop within two turns. Friends and surgeons reach two squares. A sworn rescuer adds 10 HP. A second fall in the same battle is final. Win the field to evacuate anyone still alive.');
+  add(help,'p','Five kills or two rescues unlock a permanent choice of Sentinel, Vanguard or Surgeon. The king and Victoria can help but keep their royal roles.');
+  const priority=(id:string)=>world.brotherhood?.down[id]?3:service(world,id).wound?2:eligible(world,id)?1:0;
+  const records=Object.values(muster(world,company)).sort((a,b)=>priority(b.id)-priority(a.id));
   const lost=records.filter(r=>r.lost);
   const rows=add(panel,'section','');
   const render=(fallen:boolean)=>{
@@ -34,18 +42,27 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
       add(rows,'button','Locate Victoria').onclick=()=>{panel.close();locate('victoria-queen');};
     }
     if (fallen && !lost.length) add(rows,'p','Every name still answers the roll.');
-    for (const entry of records.filter(r=>fallen?!!r.lost:!!world.units[r.id])) {
+    for (const entry of records.filter(r=>fallen?!!r.lost:!!world.units[r.id]||!!world.brotherhood?.down[r.id])) {
       const soldier=identity(entry.id);
       const card=document.createElement('details');
       const head=document.createElement('summary');
+      const down=world.brotherhood?.down[entry.id];
+      if(down) card.className='urgent';
       head.append(cameo(soldier));
       const label=add(head,'span','');
       add(label,'strong',soldier.name+' · '+entry.kind);
-      add(label,'small',entry.rank+' · '+entry.kills+' kills · '+(entry.lost ??
+      const status=service(world,entry.id);
+      if(!fallen && (down || status.wound || status.path || eligible(world,entry.id))) {
+        head.append(badge(down?4:status.wound?5:status.path?['sentinel','vanguard','surgeon'].indexOf(status.path):3));
+        add(label,'small',down?'RESCUE · by round '+down.until:status.wound?'Wounded':status.path??'Choose specialisation');
+      }
+      add(label,'small',entry.rank+' · '+entry.kills+' kills · '+(entry.lost ?? (down?'Down':undefined) ??
         (world.combat[entry.id]?.health+' HP · '+supplyText(world,entry.id))));
       card.append(head);
       rows.append(card);
       card.ontoggle=()=>{if (card.open) card.scrollIntoView({block:'nearest'});};
+      if(!fallen && queue) aidCard(preview,entry.id,card,queue);
+      if(!fallen && (focus===entry.id || (!focus && down))) card.open=true;
       add(card,'p',soldier.trait);
       if (entry.friend) {
         const friend=identity(entry.friend);
@@ -62,7 +79,7 @@ export function showRoll(world:WorldState,company:Company,currentBattle:string,r
       if (entry.keepsake) add(card,'strong','✦ Keepsake · '+entry.keepsake);
       add(card,'p','Service · '+(entry.battles.join(' → ')||'Awaiting first orders'));
       for (const note of entry.memories) add(card,'small',note);
-      if (!fallen) add(card,'button','Locate').onclick=()=>{panel.close();locate(entry.id);};
+      if (!fallen) add(card,'button',down?'Find lantern':'Locate').onclick=()=>{panel.close();locate(entry.id);};
       const hear=(label:string,take:ArmyLine['take'])=>{
         add(card,'button','▶ '+label).onclick=()=>{panel.close();fieldAudio.troop({soldier,take},true);};
       };

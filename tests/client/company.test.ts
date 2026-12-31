@@ -14,8 +14,17 @@ it('retains a fallen veteran and surviving comrades across chapter changes and r
     military:{...w.military,[id]:{rank:'veteran',kills:6}}});
   c.runtime.world=before;
   c.endTurn();
-  const company=chronicle(run.company,before,c.world,'The Western March',c.playback.casualties);
-  expect(company[id]).toMatchObject({kills:6,rank:'veteran',lost:'The Western March · Round 1'});
+  let company=chronicle(run.company,before,c.world,'The Western March',c.playback.casualties);
+  expect(company[id]?.lost).toBeUndefined();
+  expect(c.world.brotherhood?.down[id]?.until).toBe(3);
+  expect(Object.values(company).some(r=>r.keepsake)).toBe(false);
+  for(let i=0;i<2;i++) {
+    while(c.playback.cue)c.update(100);
+    const prior=c.world;
+    c.endTurn();
+    company=chronicle(company,prior,c.world,'The Western March',c.playback.casualties);
+  }
+  expect(company[id]).toMatchObject({kills:6,rank:'veteran',lost:'The Western March · Round 3'});
   expect(Object.values(company).filter(r=>r.keepsake?.includes('Oswin Pike'))).toHaveLength(1);
   expect(company['victoria-knight-a']?.mourns).toBe(id);
   expect(run.openingCompany[id]?.lost).toBeUndefined();

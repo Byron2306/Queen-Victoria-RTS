@@ -87,13 +87,14 @@ export class OrderPlayback {
       const source = actor ? 'Shadow ' + before.units[actor]!.kind : 'unseen attacker';
       const victim = (member(before.units[target])?.name??'Victoria')+' · '+before.units[target]!.kind;
       const entry = victim + ' −' + hit.damage + ' HP · ' + source + ' · ' + hit.healthAfter + ' HP left';
-      if (hit.healthAfter === 0) this.report.unshift(victim + ' defeated by ' + source);
+      if (hit.healthAfter === 0) this.report.unshift(victim + ' defeated by ' + source +
+        (after.brotherhood?.down[target]?' · Rescue within two turns':''));
       this.report.push(entry);
     }
     if (order.faction === 'victoria') {
       const gold = after.economy.crownPower.victoria - before.economy.crownPower.victoria;
       const xp = after.heroes.victoria.xp - before.heroes.victoria.xp;
-      if (gold) this.ledger.push((gold > 0 ? 'Kill +' : 'Power −') + Math.abs(gold));
+      if (gold) this.ledger.push((gold > 0 ? 'Kill +' : order.kind==='treat'?'Care −':'Power −') + Math.abs(gold));
       if (gold > 0 || xp > 0) this.report.push('Kill · +' + gold + ' Crown · +' + xp + ' XP');
       if (order.kind === 'annex_tile') this.report.push('Frontier extended');
       if (order.kind === 'build_fortification') this.report.push(order.fortificationKind + ' built');
@@ -105,10 +106,17 @@ export class OrderPlayback {
     if(order.kind==='ignite'||order.kind==='douse'||order.kind==='fell'||order.kind==='restore')
       this.report.push(groundReport(after,order.cell)||'Land restored');
     if(order.kind==='demolish' || order.kind==='rebuild') this.report.push(waterLabel(after,order.cell));
+    if('patient' in order) {
+      const who=member(before.units[order.unitId])?.name??'Victoria';
+      const patient=member(after.units[order.patient])?.name;
+      this.report.unshift(who+(order.kind==='rescue'?' rescued ':' treated ')+patient);
+    }
+    if(order.kind==='specialise') this.report.push(member(after.units[order.unitId])?.name+' · '+order.path);
     const moving = order.kind === 'move';
     const strike = hit || order.kind==='siege';
     const side = order.faction === 'victoria' ? 'Royal' : 'Shadow';
-    const cell = 'cell' in order ? order.cell :
+    const cell = 'patient' in order ? after.units[order.patient]?.position :
+      'cell' in order ? order.cell :
       'fortificationId' in order ? fortificationsFor(before)[order.fortificationId]?.cell : undefined;
     this.queue.push({ before, after, actor, target, action:order.kind, faction:order.faction, damage: target ? hit?.damage : undefined,
       highlight: order.faction==='victoria' && cell ? [cell] : undefined,
@@ -132,6 +140,9 @@ export class OrderPlayback {
       const fresh=active.filter(k=>before.field?.patches[k]?.kind!=='fire');
       if(fresh.length) this.report.unshift('Wildfire · '+fresh.length+(fresh.length===1?' new fire':' new fires')+' · Tap weather to locate');
       else if(!active.length && Object.values(before.field?.patches??{}).some(p=>p.kind==='fire')) this.report.push('Last flames extinguished');
+    }
+    for(const [id,d] of Object.entries(after.brotherhood?.down??{})) {
+      this.report.unshift(member(d.unit)?.name+' · Rescue by round '+d.until+' · Open Army');
     }
     const income = projectedIncome(after, 'victoria');
     const spent = before.economy.crownPower.victoria + income - after.economy.crownPower.victoria;
@@ -160,11 +171,11 @@ export class OrderPlayback {
       const cause=fire?(hp-remaining>fire?'fire and supply loss':'wildfire'):'out of supply';
       const label=u.kind+' · '+cause;
       const damage = hp-remaining;
-      this.report.unshift(u.kind + (remaining ? ' −' + damage + ' HP' : ' lost') + ' · '+cause);
+      this.report.unshift(u.kind + (remaining ? ' −' + damage + ' HP' : after.brotherhood?.down[u.id]?' down':' lost') + ' · '+cause);
       const units = {...snapshot.units}, combat = {...snapshot.combat};
       if (remaining) combat[u.id] = after.combat[u.id]!;
       else { delete units[u.id]; delete combat[u.id]; }
-      const next = {...snapshot, units, combat};
+      const next = {...snapshot, units, combat,...(after.brotherhood?{brotherhood:after.brotherhood}:{})};
       this.queue.push({before:snapshot,after:next,target:u.id,damage,label,duration:1250,impact:420});
       snapshot = next;
     }

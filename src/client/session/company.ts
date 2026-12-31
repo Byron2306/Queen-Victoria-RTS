@@ -1,3 +1,4 @@
+import { service, injuries, type Service, type Brotherhood } from '../../sim/brotherhood';
 import type { WorldState,UnitState } from '../../sim/types';
 import { militaryRecordFor } from '../../sim/rank';
 
@@ -48,16 +49,39 @@ export function muster(world:WorldState, prior:Company={}):Company {
   return roll;
 }
 
+// Mirror the roll's reciprocal bonds into simulation snapshots. Keep the
+// presentation-only names and memories out of combat and AI state.
+export function withCompany(w:WorldState,roll:Company):WorldState {
+  const records:Brotherhood['records']={};
+  for(const id of [...Object.keys(w.units),...Object.keys(w.brotherhood?.down??{})]) {
+    const r=roll[id];
+    if(!r) continue;
+    const s:Service={...service(w,id)};
+    delete s.friend;
+    delete s.bond;
+    if(r.friend && r.bond) { s.friend=r.friend; s.bond=r.bond; }
+    records[id]=s;
+  }
+  return {...w,brotherhood:{records,down:w.brotherhood?.down??{}}};
+}
+
 // Record once at commit, never on a presentation frame. New entries are
 // immutable relative to the chapter checkpoint so retry restores the roll.
 export function chronicle(prior:Company,before:WorldState,after:WorldState,place:string,casualties=new Map<string,WorldState>(),victory=false):Company {
   const roll=muster(before,prior);
   const round=before.turn.round;
-  const fallen=Object.values(before.units).filter(u=>member(u) && !after.units[u.id]);
+  const previous=before.brotherhood?.down??{};
+  const pending=after.brotherhood?.down??{};
+  const present=[...Object.values(before.units),...Object.values(previous).map(d=>d.unit)];
+  for(const d of Object.values(previous)) {
+    const {id,kind}=d.unit;
+    roll[id]??={id,kind,...d.military,battles:[],memories:[]};
+  }
+  const fallen=present.filter(u=>member(u) && !after.units[u.id] && !pending[u.id]);
   // A decorated casualty leaves a token with a friend, then the nearest survivor.
   for (const lost of fallen) {
     const final=casualties.get(lost.id)??before;
-    if (militaryRecordFor(final,lost.id).kills<5) continue;
+    if ((previous[lost.id]?.military??militaryRecordFor(final,lost.id)).kills<5) continue;
     const cell=final.units[lost.id]?.position??lost.position;
     const distance=(u:UnitState)=>Math.abs(u.position.x-cell.x)+Math.abs(u.position.y-cell.y);
     const friend=(roll[lost.id]?.bond??0)>=3?roll[lost.id]?.friend:undefined;
@@ -68,21 +92,40 @@ export function chronicle(prior:Company,before:WorldState,after:WorldState,place
     const token=identity(lost.id).name+'’s '+({rook:'mason’s square',knight:'spurs',bishop:'bell'}[lost.kind as string]??'shield clasp');
     roll[heir.id]={...old,keepsake:token,memories:[...old.memories,place+' · Entrusted with '+token+'.']};
   }
-  for (const u of Object.values(before.units)) {
+  for (const u of present) {
     if (!member(u)) continue;
     const old=roll[u.id]!;
     const living=after.units[u.id];
-    const service=militaryRecordFor(living?after:casualties.get(u.id)??before,u.id);
+    const service=living?militaryRecordFor(after,u.id):pending[u.id]?.military??previous[u.id]?.military??
+      militaryRecordFor(casualties.get(u.id)??before,u.id);
     const entry:RecordEntry={...old,...service,kind:living?.kind??u.kind,
       battles:[...new Set([...old.battles,place])],memories:[...old.memories]};
     const note=(message:string)=>entry.memories.push(place+' · Round '+round+' · '+message);
     if (entry.kind!==old.kind) note('Promoted from '+old.kind+' to '+entry.kind+'.');
     if (service.kills>old.kills) note('Kills · '+service.kills+' · '+service.rank);
-    if (!living) {
+    const then=before.brotherhood?.records[u.id], now=after.brotherhood?.records[u.id];
+    if(now?.wound && now.wound!==then?.wound) note(injuries[now.wound]);
+    if(now?.path && !then?.path) note('Took the oath of the '+now.path+'.');
+    if(then?.wound && now && !now.wound) note('Back on my feet. '+(now.treatedBy===u.id?'Bound my own wounds.':'Treated by '+(now.treatedBy==='victoria-queen'?'Victoria':identity(now.treatedBy!).name)+'.'));
+    if(now?.savedBy && !then?.savedBy) {
+      const who=now.savedBy==='victoria-queen'?'Victoria':identity(now.savedBy).name;
+      note(who+' found me in the dark. I knew the voice before I saw the lantern.');
+    }
+    for(const [id,s] of Object.entries(after.brotherhood?.records??{})) {
+      if(s.savedBy===u.id && !before.brotherhood?.records[id]?.savedBy) {
+        note('Carried '+identity(id).name+' home. They held on to my sleeve the whole way.');
+        if(!entry.medals?.includes('Lantern of Mercy')) entry.medals=[...(entry.medals??[]),'Lantern of Mercy'];
+      }
+    }
+    if(pending[u.id]) {
+      if((entry.bond??0)<3){delete entry.bond;delete entry.friend;}
+      if(!previous[u.id]) note('Went down. The company left a lantern burning.');
+      if(victory) note('Our stretcher party found me after the fighting stopped.');
+    } else if (!living) {
       entry.lost=place+' · Round '+round;
       note('Fell in service to the Crown.');
     } else {
-      const medals=[...(old.medals??[])];
+      const medals=[...(entry.medals??[])];
       const award=(title:string)=>{
         if (medals.includes(title)) return;
         medals.push(title);
@@ -109,6 +152,16 @@ export function chronicle(prior:Company,before:WorldState,after:WorldState,place
   // and bereavement. Unfinished introductions require consecutive rounds.
   const living=Object.values(after.units).filter(u=>member(u) && roll[u.id]).sort((a,b)=>a.id.localeCompare(b.id));
   const paired=new Set<string>();
+  // A rescue can turn strangers into friends. Honour established oaths.
+  for(const a of living) {
+    const b=service(after,a.id).savedBy;
+    if(!b || service(before,a.id).savedBy || !after.units[b] || !roll[b] || paired.has(a.id) || paired.has(b)) continue;
+    const r=roll[a.id]!,s=roll[b]!;
+    if(((r.bond??0)>=3 && r.friend!==b) || ((s.bond??0)>=3 && s.friend!==a.id)) continue;
+    const bond=r.friend===b && (r.bond??0)>=3?6:3;
+    r.friend=b; s.friend=a.id; r.bond=s.bond=bond;
+    paired.add(a.id); paired.add(b);
+  }
   const pairs=living.flatMap((a,i)=>living.slice(i+1).map(b=>({a,b,
     distance:Math.max(Math.abs(a.position.x-b.position.x),Math.abs(a.position.y-b.position.y)),
     strength:roll[a.id]?.friend===b.id?roll[a.id]?.bond??0:0})))

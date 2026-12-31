@@ -2,7 +2,7 @@ import { newField } from '../../sim/wildfire';
 import { waterways } from '../../sim/rivers';
 import { landscape } from '../../sim/terrain';
 import { freshLegacy, nextField, type Legacy } from './legacy';
-import { muster, type Company } from './company';
+import { muster, withCompany, type Company } from './company';
 import { fortifyChapter } from './battlefields';
 import { createPhase6SkirmishWorld } from './skirmish';
 import { refreshAllIntelligence } from '../../sim/intelligence';
@@ -42,7 +42,8 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
     // Preserve identities (including promoted pawns) and rebuild opening occupancy
     // from survivors. The sovereign and Victoria always return for the next map.
     const opening = Object.values(world.units);
-    const troops = Object.values(prior.units).filter(u=>u.faction==='victoria' && u.kind!=='king' && u.kind!=='queen');
+    const evacuated=Object.values(prior.brotherhood?.down??{});
+    const troops = [...Object.values(prior.units),...evacuated.map(d=>d.unit)].filter(u=>u.faction==='victoria' && u.kind!=='king' && u.kind!=='queen');
     const positions = opening.filter(u=>u.faction==='victoria' && u.kind!=='king' && u.kind!=='queen').map(u=>u.position);
     for (const x of [5,3,1]) for (let y=12;y<=19;y++) positions.push({x,y});
     const units: UnitState[] = opening.filter(u=>u.faction==='obsidian' || u.kind==='king' || u.kind==='queen');
@@ -50,12 +51,20 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
     const fresh = createWorld(units,{topologyId:'triptych-v2',heroIds:{victoria:'victoria-queen'},aiFactions:['obsidian']});
     const military = {...fresh.military};
     for (const u of units) if (u.faction==='victoria' && prior.military[u.id]) military[u.id]=prior.military[u.id]!;
+    for(const d of evacuated) military[d.unit.id]=d.military;
+    const records={...prior.brotherhood?.records};
+    for(const [id,r] of Object.entries(records)) {
+      const copy={...r};
+      delete copy.recovered;
+      delete copy.savedBy;
+      records[id]=copy;
+    }
     const hero = prior.heroes.victoria;
     const {queues,ready,nextEntryOrdinal} = prior.production;
     world = resolveRankUps({
       ...applyTriptychOpeningFortifications(applyTriptychOpeningTerritory(fresh)),
       startingCapacity:Math.max(8,capacityUsage(prior,'victoria')),
-      military,
+      military,brotherhood:{records,down:{}},
       economy:{crownPower:{victoria:10,obsidian:10}},
       production:{...fresh.production,queues:{victoria:queues.victoria.map(q=>({...q,queuedRound:0})),obsidian:[]},
         ready:{victoria:ready.victoria,obsidian:[]},nextEntryOrdinal:{victoria:nextEntryOrdinal.victoria,obsidian:1}},
@@ -65,6 +74,7 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
   world = fortifyChapter({...world,field:newField(chapter), rivers:waterways(chapter), terrain:landscape(chapter)},chapter);
   world = refreshAllIntelligence({...world,ai:{...world.ai,obsidian:{...world.ai.obsidian,profile:scenario.rival}}});
   const company=muster(world,priorCompany);
+  world=withCompany(world,company);
   const legacy=nextField(history);
   return {legacy,openingLegacy:legacy,chapter,start:world,world,company,openingCompany:company};
 }
@@ -83,6 +93,8 @@ export function readCampaign():Campaign|null {
     data.openingLegacy ??= freshLegacy();
     data.openingCompany ??= muster(data.start);
     data.company ??= muster(data.world);
+    if(!data.world.brotherhood) data.world=withCompany(data.world,data.company);
+    if(!data.start.brotherhood) data.start=withCompany(data.start,data.openingCompany);
     return data;
   } catch {return null;}
 }
