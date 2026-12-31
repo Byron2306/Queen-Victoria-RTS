@@ -618,3 +618,17 @@ body > .weather:is(.storm,.mist,.torchlight) {
   .black-writ section p {margin:5px 0;}
   .black-writ header {padding:11px 16px;}
 }
+.king-study.strategist header {
+  background-image:linear-gradient(90deg,#100d18ed,transparent 78%),url('/assets/ui/strategist.webp');
+  background-position:center 12%;
+}
+.strategist section>button {width:100%;margin:3px 0;text-align:left;background:#311e28;}
+.strategist section>button:is(:hover,:focus) {background:#712f3d;}
+.strategist details {margin-top:12px;}
+.strategist summary {cursor:pointer;color:#f4c782;padding:6px 0;}
+.strategist details button {padding:7px;font-size:13px;}
+@media(max-height:480px) {
+  .strategist header {padding:10px 15px;}
+  .strategist section {font-size:14px;padding:10px 14px;}
+  .strategist section p {margin:5px 0;}
+}

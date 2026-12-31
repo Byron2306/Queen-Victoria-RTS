@@ -1,3 +1,4 @@
+import {strategist,operationName} from '../hud/strategist';
 import {warrants,outcomes} from '../hud/grudge';
 import {buyWard,blades} from '../../sim/grudge';
 import {intelligenceReport} from '../hud/thinking';
@@ -1377,7 +1378,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           const targets = nodes.filter(n=>!held.includes(n)).sort((a,b)=>a.center.x-b.center.x);
           const target = campaign.chapter===3&&!held.some(n=>n.kind==='crown'&&n.center.y>16)?targets.find(n=>n.kind==='crown'&&n.center.y>16):
             campaign.chapter===3||campaign.chapter===4?targets.find(n=>n.kind==='minor'):(campaign.chapter===1 && !held.some(n=>n.kind==='crown') ? targets.find(n=>n.kind==='crown') : targets[0]);
-          showGuide({title:mission.title,leadAction:true,leadCount:world.council?.war?3:2,lines:[mission.goal,
+          showGuide({title:mission.title,leadAction:true,leadCount:world.council?.war?4:3,lines:[mission.goal,
+            ...(world.ai.obsidian.operations?.history[0]?['Last manoeuvre · '+operationName(world.ai.obsidian.operations.history[0].kind)]:[]),
             ...(world.ai.obsidian.grudge?.writ?['Black warrant · '+identity(world.ai.obsidian.grudge.writ.target).name+' · through round '+world.ai.obsidian.grudge.writ.until]:[]),
             ...(world.ai.obsidian.study?.active?['Shadow counter · '+counters[world.ai.obsidian.study.active].name]:[]),...warReport(world),...questText(world),held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
             'Defeat the Shadow King for immediate victory. Rival · '+mission.rival,
@@ -1385,7 +1387,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
             ...(this.legacy.response&&!world.ai.obsidian.study?.active?['Shadow orders · '+this.legacy.response.profile+' · '+this.legacy.response.rounds+' rounds left']:[]),
             ...this.legacy.letters,
             saveFailed?'Saving unavailable on this browser.':'Autosaved after each commit. Leaving discards uncommitted changes.'],
-            actions:[...(world.council?.war?[{label:'Siege camp',run:()=>this.summonWar()}]:[]),{label:'Thinking King',run:()=>intelligenceReport(world)},{label:'King’s Grudge',run:()=>this.showWarrant()},{label:'Kingdom map',run:()=>atlas(campaign!)},{label:'The Royal Court',run:()=>this.summonCourt()},...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
+            actions:[...(world.council?.war?[{label:'Siege camp',run:()=>this.summonWar()}]:[]),{label:'Thinking King',run:()=>intelligenceReport(world)},{label:'King’s Grudge',run:()=>this.showWarrant()},{label:'Grand Strategist',run:()=>strategist(world)},{label:'Kingdom map',run:()=>atlas(campaign!)},{label:'The Royal Court',run:()=>this.summonCourt()},...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
               {label:'Replay intro',run:()=>showOpening(campaign!.chapter)},
               {label:'Return to title',run:()=>location.reload()}]});
         }));
@@ -1730,6 +1732,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if(study && (study.active!==before.ai.obsidian.study?.active || (study.opening && study.round===1))) {
         homecoming.unshift(study.active?'Shadow counter · '+counters[study.active].name+' · War → Thinking King':'Shadow scouts lost the trail.');
       }
+      const manoeuvre=after.ai.obsidian.operations?.history[0];
+      if(manoeuvre?.round===before.turn.round) homecoming.unshift(operationName(manoeuvre.kind)+' · '+manoeuvre.resolved+'/'+manoeuvre.total+' orders · War → Grand Strategist');
       const ledger=after.ai.obsidian.grudge;
       const writ=ledger?.writ;
       if(writ && ledger && writ.issued===before.turn.round && !victory && after.match.status==='active') {

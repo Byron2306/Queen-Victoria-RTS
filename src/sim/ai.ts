@@ -1,3 +1,5 @@
+import {deriveFactionSupply} from './supply';
+import {grandStrategy,type Proposal} from './strategy';
 import {huntMove} from './grudge';
 import {effectiveAttackRange} from './abilities';
 import {rootDamage} from './resolve-orders';
@@ -614,6 +616,7 @@ export function shadowDoctrine(planning:WorldState):AICommanderState['profile'] 
 
 export function planShadowTurn(
   world: WorldState,
+  observe?: (proposal:Proposal,start:number)=>void,
 ): readonly TacticalOrder[] {
   if (
     world.match.status !==
@@ -774,6 +777,18 @@ export function planShadowTurn(
     }
   }
 
+  if(planning.council && orders.length<availableRoyalCommands) {
+    const operation=grandStrategy(planning,informed,usedActors,reserved,committed,availableRoyalCommands-orders.length);
+    if(operation) {
+      observe?.(operation,orders.length);
+      for(const step of operation.steps) {
+        push({...step,faction});
+        usedActors.add(step.unitId);
+        if(step.kind==='move') reserved.add(`${step.destination.x},${step.destination.y}`);
+      }
+    }
+  }
+
   /*
    * Priority 2:
    * immediate legal attacks.
@@ -857,6 +872,7 @@ export function planShadowTurn(
   // Cut a known enemy supply crossing, otherwise reopen friendly routes.
   const ground=strategicTiles(planning);
   for(const [key,span] of Object.entries(planning.rivers??{})) {
+    if(orders.some(o=>o.kind==='demolish'&&o.cell.x+','+o.cell.y===key)) continue;
     if(span.kind!=='bridge') continue;
     const [x,y]=key.split(',').map(Number);
     const cell={x:x!,y:y!};
@@ -875,7 +891,17 @@ export function planShadowTurn(
   const tiles = Object.values(ground);
   const open = tiles.filter(t=>!planning.occupancy[t.id] &&
     informed.intelligence.byFaction.obsidian[t.id]?.visibility==='observed');
-  if (doctrine==='architect') {
+  // Extend the supply spine toward stranded forces before buying more forts.
+  const detached=planning.council?Object.values(planning.units).filter(u=>u.faction===faction &&
+    (planning.supply.exposureRoundsByUnit[u.id]??0)>0 && !usedActors.has(u.id)):[];
+  const supplied=detached.length?new Set(deriveFactionSupply(planning,faction).suppliedTileIds):null;
+  const link=supplied && open.filter(t=>t.factionControl==='neutral' && !burning(planning,t) &&
+    topology.orthogonalNeighbors(t.x,t.y).some(n=>supplied.has(`${n.x},${n.y}`)) &&
+    canFactionClaimTile(planning,faction,t,'annex_command').allowed)
+    .map(t=>({t,steps:Math.min(...detached.map(u=>Math.abs(t.x-u.position.x)+Math.abs(t.y-u.position.y)))}))
+    .filter(x=>x.steps<=3).sort((a,b)=>a.steps-b.steps||a.t.id.localeCompare(b.t.id))[0];
+  if(link) push({kind:'annex_tile',faction,cell:{x:link.t.x,y:link.t.y}});
+  if (!link && doctrine==='architect') {
     const forts = Object.values(fortificationsFor(informed)).filter(f=>f.faction===faction);
     const damaged = forts.find(f=>f.durability<3);
     if (damaged) push({kind:'repair_fortification',faction,fortificationId:damaged.id});
@@ -887,7 +913,7 @@ export function planShadowTurn(
         fortificationId:'shadow-outpost-'+informed.turn.round,cell:{x:site.x,y:site.y}});
     }
   }
-  if (doctrine==='conqueror' || doctrine==='economist') {
+  if (!link && (doctrine==='conqueror' || doctrine==='economist')) {
     const nodes = Object.values(planning.territory.nodes).filter(n=>n.owner!==faction);
     const score = (cell:Coord)=>Math.min(...nodes.map(n=>distance(cell,n.center) -
       (doctrine==='economist' && n.kind==='crown'?4:0)));
@@ -915,6 +941,11 @@ export function planShadowTurn(
   };
   if (doctrine!=='balanced') intentions.sort((a,b)=>priority(b)-priority(a));
 
+  if(link && orders.some(o=>o.kind==='annex_tile')) {
+    for(const u of detached) {
+      if(Math.abs(link.t.x-u.position.x)+Math.abs(link.t.y-u.position.y)===1) usedActors.add(u.id);
+    }
+  }
   const advance=(objective:Coord,preferred?:RecruitableUnitKind)=>{
     const move=bestProgressMove(informed,faction,objective,usedActors,reserved,preferred,planning);
     if(!move) return;

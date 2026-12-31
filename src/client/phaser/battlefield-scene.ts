@@ -1,3 +1,4 @@
+import {debrief,type Proposal} from '../../sim/strategy';
 import {deed,settleGrudges,type Deed} from '../../sim/grudge';
 import {studyTurn,witness,type Tactic} from '../../sim/thinking';
 import { OrderPlayback } from '../render/order-playback';
@@ -180,8 +181,11 @@ export class BattlefieldSceneController {
     world =
       shadowEconomy.state;
 
-    const shadowOrders =
-      planShadowTurn(world);
+    const mission:{plan?:Proposal;start:number}={start:0};
+    const shadowOrders=planShadowTurn(world,(plan,start)=>{
+      mission.plan=plan;
+      mission.start=start;
+    });
 
     for (
       const order of
@@ -224,6 +228,13 @@ export class BattlefieldSceneController {
       clearPendingOrders(
         shadow.world,
       );
+    if(mission.plan) {
+      const outcomes=shadow.outcomes.slice(mission.start,mission.start+mission.plan.steps.length);
+      world=debrief(world,mission.plan,outcomes.filter(o=>o.status==='RESOLVED').length);
+    } else if(world.ai.obsidian.operations?.pending) {
+      const operations={...world.ai.obsidian.operations,pending:null};
+      world={...world,ai:{...world.ai,obsidian:{...world.ai.obsidian,operations}}};
+    }
 
     if (
       world.match.status !==
