@@ -1,3 +1,4 @@
+import {journey} from './hud/journey'
 import {atlas} from './hud/atlas'
 import {kingdoms} from './session/overworld'
 import {hall,importRoll} from './hud/vigil'
@@ -122,9 +123,15 @@ const saved = readCampaign()
 if(saved) importRoll(saved.company)
 if (saved) campaignButton.textContent = 'Campaign · '+kingdoms[saved.chapter]!
 campaignButton.onclick = () => {
-  const openMap=(run:ReturnType<typeof beginChapter>)=>atlas(run,next=>{setCampaign(next);start?.click()})
+  const launch=(run:ReturnType<typeof beginChapter>)=>{setCampaign(run);start?.click()}
+  const openMap=(run:ReturnType<typeof beginChapter>)=>atlas(run,launch)
   const startChapter = () => openMap(beginChapter())
   const reset = () => showGuide({title:'Restart campaign?',lines:['This replaces the campaign saved in this browser.'],actions:[{label:'Replace save',run:startChapter}]})
+  if(saved?.road) {
+    showGuide({title:'The Roads of War',lines:['On the road to '+kingdoms[saved.chapter],...saved.road.log],actions:[
+      {label:'Resume journey',run:()=>journey(saved,launch)},{label:'New campaign',run:reset}]})
+    return
+  }
   const chapter = saved?.chapter ?? 0
   const mission = chapters[chapter]!
   showGuide({title:'The Five Kingdoms · '+kingdoms[chapter],lines:[

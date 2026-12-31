@@ -1,3 +1,4 @@
+import {questText,resolveQuest,roadEpilogue} from '../session/roads';
 import {atlas} from '../hud/atlas';
 import {ending,route} from '../session/overworld';
 import {resolveSuccession} from '../../sim/dynasty';
@@ -1025,7 +1026,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if (run && !won) actions.unshift({label:'Retry chapter',run:()=>this.enterChapter({...run,world:run.start,company:run.openingCompany,legacy:run.openingLegacy})});
 
       showGuide({story:true,required:true,title:won ? last ? 'Campaign complete' : 'Victory' : world.match.status==='draw'?'Draw':'Defeat',
-        lines:[run ? chapters[run.chapter]!.title : 'Skirmish',...(run&&won&&last?[ending(run)]:[]),survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
+        lines:[run ? chapters[run.chapter]!.title : 'Skirmish',...questText(world),...(run&&won&&last?[ending(run),...roadEpilogue(world)]:[]),survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
           ...Object.values(world.brotherhood?.down??{}).map(d=>identity(d.unit.id).name+(won?' · evacuated wounded':' · left on the field')),
           ...Object.values(this.company).filter(r=>r.lost).map(r=>'✦ '+identity(r.id).name+' · '+r.rank+' · fell at '+r.lost),
           ...Object.values(this.company).filter(r=>r.deserted).map(r=>identity(r.id).name+' · deserted at '+r.deserted),
@@ -1316,7 +1317,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           const targets = nodes.filter(n=>!held.includes(n)).sort((a,b)=>a.center.x-b.center.x);
           const target = campaign.chapter===3&&!held.some(n=>n.kind==='crown'&&n.center.y>16)?targets.find(n=>n.kind==='crown'&&n.center.y>16):
             campaign.chapter===3||campaign.chapter===4?targets.find(n=>n.kind==='minor'):(campaign.chapter===1 && !held.some(n=>n.kind==='crown') ? targets.find(n=>n.kind==='crown') : targets[0]);
-          showGuide({title:mission.title,lines:['Tap either portrait to hear earlier dialogue.',mission.goal,held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
+          showGuide({title:mission.title,lines:['Tap either portrait to hear earlier dialogue.',mission.goal,...questText(world),held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
             'Defeat the Shadow King for immediate victory. Rival · '+mission.rival,
             world.field?forecastSky(campaign.chapter,world.turn.round):'Weather · '+sky(campaign.chapter,world.turn.round)+' · visual only',
             ...(this.legacy.response?['Shadow orders · '+this.legacy.response.profile+' · '+this.legacy.response.rounds+' rounds left']:[]),
@@ -1586,6 +1587,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const winner=victory?'victoria':after.match.victor;
       const dusk=resolveSuccession(nightfall(after,before.turn.round,victory),before.turn.round,victory);
       after=settleSpirit(before,dusk===after?after:refreshAllIntelligence(dusk),victory);
+      after=resolveQuest(after,victory);
       if (winner) this.controller.playback.celebrate(after,winner);
       this.company=chronicle(this.company,before,after,place,self.controller.playback.casualties,victory);
       const dead=rememberFallen(previous,this.company);
@@ -1645,6 +1647,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           else if(!d.settled && after.turn.round>=d.due-2) homecoming.unshift('Court → Dynasty · '+(d.heir?'Vote at dusk, round ':'Name an heir by round ')+d.due);
         }
       }
+      if(before.council?.quest?.status==='open'&&after.council?.quest?.status==='fulfilled') homecoming.unshift('Promise kept · +4 Crown · +10 morale');
       report.unshift(...homecoming);
       for (const u of Object.values(before.units)) {
         const record=this.company[u.id];

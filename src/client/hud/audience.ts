@@ -232,7 +232,7 @@ export function openCourt(read:()=>WorldState,commit:(action:Seal)=>string,queue
       if(!c.history.length) add(body,'p','No rulings have been sealed.');
       for(const record of c.history) {
         const entry=add(body,'article');
-        add(entry,'small',kingdoms[record.chapter]+' · Round '+record.round+' · '+record.title);
+        add(entry,'small',kingdoms[record.chapter]+(record.round?' · Round '+record.round:' · On the road')+' · '+record.title);
         add(entry,'strong',record.ruling);
         add(entry,'small',record.outcome);
       }

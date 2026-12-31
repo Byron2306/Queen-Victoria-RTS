@@ -25,6 +25,7 @@ export const chapters = [
 ] as const;
 
 export interface Campaign {
+  road?:import('./roads').Road;
   route?:import('./overworld').March[];
   legacy:Legacy;
   openingLegacy:Legacy;

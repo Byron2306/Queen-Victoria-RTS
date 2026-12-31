@@ -527,3 +527,26 @@ body > .weather:is(.storm,.mist,.torchlight) {
   .atlas .map-pin small {font-size:10px;}
 }
 #campaign:not(:empty) {font-size:clamp(11px,1.65vw,21px);}
+
+.journey .road-bar {position:absolute;top:0;left:0;right:0;padding:6px 2%;text-align:center;font-size:clamp(12px,1.4vw,16px);color:#ffe5a1;background:linear-gradient(#160d16f7,#160d16ad);border-bottom:1px solid #d2a660;}
+.road-art {position:absolute;bottom:0;left:0;right:0;aspect-ratio:4.08;background:url('/assets/ui/roads.webp') center top/100% 408%;border-top:2px solid #e3bd75;box-shadow:0 -4px 12px #140912aa;pointer-events:none;}
+.road-army {position:absolute;display:flex;filter:drop-shadow(1px 2px 1px #170918) drop-shadow(0 0 3px #ffe798);z-index:1;}
+.road-army i {width:clamp(36px,6.2vw,78px);aspect-ratio:1;margin-left:-2.7vw;background-size:800% 700%;background-position:0 16.667%;animation:road-trot .9s steps(8) infinite;}
+.road-army i:nth-child(2){animation-delay:-.25s}
+.road-army i:nth-child(3){animation-delay:-.55s}
+.road-army span {position:absolute;bottom:0;left:-15%;font-size:21px;color:gold;}
+@keyframes road-trot {to {background-position:114.2857% 16.667%;}}
+@media(prefers-reduced-motion:reduce){.road-army i{animation:none}}
+.journey .realm-book button {display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px;}
+.journey .realm-book button small {color:#ffe8bd;font-weight:normal;line-height:1.22;margin-top:2px;}
+.journey button:disabled {opacity:.5;cursor:default;}
+.journey .realm-book {max-height:min(76dvh,51vw);overflow:auto;box-sizing:border-box;}
+@media(max-width:700px){.journey .realm-book {max-height:none;} .road-army i {margin-left:-18px;}}
+@media(min-width:701px) and (max-height:560px){.journey .realm-book{max-height:calc(96dvh - 61px);} .journey .realm-book button {padding:5px 7px;}}
+.road-army i:first-child {margin-left:0;}
+.road-army .caravan {position:relative;order:-1;align-self:flex-end;left:auto;bottom:6px;margin-right:-12px;width:clamp(25px,4vw,48px);aspect-ratio:1.6;border-radius:40% 40% 3px 3px;border:2px solid #411f17;background:repeating-linear-gradient(90deg,#ac2f24 0 13%,#ffdc93 13% 26%);box-shadow:inset 0 -8px #814220,inset 0 -10px #ffd373;}
+.caravan em {position:absolute;width:36%;aspect-ratio:1;bottom:-34%;left:0;background:radial-gradient(#ffdf83 12%,transparent 17%),repeating-conic-gradient(#ffc26c 0deg 12deg,#51231c 13deg 45deg);border:2px solid #2b1010;border-radius:50%;animation:roll-cart 1.4s linear infinite;}
+.caravan em+em {left:auto;right:0;}
+@keyframes roll-cart {to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.caravan em{animation:none}}
+.road-art.hidden-site {background-image:url('/assets/ui/secret-roads.webp');}

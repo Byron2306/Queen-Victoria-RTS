@@ -1,3 +1,5 @@
+import {journey} from './journey';
+import {depart} from '../session/roads';
 import {chapters,wonChapter,type Campaign} from '../session/campaign';
 import {foreign,kingdoms,march,options,route,secured,standing,treasury,victories,type Passage} from '../session/overworld';
 import {envoys,realms} from '../../sim/dynasty';
@@ -90,7 +92,7 @@ export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void) 
         const next=march(run,selected,confirm);
         if(!next||!enter) return;
         panel.onclose=()=>panel.remove();
-        panel.close();enter(next);
+        panel.close();journey(depart(next),enter);
       },war?'war':'march');
       button(book,'Cancel',()=>draw());
       return;
@@ -105,7 +107,7 @@ export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void) 
     else if(r) add(book,'p',state==='Alliance'?'Allied · +3 starting Crown.':state==='Closed border'?'Border sealed. Buy safe conduct or invade.':state==='War declared'||state==='At war'?'Their court has declared war. Entry requires battle.':'Open border · Peaceful victory funds later marches.');
     if(travel) for(const via of choices) button(book,via==='war'?(state==='War declared'||state==='At war'?'Answer the challenge':'Declare war'):via==='accord'?'Buy passage · 4 Crown':via==='siege'?'Begin siege':'Request passage',()=>draw(via),via==='war'?'war':'march');
     if(!travel&&enter) button(book,won?'View victory':run.world.turn.round===1&&path.length===1?'Begin the march':'Resume campaign',()=>{
-      panel.onclose=()=>panel.remove();panel.close();enter(run);
+      panel.onclose=()=>panel.remove();panel.close();if(run.chapter===0&&run.world===run.start) journey(depart(run),enter);else enter(run);
     },'march');
     if(!travel&&selected!==2) add(book,'small','Choose your next road after victory.');
     if(travel&&!choices.length) add(book,'small','Select an unvisited kingdom on the map.');
