@@ -85,6 +85,12 @@ function rayCells(
         y: origin.y + direction.y * distance,
       };
       if (!topology.isPlayableCell(cell.x, cell.y)) break;
+      // In the March, tree cover screens long sight lines. Patrols,
+      // hill lookouts and scouts can still reveal the approach.
+      if(world.council?.chapter===4 && terrainAt(world,cell)==='forest' && terrainAt(world,origin)!=='hill'){
+        if(distance===1)cells.push(cell);
+        break;
+      }
       cells.push(cell);
       if (peak(world,cell) || getFortificationAt(world, cell)) break;
     }

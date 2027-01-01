@@ -1,14 +1,26 @@
 # Queen Victoria RTS
 
-**R8C · The Cost of the Crown** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+**R9 · The Five Fronts** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
 
 ## First command
 
 Choose **First command · Tutorial** on the title screen. Turn a phone sideways for the battlefield. Tap a gold ring or use the matching command button to play six practice rounds. Lead Victoria to a beacon, pay for a pawn, deploy it, connect the frontier and spend the beacon income on Royal Decree before striking a practice raider. Exit returns to the title without saving the drill into your campaign. Finishing unlocks the Replay tutorial label.
 
-In a normal battle, **Orders** gives advice based on supply, ready troops, income and queued orders.
+Open **Orders** for a recommendation. The Marshal can identify a single square that would reconnect an isolated company, open a deployment choice or suggest a power. Victoria checks prices, capacity and unit limits before recommending a purchase. The Chancellor can take you straight to succession.
 
-**Settings → Music** controls the score separately from speech and effects. Set it to zero for voices and effects alone. The seven-track rotation lasts about 15½ minutes, including *The Cartographer*, *The Privy Garden* and *Before the Walls*. Use **Next track** to skip ahead. **Mute all sound** silences everything.
+## The five fronts
+
+- Westhaven has open fields and village barracks. Use the roads to advance pawns two squares.
+- The Fjords have two Crown keeps in the passes. The beacons in older saves stay where they were.
+- Sun Coast has tidal harbour approaches and batteries. Check flood timing before relying on a shallow crossing.
+- In Green March the trees screen long sight lines. Hold three minor beacons at dusk to start the evacuation, then keep at least two clear for four more dusks. A setback pauses progress. Story needs only the first dusk.
+- Obsidian has two defensive lines and ruined districts. Breach two forts and hold four beacons, or breach four and hold three including a Crown. Regicide also wins.
+
+Knights cost 14 Crown and bishops 16 after the first beacon. Rooks cost 32 after the second. Pawns, bishops and knights within two squares protect allies and keep Victoria and rooks at full strength. Any active Queen power cancels the unsupported damage penalty. Five supplied soldiers besides royalty increase bombardment from 2 to 3 damage.
+
+On Standard and Veteran, stores cost 1 Crown per five held above 30, rounded up. From round six an unnamed heir costs another point of income. These charges cannot eat into the first 30 Crown. Each new muster sets a fresh budget based on alliances and passage.
+
+**Settings → Music** controls the score separately from speech and effects. Set it to zero for voices and effects alone. The eleven-track score responds to diplomacy, approaching enemies, coordinated attacks, casualties and the succession. The map and court temporarily take over the score. Use **Next track** to skip ahead. **Mute all sound** silences everything.
 
 ## Campaign guides
 
@@ -42,3 +54,8 @@ The game keeps the current campaign and one prior checkpoint in browser storage.
 Use Node 22 and run `npm ci`, `npm test -- --maxWorkers=1`, `npm run typecheck` and `npm run build`. Use `npm run dev` for local play. The Pages workflow publishes `dist` from the branch `agent/triptych-ideal-system-restoration` after checks pass.
 
 The R7C tests play the opening battle through the turn controller on three difficulty levels. Tests of the twelve routes use controlled beacon ownership to exercise passage, siege and succession rules. Manual campaigns, assistive technology and physical phone performance still need playtesting.
+
+
+### Repeatable Standard campaigns
+
+Run `npm run play:campaign` for the bishop route. Use `ARMY=original npm run play:campaign` for the Queen and rook control, and `ARMY=knight ROUTE=0,4,3,1,2 npm run play:campaign` for Green March first. These scripts issue legal orders through the controller, retarget visible enemies and reload each round. They never assign beacon ownership. They use a shared opening and fixed objectives, so the results do not isolate individual balance changes.

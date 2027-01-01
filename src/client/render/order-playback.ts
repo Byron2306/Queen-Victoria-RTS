@@ -144,9 +144,9 @@ export class OrderPlayback {
     for(const [id,d] of Object.entries(after.brotherhood?.down??{})) {
       this.report.unshift(member(d.unit)?.name+(d.camp?' · Captive at '+d.camp.title:' · Rescue by round '+d.until)+' · Open Army');
     }
-    const income = projectedIncome(after, 'victoria');
+    const income = projectedIncome({...after,turn:before.turn,economy:before.economy}, 'victoria');
     const spent = before.economy.crownPower.victoria + income - after.economy.crownPower.victoria;
-    if (income) this.ledger.push('Beacons +' + income);
+    if (income) this.ledger.push('Net income ' + income);
     if (spent > 0) this.ledger.push('Promotion −' + spent);
     const previous = strategicTiles(before);
     for (const node of Object.values(after.territory.nodes)) {

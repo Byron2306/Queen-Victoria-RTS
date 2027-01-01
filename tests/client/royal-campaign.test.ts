@@ -79,7 +79,7 @@ it('gives each chapter distinct, legal fort lines without occupying survivor cel
   for (const [index,run] of [march,crossing,throne].entries()) {
     const forts=Object.values(fortificationsFor(run.world));
     const cells=forts.map(f=>f.cell.x+','+f.cell.y);
-    expect(new Set(cells).size).toBe([6,10,12][index]);
+    expect(new Set(cells).size).toBe([10,10,16][index]);
     for (const f of forts) {
       expect(strategicTiles(run.world)[`${f.cell.x},${f.cell.y}`]?.factionControl).toBe(f.faction);
       expect(Object.values(run.world.units).some(u=>u.position.x===f.cell.x && u.position.y===f.cell.y)).toBe(false);

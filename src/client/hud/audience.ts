@@ -1,3 +1,4 @@
+import {score as music} from '../render/score';
 import {briefings,embassyTips,successionTips} from './briefing';
 import {kingdoms} from "../session/overworld";
 import {claims,envoys,realms,claimant,proposals,type Realm,type Edict} from '../../sim/dynasty';
@@ -7,7 +8,7 @@ import type {WorldState} from '../../sim/types';
 import {assetUrl} from '../assets/base-url';
 import {fieldAudio} from '../render/field-audio';
 
-export function openCourt(read:()=>WorldState,commit:(action:Seal)=>string,queued:boolean) {
+export function openCourt(read:()=>WorldState,commit:(action:Seal)=>string,queued:boolean,succession=false) {
   const guide=briefings();
   const panel=document.createElement('dialog');
   panel.className='field-guide audience';
@@ -29,10 +30,10 @@ export function openCourt(read:()=>WorldState,commit:(action:Seal)=>string,queue
     const i=houses.indexOf(h);
     icon.style.backgroundPosition=(i%2)*100+'% '+Math.floor(i/2)*100+'%';
   };
-  let tab:'Petitions'|'Whispers'|'Dynasty'|'Houses'|'Chronicle'='Petitions';
+  let tab:'Petitions'|'Whispers'|'Dynasty'|'Houses'|'Chronicle'=succession?'Dynasty':'Petitions';
   let edict:Edict|undefined;
   let realm:Realm=read().council!.dynasty?.embassy??'Fjords';
-  let view:'Embassy'|'Succession'=read().council!.dynasty?.rebels?'Succession':'Embassy';
+  let view:'Embassy'|'Succession'=succession||read().council!.dynasty?.rebels?'Succession':'Embassy';
   let selected:House=read().council!.plot??'Ashford';
   let pending:Writ|undefined;
   let notice='';
@@ -266,5 +267,6 @@ export function openCourt(read:()=>WorldState,commit:(action:Seal)=>string,queue
   render();
   panel.onclose=()=>panel.remove();
   document.body.append(panel);
+  music.accompany(panel,'privy-garden');
   panel.showModal();
 }

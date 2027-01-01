@@ -7,7 +7,7 @@ import {
 } from '../../sim/economy';
 
 import {
-  RECRUITMENT_COST,
+  recruitCost,
 } from '../../sim/production';
 
 import {
@@ -188,7 +188,7 @@ export function createHudModel(
       RECRUITABLE_KINDS.map(kind => [
         kind,
         {
-          cost: RECRUITMENT_COST[kind],
+          cost: recruitCost(world,'victoria',kind),
           unlocked: isRecruitUnlocked(
             world,
             'victoria',

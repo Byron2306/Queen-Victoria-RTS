@@ -1,9 +1,10 @@
+import {score as music} from '../render/score';
 import {companyRoll,dedicate,lastLetter,remembrance} from '../session/homecoming';
 import {identity,type RecordEntry} from '../session/company';
 import {cameo,words} from '../render/company-lines';
 import {briefings,siegeTips} from './briefing';
 import {exportBackup,returnToTitle} from './archive';
-import {captain,warReport,type Order} from '../../sim/war';
+import {captain,volleyDamage,warReport,type Order} from '../../sim/war';
 import {fortificationsFor} from '../../sim/fortifications';
 import type {WorldState,Coord} from '../../sim/types';
 import {claimants,crown,type Crown} from '../session/coronation';
@@ -41,6 +42,7 @@ export function likeness(host:HTMLElement,i:number) {
 export function warRoom(read:()=>WorldState,queued:boolean,issue:(o:Order,id?:string)=>boolean,locate:(p:Coord)=>void) {
   const guide=briefings();
   const panel=theatre('Siege camp');
+  if(read().council?.chapter===2)music.accompany(panel,'shadow-king');
   function draw() {
     const w=read(),c=w.council!,s=c.war!,b=captain(w),cash=w.economy.crownPower.victoria;
     const body=scene(panel,0);
@@ -55,13 +57,14 @@ export function warRoom(read:()=>WorldState,queued:boolean,issue:(o:Order,id?:st
     if(!s.fallen&&!s.ward&&w.units[b.id]) {
       button(body,'Intercept '+b.power+' · 2 Crown',()=>fire('counter')).disabled=locked||cash<2;
     }
+    const damage=volleyDamage(w);
     for(const id of s.gates) {
       const f=fortificationsFor(w)[id];
       if(!f) continue;
       const row=add(body,'div','','siege-row');
       add(row,'span',f.kind+' · row '+(f.cell.y+1)+' · '+f.durability+' HP');
       button(row,'Locate',()=>{panel.close();locate(f.cell);});
-      button(row,'Fire −2 HP · 3 Crown',()=>fire('bombard',id)).disabled=locked||cash<3;
+      button(row,'Fire −'+damage+' HP · 3 Crown',()=>fire('bombard',id)).disabled=locked||cash<3;
     }
     const forts=fortificationsFor(w);
     const gate=s.gates.map(id=>forts[id]).filter(f=>!!f).sort((a,b)=>a.durability-b.durability)[0];
@@ -139,6 +142,7 @@ export function coronation(run:Campaign) {
     }
   }
   function home(){
+    music.cue('west-road');
     const letter=lastLetter(run);
     const body=page(0,'THE COST OF THE CROWN   ◆   I','The road west');
     add(body,'p',letter.road);
@@ -148,6 +152,7 @@ export function coronation(run:Campaign) {
     if(run.crown?.tribute)button(body,'Skip to epilogue',()=>finish(run.crown!));
   }
   function vigil(){
+    music.cue('last-watch');
     const body=page(1,'THE COST OF THE CROWN   ◆   II',roll.fallen.length?'The names we carry':'The last watch');
     add(body,'p',roll.fallen.length?'The herald begins with the names that drew no pay this morning. Victoria stands until the last one is read.':
       roll.departed.length?'There are no graves to mark tonight. There are still names to call.':'One voice after another answers the roll. The clerk counts again. Then, very carefully, he blows out the memorial candle.');
@@ -207,6 +212,7 @@ export function coronation(run:Campaign) {
     button(body,'View epilogue',()=>finish(run.crown!));
   }
   function finish(king:Crown) {
+    music.cue(king.id==='queen'?'coronation':king.id==='isolde'?'shadow-king':king.id==='union'?'privy-garden':king.id==='brother'?'west-road':'cartographer');
     fieldAudio.scene([],true);
     const body=scene(panel,king.art,true);
     add(body,'small','THE WAR OF CROWNS   ◆   EPILOGUE');
@@ -224,6 +230,7 @@ export function coronation(run:Campaign) {
     button(body,'Return to title',()=>returnToTitle(run));
   }
   function vote(pending?:Crown) {
+    music.cue('first-command');
     const body=scene(panel,3);
     if(pending?.id==='isolde') likeness(body,5);
     add(body,'small','ROYAL MANDATE '+facts.mandate+'   ◆   ISOLDE '+facts.opposition);
@@ -248,6 +255,7 @@ export function coronation(run:Campaign) {
     }
   }
   function play(i:number) {
+    music.cue(i===2?'first-command':'shadow-king');
     fieldAudio.scene([],true);
     const body=scene(panel,i);
     add(body,'small','THE WAR OF CROWNS   ◆   '+(i+1)+' / 3');

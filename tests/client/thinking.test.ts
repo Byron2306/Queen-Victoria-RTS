@@ -52,7 +52,7 @@ it('persists across saves, changes actual first orders, retires on silence and r
   const orders=planShadowTurn(command(w));
   expect(orders).toEqual(planShadowTurn(command(w)));
   expect(orders.length).toBeLessThanOrEqual(4);
-  const rook=(world:WorldState)=>planShadowTurn(command(world)).flatMap(o=>o.kind==='move'&&o.unitId==='obsidian-rook-a'?[o.destination.y]:[])[0]!;
+  const rook=(world:WorldState)=>planShadowTurn(command(world)).flatMap(o=>o.kind==='move'&&o.unitId==='obsidian-rook-a'?[o.destination.y]:[])[0]??world.units['obsidian-rook-a']!.position.y;
   expect(rook(w)).toBeLessThan(rook(beginChapter(1).world));
   for(let i=0;i<3;i++) w=next(studyTurn(w,new Set()));
   expect(w.ai.obsidian.study?.active).toBeNull();

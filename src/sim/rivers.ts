@@ -21,6 +21,10 @@ export function waterways(chapter:number):Rivers {
       :{kind:y===(chapter===1?12:19)?'ford':y===(chapter===1?19:12)?'shallows':'river'};
     map[x+','+y]=map[(31-x)+','+(31-y)]=tile;
   }
+  // Two harbour arms. The inner quay is walkable only at low tide.
+  if(chapter===3) for(const [x,y] of [[8,11],[9,11],[8,12],[9,12],[9,13],[11,13],[12,13],[13,13],[13,14],[14,14],[14,15],[11,17],[12,17]] as const){
+    map[x+','+y]=map[(31-x)+','+(31-y)]={kind:y===12||y===14||y===17?'shallows':'river'};
+  }
   return map;
 }
 

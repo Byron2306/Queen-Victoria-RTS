@@ -124,6 +124,12 @@ it('qualifies all twelve frontier orders through siege, reload and succession',(
       // Controlled captures isolate the route and siege gates from combat outcomes.
       for(const node of Object.values(run.world.territory.nodes))Object.assign(node,{owner:'victoria'});
       const war=run.world.council!.war!;
+      if(run.chapter===4 && run.world.difficulty!=='story'){
+        for(let dusk=1;dusk<=5;dusk++){
+          if(dusk<5) expect(wonChapter(4,run.world)).toBe(false);
+          run.world=warDusk(run.world,dusk);
+        }
+      }
       for(const gate of war.gates.slice(0,war.required)){
         while(fortificationsFor(run.world)[gate]){
           const next=siegeOrder(run.world,'bombard',gate)!;

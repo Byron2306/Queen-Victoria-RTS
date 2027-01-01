@@ -570,7 +570,7 @@ export function createBattlefieldSceneClass<
         createHudTextModel(hud);
 
       this.hudText.crown
-        ?.setText?.(text.top.crown + ' (+' + projectedIncome(this.controller.displayWorld, 'victoria') + ') ▾');
+        ?.setText?.(text.top.crown + ' (' + projectedIncome(this.controller.displayWorld, 'victoria') + ') ▾');
 
       this.hudText.nodes
         ?.setText?.(text.top.nodes.replace('NODES','BEACONS'));

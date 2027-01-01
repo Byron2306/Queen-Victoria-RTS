@@ -7,7 +7,7 @@ import { assetUrl } from '../assets/base-url';
 
 export const benefits = {
   hill:'Hill · Rooks, bishops and queens gain 1 sight and 1 attack range.',
-  forest:'Forest · Reduces direct damage from more than one square away by 25%.',
+  forest:'Forest · Reduces direct damage from more than one square away by 25%. Green March trees screen distant troops from low ground.',
   road:'Road · Pawns can march two squares forward along a clear road. Only the landing counts for control.',
   mountain:'Mountain · Blocks movement, straight sight lines, fire and construction. Knights can leap over.',
   plain:'Open ground · Standard rules.',

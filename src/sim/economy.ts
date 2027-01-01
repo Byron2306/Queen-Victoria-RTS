@@ -18,8 +18,12 @@ export function ownedNodeCount(world: WorldState, faction: Faction): number {
   return Object.values(world.territory.nodes).filter((node) => node.owner === faction).length;
 }
 
+export function recruitNodes(w:WorldState,f:Faction,k:RecruitableUnitKind) {
+  return w.council?.war && f==='victoria' ? {pawn:0,knight:1,bishop:1,rook:2}[k] : RECRUIT_UNLOCK_NODE_COUNT[k];
+}
+
 export function isRecruitUnlocked(world: WorldState, faction: Faction, kind: RecruitableUnitKind): boolean {
-  return ownedNodeCount(world, faction) >= RECRUIT_UNLOCK_NODE_COUNT[kind];
+  return ownedNodeCount(world, faction) >= recruitNodes(world,faction,kind);
 }
 
 export function commandCapacity(world: WorldState, faction: Faction): number {
@@ -63,8 +67,12 @@ export function projectedIncome(world: WorldState, faction: Faction): number {
   const d=world.council?.dynasty;
   const trade=faction==='victoria'?(d?.spouse==='Sun Coast'?1:0)+(d?.treaty==='Sun Coast'?2:0):(d?.heir==='Isolde'?2:0);
   const stipend=world.council && rules(world).bonus===faction ? 1 : 0;
-  return stipend+trade+(faction==='victoria' && world.council?.network?.pact==='Vale'?1:0)+(house==='Vale'?2:0)+Object.values(world.territory.nodes).reduce((sum, node) =>
+  const gross=stipend+trade+(faction==='victoria' && world.council?.network?.pact==='Vale'?1:0)+(house==='Vale'?2:0)+Object.values(world.territory.nodes).reduce((sum, node) =>
     node.owner === faction && earnsIncome(world,node.contested) ? sum + (node.kind === 'crown' ? 2 : 1) : sum, 0);
+  if(!world.council?.war || faction!=='victoria' || world.difficulty==='story') return gross;
+  const surplus=Math.max(0,world.economy.crownPower.victoria-30);
+  const levy=!d?.heir && world.turn.round>=6 ? 1 : 0;
+  return Math.max(-surplus,gross-levy-Math.ceil(surplus/5));
 }
 
 export function applyCrownIncome(world: WorldState): { state: WorldState; events: readonly SimEvent[] } {

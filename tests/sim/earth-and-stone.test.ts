@@ -16,7 +16,7 @@ import { acquireGuardTarget } from '../../src/sim/guard';
 const rook={id:'r',kind:'rook',faction:'victoria',position:{x:9,y:15}} as const;
 const enemy={id:'e',kind:'pawn',faction:'obsidian',position:{x:12,y:15}} as const;
 const base=createWorld([rook,enemy],{topologyId:'triptych-v2'});
-for(const chapter of [0,1,2]) it('mirrors chapter '+chapter+' and connects all eight beacons around the opening forts',()=>{
+for(const chapter of [0,1,2,3,4]) it('mirrors chapter '+chapter+' and connects all eight beacons around the opening forts',()=>{
   const {world}=beginChapter(chapter);
   const topology=topologyForWorld(world);
   const forts=Object.values(fortificationsFor(world));

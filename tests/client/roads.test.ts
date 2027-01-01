@@ -74,6 +74,7 @@ it('keeps discoveries and fulfilled promises through different kingdoms',()=>{
   for(const id of [0,3,4]) {
     if(id) run=march(run,id,'passage')!;
     const arrival=ride(run,'Give your word','Escort the wagons','Flank the archers','Search the ruins','Enter battle');
+    if(id===4) arrival.world.council!.war!.evacuated=5;
     run={...arrival,world:resolveQuest(hold(arrival,0,1,2,3,4,5,6,7).world,true)};
   }
   expect(roadEpilogue(run.world)).toHaveLength(3);

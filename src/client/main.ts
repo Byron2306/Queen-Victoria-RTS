@@ -33,7 +33,7 @@ if (!root) {
 initStandard()
 root.innerHTML = `
   <div id="title-screen">
-    <small id="release">R8C · The Cost of the Crown</small>
+    <small id="release">R9 · The Five Fronts</small>
     <button id="learn" type="button">First command · Tutorial</button>
     <button id="standard" type="button">Settings</button>
     <img
@@ -109,7 +109,7 @@ musicToggle?.addEventListener('click', async () => {
 })
 
 document.getElementById('credits')!.onclick = () => showGuide({title:'Queen Victoria RTS',lines:[
-  'R8C · The Cost of the Crown', 'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
+  'R9 · The Five Fronts', 'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
   'Victoria, the Shadow King, the royal company, battlefield sounds and original campaign music created with OpenAI Sound.',
   'Royal campaign art created with OpenAI image generation.',
 ]})

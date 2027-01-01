@@ -61,7 +61,7 @@ it('escalates at half health and stops after defeat',()=>{
   const w=start(0),id=captain(w).id,pawn='victoria-pawn-a';
   expect(companyDamage(w,pawn,id,10)).toBe(7);
   const hurt=warDusk({...w,combat:{...w.combat,[id]:{...w.combat[id]!,health:45}}},1);
-  expect(companyDamage(hurt,id,pawn,10)).toBe(15);
+  expect(companyDamage(hurt,id,pawn,10)).toBe(12);
   expect(companyDamage(hurt,pawn,id,10)).toBe(10);
   const combat={...hurt.combat};delete combat[id];
   const dead=warDusk({...hurt,combat},3);

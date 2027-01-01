@@ -68,7 +68,20 @@ export function companyDamage(w:WorldState,a:string,b:string,damage:number) {
     (x.wound==='shoulder'?2:x.wound==='burns'?1:0);
   const armour=(royal?.spouse==='Fjords' && w.units[b]?.faction==='victoria'?1:0)+(w.units[b]?.faction==='victoria' && w.council?.network?.pact==='Ashford'?1:0)+(y.gear==='square'?2:y.gear==='clasp'?1:0)+(y.path==='sentinel'?3:0)+(nearbyBond(w,b)>=3?2:0)-
     (y.wound==='ribs'?2:y.wound==='burns'?1:0);
-  return Math.max(1,damage+attack-armour+warModifier(w,a,b));
+  let formation=0;
+  if(w.council?.war) {
+    const actor=w.units[a]!,target=w.units[b]!;
+    const supported=(id:string)=>Object.values(w.units).some(u=>u.id!==id && u.faction==='victoria' &&
+      ['pawn','bishop','knight'].includes(u.kind) && w.combat[u.id]?.health &&
+      Math.max(Math.abs(u.position.x-w.units[id]!.position.x),Math.abs(u.position.y-w.units[id]!.position.y))<=2);
+    if(actor.faction==='victoria'){
+      if(actor.kind==='knight') formation+=5;
+      if(actor.kind==='bishop' && ['rook','king','queen'].includes(target.kind)) formation+=7;
+      if(['queen','rook'].includes(actor.kind) && !supported(a) && !w.heroes.victoria.activeAbility)
+        formation-=Math.floor(damage/5);
+    } else if(target.kind==='pawn' || supported(b)) formation-=3;
+  }
+  return Math.max(1,damage+formation+attack-armour+warModifier(w,a,b));
 }
 
 // Track damage at its source, including attrition. A rescue reserves the

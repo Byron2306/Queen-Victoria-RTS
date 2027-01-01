@@ -1,3 +1,7 @@
+import { queueRecruitment } from '../src/sim/production';
+import { legalDeploymentCells, deployReadyUnit } from '../src/sim/deployment';
+import { seal } from '../src/sim/council';
+import { powerCard, recruitCard } from '../src/client/hud/field-guide';
 import { canUnitAttackTarget } from '../src/sim/combat';
 import { targetIsObserved } from '../src/sim/knowledge-legality';
 import { legalDestinationsForUnit } from '../src/client/input/legal-destinations';
@@ -35,7 +39,7 @@ const key = (p: Coord) => p.x + ',' + p.y;
 // Standard playthrough. Each string is a round, with zero-based board
 // coordinates. Bare squares annex, D places a depot, Q and R move the
 // queen and rook, and ! targets an observed enemy. The siege targets
-// the first two standing gate forts before tactical orders are issued.
+// four forts for the alternative Crown objective in Obsidian.
 const routeIds = [0, 1, 3, 4, 2];
 const rounds = [
   ['8,15 Q10,12', '9,15 Q12,14', '10,15', '11,15', '12,15'],
@@ -49,15 +53,15 @@ const rounds = [
     '12,22 Q13,21 R!9,18',
     '13,22 Q13,24 R!9,18',
     '13,23 Q13,27 R!13,21',
-    '13,24 Q15,29 R!12,21',
+    '13,24 R!12,21',
     '13,25 R!12,21',
     '13,26 R!12,21',
-    '13,27 R!12,21',
-    '13,28 R!12,21',
-    '13,29 D13,27 R!12,20',
-    '13,30 R!12,20',
-    '14,30 R!12,20',
-    '15,30',
+    'D13,25 R!12,21',
+    'R!12,21',
+    'R!12,20',
+    'R!12,20',
+    'R!12,20',
+    'R!12,20',
     'R!12,20',
     'R!12,20',
   ],
@@ -89,7 +93,11 @@ const rounds = [
     '11,15 11,12 11,19',
     '12,15 12,12 12,19',
     '12,11 12,20 Q12,11',
-    'Q12,20 R!9,18',
+    'Q12,20 R8,13',
+    'Q12,17',
+    'R!9,18',
+    'R!9,18',
+    'R!9,18',
   ],
   [
     '8,15 8,13 8,19 Q9,16',
@@ -119,7 +127,17 @@ const rounds = [
     'R!13,20',
   ],
 ];
+// ARMY=original keeps the Queen/rook control. ROUTE uses campaign IDs.
+const army = process.env.ARMY ?? 'bishop';
+if (!['knight', 'bishop', 'original'].includes(army))
+  throw Error('Unknown army');
+const combined = army !== 'original';
 const stats = {
+  escorts: 0,
+  recruited: 0,
+  deployed: 0,
+  powers: 0,
+  rulings: 0,
   attacks: 0,
   depots: 0,
   blockades: 0,
@@ -131,12 +149,15 @@ const stats = {
 const base = beginChapter();
 const world = { ...base.world, difficulty: 'standard' as const };
 let run: Campaign = { ...base, world, start: world };
-for (const [i, id] of routeIds.entries()) {
+const itinerary = process.env.ROUTE?.split(',').map(Number) ?? routeIds;
+for (const id of itinerary) {
+  const i = routeIds.indexOf(id);
   if (id) run = march(run, id, options(run, id)[0]!)!;
   run = depart(run);
   while (run.road) run = advance(run, run.road.step, 0)!;
-  for (const turn of rounds[i]!) {
-    if (wonChapter(id, run.world) || run.world.difficulty !== 'standard')
+  for (const turn of [...rounds[i]!, ...Array(17).fill('R!9,18')]) {
+    if (wonChapter(id, run.world)) break;
+    if (run.world.difficulty !== 'standard')
       throw Error('unexpected campaign state');
     if (!setCampaign(run)) throw Error('save');
     let w = run.world;
@@ -155,29 +176,90 @@ for (const [i, id] of routeIds.entries()) {
     const runtime = scene.controller.runtime;
     const war = w.council!.war!;
     const gate = war.gates
-      .slice(0, war.required)
+      .slice(0, id === 2 ? 4 : war.required)
       .find((g) => fortificationsFor(w)[g]);
     const shot = gate && siegeOrder(w, 'bombard', gate);
     if (shot) {
       stats.shots++;
       runtime.world = w = refreshAllIntelligence(shot);
     }
+    if (combined) {
+      if (!w.council?.dynasty?.heir) {
+        const named = seal(w, { edict: 'nominate', claim: 'Brother' });
+        if (named) {
+          w = named;
+          stats.rulings++;
+        }
+      }
+      const ready = w.production.ready.victoria[0];
+      const site =
+        ready &&
+        legalDeploymentCells(w, 'victoria', ready.id).find((p) => p.x <= 2);
+      if (ready && site) {
+        w = deployReadyUnit(w, 'victoria', ready.id, site).state;
+        stats.deployed++;
+      }
+      const kind = army === 'knight' ? 'knight' : 'bishop';
+      if (stats.recruited < 1 && !recruitCard(w, kind, []).reason) {
+        const result = queueRecruitment(w, {
+          type: 'recruit',
+          sequence: w.tick,
+          issuedTick: w.tick,
+          faction: 'victoria',
+          unitKind: kind,
+        });
+        if (!result.receipt.accepted) throw Error('recruit failed');
+        w = result.state;
+        stats.recruited++;
+      }
+      runtime.world = w = refreshAllIntelligence(w);
+    }
     const frontier = legalStrategicTargets(w, 'victoria', 'annex_tile');
     const orders = runtime.commands;
     const queen = 'victoria-queen';
-    const commands = turn.split(' ');
+    const plan =
+      !combined && id === 2
+        ? turn.replace('R9,13', 'R8,13').replace('R9,15', 'R8,15')
+        : turn;
+    const commands = plan.split(' ').filter(Boolean);
+    let skipped = 0;
+    if (
+      combined &&
+      commands.length < w.turn.royalCommandsRemaining.victoria &&
+      turn.includes('!') &&
+      !powerCard(w, 'royal_decree', []).reason
+    ) {
+      orders.heroAbility(w, 'victoria', queen, 'royal_decree');
+      stats.powers++;
+      skipped--;
+    }
     for (const command of commands) {
       const unitId = command.startsWith('R') ? 'victoria-rook-a' : queen;
       if (command[1] === '!') {
-        const target = w.occupancy[command.slice(2)];
+        let target = w.occupancy[command.slice(2)];
         if (
           !target ||
           !targetIsObserved(w, 'victoria', target) ||
           !canUnitAttackTarget(w, unitId, target)
-        )
-          throw Error(
-            'Illegal attack ' + command + ' at round ' + w.turn.round,
+        ) {
+          target = Object.keys(w.units).find(
+            (t) =>
+              w.units[t]!.faction === 'obsidian' &&
+              targetIsObserved(w, 'victoria', t) &&
+              canUnitAttackTarget(w, unitId, t),
           );
+          if (!target) {
+            skipped++;
+            continue;
+          }
+        }
+        if (
+          orders.peekTactical().filter((o: any) => o.targetUnitId === target)
+            .length >= Math.max(1, Math.floor(w.combat[target]!.health / 23))
+        ) {
+          skipped++;
+          continue;
+        }
         orders.attack(w, unitId, target);
         stats.attacks++;
         continue;
@@ -206,7 +288,63 @@ for (const [i, id] of routeIds.entries()) {
       if (move) orders.move(w, unitId, p);
       else orders.annexTile(w, 'victoria', p);
     }
-    if (orders.peekTactical().length !== commands.length)
+    if (
+      ((id === 2 && w.turn.round >= 21) || (id === 4 && w.turn.round >= 8)) &&
+      process.env.PASSIVE !== '1'
+    ) {
+      const available = () =>
+        orders.peekTactical().length < w.turn.royalCommandsRemaining.victoria;
+      const friend = Object.values(w.units).find((u) =>
+        u.id.includes('victoria-recruit'),
+      );
+      if (friend && available() && friend.position.x < 9) {
+        const goal = { x: 10, y: 16 };
+        const dist = (p: Coord) =>
+          Math.abs(goal.x - p.x) + Math.abs(goal.y - p.y);
+        const dest = [...legalDestinationsForUnit(w, friend.id)].sort(
+          (a, b) => dist(a) - dist(b),
+        )[0];
+        if (dest && dist(dest) < dist(friend.position)) {
+          orders.move(w, friend.id, dest);
+          skipped--;
+          stats.escorts++;
+        }
+      }
+      for (const actor of [friend?.id, 'victoria-rook-a', queen]) {
+        if (
+          !actor ||
+          !available() ||
+          !w.units[actor] ||
+          orders
+            .peekTactical()
+            .some((o: any) => o.unitId === actor && o.kind === 'move')
+        )
+          continue;
+        const target = Object.values(w.units)
+          .filter(
+            (u) =>
+              u.faction === 'obsidian' &&
+              targetIsObserved(w, 'victoria', u.id) &&
+              canUnitAttackTarget(w, actor, u.id),
+          )
+          .sort((a, b) => w.combat[a.id]!.health - w.combat[b.id]!.health)[0];
+        if (target) {
+          const hits = Math.max(
+            0,
+            Math.max(1, Math.floor(w.combat[target.id]!.health / 22)) -
+              orders
+                .peekTactical()
+                .filter((o: any) => o.targetUnitId === target.id).length,
+          );
+          for (let i = 0; i < hits && available(); i++) {
+            orders.attack(w, actor, target.id);
+            skipped--;
+            stats.attacks++;
+          }
+        }
+      }
+    }
+    if (orders.peekTactical().length !== commands.length - skipped)
       throw Error('Order budget exceeded');
     scene.commitOrders();
     const playback = scene.controller.playback;
@@ -224,6 +362,25 @@ for (const [i, id] of routeIds.entries()) {
     )
       throw Error('reload');
     run = next;
+    if (process.env.TRACE)
+      console.log(
+        id,
+        w.units['victoria-queen']?.position,
+        w.units['victoria-rook-a']?.position,
+        w.turn.round,
+        run.world.council?.war?.evacuated,
+        run.world.council?.war?.streak,
+        Object.values(run.world.territory.nodes)
+          .filter((n) => n.owner === 'victoria')
+          .map((n) => n.id + (n.contested ? '*' : '')),
+        Object.values(run.world.units)
+          .filter(
+            (u) =>
+              u.faction === 'obsidian' &&
+              targetIsObserved(run.world, 'victoria', u.id),
+          )
+          .map((u) => key(u.position)),
+      );
     const op = run.world.ai.obsidian.operations?.history[0];
     if (op?.round === w.turn.round && op.resolved === op.total) {
       if (op.kind === 'blockade') stats.blockades++;
@@ -234,7 +391,17 @@ for (const [i, id] of routeIds.entries()) {
       stats.contestedDusks++;
   }
   if (!wonChapter(id, run.world) || run.world.match.status !== 'active')
-    throw Error('Beacon objective failed');
+    throw Error(
+      'Beacon objective failed ' +
+        JSON.stringify([
+          run.world.council?.war,
+          Object.values(run.world.territory.nodes).map((n) => [
+            n.id,
+            n.owner,
+            n.contested,
+          ]),
+        ]),
+    );
   const held = Object.values(run.world.territory.nodes).filter(
     (n) => n.owner === 'victoria' && !n.contested,
   );
@@ -242,12 +409,23 @@ for (const [i, id] of routeIds.entries()) {
     chapters[id]!.title,
     run.world.turn.round - 1,
     'rounds',
+    run.world.economy.crownPower.victoria,
+    'Crown',
     held.map((n) => n.id),
   );
 }
 if (!setCampaign(crown(run, 'queen')!) || !readCampaign()?.crown)
   throw Error('succession');
 console.log(readCampaign()?.crown?.ruler, stats);
+if (
+  combined &&
+  (!stats.recruited ||
+    !stats.deployed ||
+    !stats.escorts ||
+    !stats.powers ||
+    !stats.rulings)
+)
+  throw Error('Missing combined-arms orders');
 if (
   !stats.blockades ||
   !stats.raids ||

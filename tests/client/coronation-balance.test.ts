@@ -33,6 +33,12 @@ it.each(['story','standard','veteran'] as const)('keeps %s through five kingdoms
     // Fixture the map objective, then use the actual siege orders and route gates.
     for(const n of Object.values(run.world.territory.nodes)) Object.assign(n,{owner:'victoria',contested:false});
     const war=run.world.council!.war!;
+    if(run.chapter===4 && run.world.difficulty!=='story'){
+      for(let dusk=1;dusk<=5;dusk++){
+        if(dusk<5) expect(wonChapter(4,run.world)).toBe(false);
+        run.world=warDusk(run.world,dusk);
+      }
+    }
     for(const gate of war.gates.slice(0,war.required)) {
       expect(wonChapter(chapter,run.world)).toBe(false);
       while(fortificationsFor(run.world)[gate]) {

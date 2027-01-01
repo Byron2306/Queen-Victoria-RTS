@@ -22,7 +22,17 @@ export type LandOrder='ignite'|'fell'|'douse'|'restore';
 type Damage='fire'|'ash'|'stumps'|'crater'|'saplings'|'meadow';
 type Patch={kind:Damage;left:number};
 export type Field={chapter:number;patches:Readonly<Record<string,Patch>>};
-export const newField=(chapter:number):Field=>({chapter,patches:{}});
+export function newField(chapter:number):Field{
+  const patches:Record<string,Patch>={};
+  if(chapter===2){
+    // Broken districts between the two fort lines. Engineers can reclaim
+    // these sites early, otherwise the scars fade during the siege.
+    for(const [x,y] of [[5,14],[5,15],[6,14],[3,17],[3,18],[4,18]] as const){
+      patches[x+','+y]=patches[(31-x)+','+(31-y)]={kind:'crater',left:12};
+    }
+  }
+  return {chapter,patches};
+}
 export const patchAt=(w:WorldState,c:Coord)=>w.field?.patches[tileId(c)];
 export const burning=(w:WorldState,c:Coord)=>patchAt(w,c)?.kind==='fire';
 export const climate=(w:WorldState)=>w.field && sky(w.field.chapter,w.turn.round);

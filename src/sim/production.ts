@@ -21,6 +21,10 @@ export const RECRUITMENT_COST: Readonly<Record<RecruitableUnitKind, number>> = {
   rook: 38,
 };
 
+export function recruitCost(w:WorldState,f:Faction,k:RecruitableUnitKind){
+  return w.council?.war && f==='victoria' ? {pawn:10,knight:14,bishop:16,rook:32}[k] : RECRUITMENT_COST[k];
+}
+
 export type ProductionFeedbackReason =
   | Extract<SimEvent, { type: 'production.rejected' }>['reason']
   | 'invalid_deployment_territory'
@@ -55,7 +59,7 @@ export function queueRecruitment(
   world: WorldState,
   command: RecruitCommand,
 ): RecruitmentResult {
-  const cost = RECRUITMENT_COST[command.unitKind];
+  const cost = recruitCost(world,command.faction,command.unitKind);
   const remainingCurrency = world.economy.crownPower[command.faction];
 
   const reject = (

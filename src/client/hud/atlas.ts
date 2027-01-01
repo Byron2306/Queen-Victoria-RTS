@@ -1,3 +1,4 @@
+import {score as music} from '../render/score';
 import {briefings} from './briefing';
 import {levels,type Difficulty} from '../../sim/difficulty';
 import {showGuide} from './field-guide';
@@ -159,5 +160,5 @@ export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void,f
   }
   draw();
   panel.onclose=()=>{panel.remove();back?.();};
-  document.body.append(panel);panel.showModal();
+  document.body.append(panel);music.accompany(panel,'cartographer');panel.showModal();
 }

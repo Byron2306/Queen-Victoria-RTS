@@ -1,3 +1,4 @@
+import {deriveFactionSupply,supplyStatusForUnit} from './supply';
 import {rules,pressureReport} from './difficulty';
 import {fortificationsFor,damageFortification,repairFortification} from './fortifications';
 import {placeUnit} from './world';
@@ -15,7 +16,7 @@ export const captains=[
 ] as const;
 export interface War {
   gates:string[];required:number;next:number;used?:number;ward?:boolean;furious?:boolean;
-  streak?:number; lastHeld?:number;
+  evacuated?:number; evacuationRound?:number; streak?:number; lastHeld?:number;
   volleys:number;fallen?:boolean;report?:string;
 }
 export const captain=(w:WorldState)=>captains[w.council!.chapter]!;
@@ -32,12 +33,22 @@ export function breaches(w:WorldState) {
   return w.council?.war?.gates.filter(id=>!forts[id]).length??0;
 }
 export function openGates(w:WorldState) {return breaches(w)>=(w.council?.war?.required??0);}
+// Extra hands can staff the trebuchets without abandoning the field.
+export function volleyDamage(w:WorldState){
+  const troops=Object.values(w.units).filter(u=>u.faction==='victoria' && u.kind!=='king' && u.kind!=='queen' && w.combat[u.id]?.health);
+  if(troops.length<5)return 2;
+  const supply=deriveFactionSupply(w,'victoria');
+  return troops.filter(u=>supplyStatusForUnit(w,u.id,supply)==='supplied').length>=5?3:2;
+}
 export function warReport(w:WorldState) {
   const s=w.council?.war;
   if(!s) return [];
   const b=captain(w),hp=w.combat[b.id]?.health??0;
   return [rules(w).name+' · '+b.name+(hp?' · '+hp+' HP · '+(s.furious?'Enraged · +5 damage':'Guarded · −3 incoming damage'):' · Defeated'),
     pressureReport(w),
+    volleyDamage(w)===3?'Full crew · Trebuchets deal 3 damage.':'Supply five non-royal troops to raise bombardment damage from 2 to 3.',
+    ...(w.council?.chapter===2?['Citadel · '+breaches(w)+'/4 breaches for a siege victory with three clear beacons including a Crown.']:[]),
+    ...(w.council?.chapter===4 && w.difficulty!=='story'?['Abbey evacuation · '+(s.evacuated??0)+'/5 dusks · Open three minor beacons, then keep two clear. Progress is retained.']:[]),
     s.required?'Siege · '+breaches(w)+' breached · '+s.required+' required alongside your beacon objective. Killing the King bypasses the walls.':'Optional siege · Breach a fort to strip the commander’s armour.',
     ...(hp?[b.power+' · Round '+s.next+(s.ward?' · Countered':' · '+b.threat),
       'At half health or the first breach, armour breaks and the commander strikes harder.']:[]),
@@ -64,9 +75,10 @@ export function siegeOrder(w:WorldState,order:Order,gate?:string):WorldState|nul
   } else {
     const fort=gate&&fortificationsFor(w)[gate];
     if(!gate||!fort||!s.gates.includes(gate)||fort.faction!=='obsidian') return null;
-    field=damageFortification(w,gate,2);
+    const damage=volleyDamage(w);
+    field=damageFortification(w,gate,damage);
     const broken=!fortificationsFor(field)[gate];
-    next.report=fort.kind+' · '+(broken?'Breached at row '+(fort.cell.y+1):'2 damage at row '+(fort.cell.y+1));
+    next.report=fort.kind+' · '+(broken?'Breached at row '+(fort.cell.y+1):damage+' damage at row '+(fort.cell.y+1));
     if(broken) next.furious=true;
   }
   return {...field,economy:{crownPower:{...cash,victoria:cash.victoria-price}},council:{...c,war:next,
@@ -81,7 +93,14 @@ function reinforce(w:WorldState,kind:'knight'|'bishop',round:number) {
   return placeUnit(w,{id:'obsidian-host-'+round+'-'+kind,kind,faction:'obsidian',position:cell});
 }
 export function warDusk(w:WorldState,round:number):WorldState {
-  const field=commanderDusk(w,round);
+  let field=commanderDusk(w,round);
+  const court=field.council,war=court?.war;
+  if(court?.chapter===4 && war && field.difficulty!=='story' && round>(war.evacuationRound??0)){
+    const held=Object.values(field.territory.nodes).filter(n=>n.kind==='minor'&&n.owner==='victoria'&&!n.contested).length;
+    const need=war.evacuated?2:3;
+    const evacuated=Math.min(5,(war.evacuated??0)+1);
+    if(held>=need) field={...field,council:{...court,war:{...war,evacuated,evacuationRound:round}}};
+  }
   const c=field.council,s=c?.war;
   const {threshold}=rules(field);
   if(!c||!s||!threshold||field.match.status!=='active'||round<=(s.lastHeld??0)) return field;

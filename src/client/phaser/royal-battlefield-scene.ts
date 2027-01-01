@@ -1,3 +1,6 @@
+import {lifeline,visibleThreat} from '../hud/adviser';
+import {recruitCost} from '../../sim/production';
+import {score as music} from '../render/score';
 import {campaignTip} from '../hud/briefing';
 import {practising,coach,counsel} from '../hud/first-command';
 import {beginChapter} from '../session/campaign';
@@ -226,6 +229,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         strokeThickness: 3, align: 'center',
       }).setOrigin?.(0.5)?.setDepth?.(5200);
 
+      if(campaign)music.cue(campaign.chapter===2?'shadow-king':'first-command');
       this.climateRound=this.controller.world.turn.round;
       setClimate(campaign?.chapter??0,this.climateRound);
       if (campaign) {
@@ -563,12 +567,53 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         this.redrawStrategicOverlay(true);
         this.updateTools();refresh();
       });
-      showGuide({title:'Field orders · Round '+w.turn.round,lines:[
+      const advise=()=>{
+        if(!w.council?.war)return;
+        const staged=runtime.commands.peekTactical();
+        const rescue=!queued && w.turn.royalCommandsRemaining.victoria && lifeline(w);
+        if(rescue){
+          const {cell,unit}=rescue;
+          return {label:'Marshal · Restore supply to '+name(unit.id)+' at '+coord(cell),run:()=>{
+            this.objective=cell;this.centre(cell);
+            showGuide({title:'Reopen the supply line',lines:['Annex '+coord(cell)+' to reconnect '+name(unit.id)+' if the route holds.'],actions:[
+              {label:'Queue annexation',run:()=>{runtime.commands.annexTile(w,'victoria',cell);refresh();}},
+            ]});
+          }};
+        }
+        const ready=w.production.ready.victoria[0];
+        if(ready){
+          const sites=legalDeploymentCells(w,'victoria',ready.id);
+          if(sites.length)return {label:'Marshal · Deploy your '+ready.unitKind+' for free',run:()=>showGuide({
+            title:'Deploy '+ready.unitKind,lines:['Choose a supplied site. This spends no orders.'],
+            actions:sites.map(cell=>({label:coord(cell),run:()=>{this.mode='ready';this.centre(cell);this.targetAction(cell);refresh();}}))
+          })};
+        }
+        if(!queued && visibleThreat(w)){
+          for(const id of ['hold_the_crown','royal_decree'] as const){
+            const card=powerCard(w,id,staged);
+            if(!card.reason)return {label:'Marshal · Enemy within five squares. Review '+card.title,run:()=>
+              showGuide({...card,actions:[{label:'Queue '+card.title,run:()=>this.queueVictoriaAbility(id)}]})};
+          }
+        }
+        const d=w.council.dynasty;
+        if(!queued && d && !d.heir && !d.settled && !d.rebels && w.turn.round>=4 && w.difficulty!=='story')
+          return {label:'Chancellor · Name an heir to avoid the levy from round six',run:()=>this.summonCourt(true)};
+        if(!ready && !w.production.queues.victoria.length){
+          const kind=(['rook','bishop','knight','pawn'] as const).find(k=>!recruitCard(w,k,staged).reason);
+          if(kind)return {label:'Victoria · '+w.economy.crownPower.victoria+' Crown. Recruit a '+kind+' for '+recruitCost(w,'victoria',kind)+'?',run:()=>{
+            this.selectUnit(null);this.previewRecruit(kind);
+          }};
+        }
+        if(w.council.war.required && !queued)return {label:'Marshal · Inspect the siege gates',run:()=>this.summonWar()};
+      };
+      const advice=advise();
+      showGuide({title:'Field orders · Round '+w.turn.round,leadAction:!!advice,lines:[
         w.economy.crownPower.victoria+' Crown · '+queued+' of '+w.turn.royalCommandsRemaining.victoria+' orders queued',
         ...(campaign&&saveFailed?[checkpoints.notice]:[]),
-        counsel(w,queued),
+        ...(advice?[]:[counsel(w,queued)]),
         ...[campaignTip(w,queued)].filter(Boolean),
       ],actions:[
+        ...(advice?[advice]:[]),
         {label:'Settings',run:settings},
         ...(campaign?[{label:'Campaign saves',run:()=>{
           const run={...campaign!,world:w,company:this.company,legacy:this.legacy};
@@ -1174,6 +1219,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.royalGuideInstruction.setText(mission.title);
       this.narrative = new BattleStory(next.chapter);
       setClimate(next.chapter);
+      music.cue(next.chapter===2?'shadow-king':'west-road');
       showOpening(next.chapter);
     }
 
@@ -1208,7 +1254,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         return true;
       },p=>{this.objective=p;this.centre(p);});
     }
-    private summonCourt() {
+    private summonCourt(succession=false) {
       const runtime=this.controller.runtime;
       if(!campaign || !runtime.world.council || this.controller.playback.cue) return;
       openCourt(()=>runtime.world,action=>{
@@ -1224,7 +1270,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         this.redrawStrategicOverlay(true);
         this.updateTools();
         return saveFailed?'Ruling applied. Browser storage unavailable.':'';
-      },runtime.commands.peekTactical().length>0);
+      },runtime.commands.peekTactical().length>0,succession);
     }
 
     private openCompany(focus?:string) {
@@ -1894,6 +1940,13 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if (winner) this.controller.playback.celebrate(after,winner);
       this.company=chronicle(this.company,before,after,place,self.controller.playback.casualties,victory);
       const dead=rememberFallen(previous,this.company);
+      if(typeof document!=='undefined' && campaign){
+        const op=after.ai.obsidian.operations?.history[0];
+        const assault=op?.round===before.turn.round && op.resolved>=2 && ['assault','spring','thrust','raid','sacrifice'].includes(op.kind);
+        const danger=visibleThreat(after);
+        music.cue(dead.length?'last-watch':assault?'assault':danger?'before-the-walls':campaign.chapter===2?'shadow-king':'west-road');
+        if(dead.some(r=>previous[r.id]?.battles.length || previous[r.id]?.rank==='veteran'))fieldAudio.scene(['names','promise']);
+      }
       after=withCompany(after,this.company);
       self.controller.runtime.world=after;
       const past=this.legacy;

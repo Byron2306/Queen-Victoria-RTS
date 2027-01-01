@@ -1,5 +1,5 @@
 import type {WorldState} from '../../sim/types';
-import {breaches,captain} from '../../sim/war';
+import {breaches,captain,volleyDamage} from '../../sim/war';
 import {fortificationsFor} from '../../sim/fortifications';
 import {claims,type Realm} from '../../sim/dynasty';
 import {web} from '../../sim/intrigue';
@@ -90,6 +90,7 @@ export function campaignTip(w:WorldState,queued:number){
   const c=w.council;
   if(!c)return '';
   const s=c.war,d=c.dynasty,n=web(c);
+  if(c.chapter===4 && s && w.difficulty!=='story')return 'Abbey evacuation · '+(s.evacuated??0)+'/5 · '+(s.evacuated?'Keep two minor beacons clear at dusk.':'Open three minor beacons together.');
   const first=queued?'Undo or commit queued orders before acting. ':'';
   if(s&&s.required>breaches(w)&&!introduced(s.required===2?'finale':'breach'))return first+'War → Siege camp · You still need '+(s.required-breaches(w))+(s.required-breaches(w)===1?' breach':' breaches')+' for a beacon victory.';
   if(!introduced('whispers')&&!n.ending)return first+'Royal Court → Whispers · Protect your adviser by round '+n.due+'. Review petitions before moving.';
@@ -103,11 +104,11 @@ export function siegeTips(w:WorldState,queued:boolean):Page[]{
   const left=Math.max(0,s.required-breaches(w));
   const forts=fortificationsFor(w);
   const weak=s.gates.map(id=>forts[id]).filter(f=>!!f).sort((a,b)=>a.durability-b.durability)[0];
-  const shots=weak?Math.ceil(weak.durability/2):0;
+  const damage=volleyDamage(w),shots=weak?Math.ceil(weak.durability/damage):0;
   return [
     [left?'Gates remaining · '+left:s.required?'Breach objective met':'Optional siege',left?'Destroy '+left+' more '+(left===1?'fort':'forts')+' and meet the beacon goal. Killing the Shadow King bypasses the walls.':s.required?'Finish the beacon objective or defeat the King.':'A breach strips the commander’s armour but also makes them hit harder.'],
     ['Watch the commander',s.fallen?'The commander has fallen. Save your Crown for the gates.':s.ward?'Your scouts have already countered the next power.':b.power+' arrives in round '+s.next+'. '+b.threat+' Intercept costs 2 Crown.'],
-    ['Plan a volley',weak?'Locate is free. Each shot deals 2 damage. The weakest has '+weak.durability+' HP. Without repairs, budget '+shots+' '+(shots===1?'round':'rounds')+' and '+3*shots+' Crown.':'All marked forts have fallen. No further bombardment is needed.'],
+    ['Plan a volley',weak?'Locate is free. Each shot deals '+damage+' damage. The weakest has '+weak.durability+' HP. Without repairs, budget '+shots+' '+(shots===1?'round':'rounds')+' and '+3*shots+' Crown.':'All marked forts have fallen. No further bombardment is needed.'],
     ['One order per round',queued?'Resolve or undo your queued orders before issuing a siege order.':s.used===w.turn.round?'Your order is spent. Return next round.':cash<2?'Hold a beacon or defeat an enemy to earn Crown.':(cash<3?'You need 3 Crown to fire. ':'')+'Intercept and Fire share one order. Both spend Crown immediately and save before troop orders.'],
   ];
 }

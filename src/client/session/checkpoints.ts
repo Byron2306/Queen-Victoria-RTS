@@ -1,7 +1,7 @@
 import type {Campaign} from './campaign';
 import type {WorldState} from '../../sim/types';
 import {topologyForWorld} from '../../sim/territory';
-import {TRIPTYCH_V2_CAPTURE_NODES} from '../../sim/nodes';
+import {TRIPTYCH_V2_CAPTURE_NODES,campaignCenter} from '../../sim/nodes';
 import {levels} from '../../sim/difficulty';
 
 const primary='victoria.campaign.v1';
@@ -40,7 +40,9 @@ function validWorld(w:WorldState,chapter:number){
   }
   for(const [id,n] of Object.entries(TRIPTYCH_V2_CAPTURE_NODES)){
     const actual=w.territory.nodes[id];
-    if(!actual||actual.id!==id||actual.kind!==n.kind||actual.center.x!==n.center.x||actual.center.y!==n.center.y||
+    const center=campaignCenter(chapter,id,n.center);
+    // Retain existing saves with the original Crown locations.
+    if(!actual||actual.id!==id||actual.kind!==n.kind||((actual.center.x!==n.center.x||actual.center.y!==n.center.y)&&(actual.center.x!==center.x||actual.center.y!==center.y))||
       ![null,'victoria','obsidian'].includes(actual.owner))return false;
   }
   return !!w.supply.exposureRoundsByUnit&&Array.isArray(w.pendingOrders)&&Array.isArray(w.promotions.pending);

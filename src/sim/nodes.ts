@@ -32,6 +32,12 @@ function captureNodesFor(topologyId: BattlefieldTopologyId) {
     : DEFAULT_CAPTURE_NODES;
 }
 
+// The two pass keeps overlook the inner switchbacks in the Fjords.
+export function campaignCenter(chapter:number,id:string,original:Coord):Coord {
+  if(chapter!==1)return original;
+  return id==='crown'?{x:17,y:5}:id==='crown-south'?{x:14,y:26}:original;
+}
+
 export function createInitialTerritoryState(
   topologyId: BattlefieldTopologyId = 'triptych-v1',
 ): TerritoryState {

@@ -59,7 +59,7 @@ it('allows the Shadow King to reopen a bridge',()=>{
     rivers:{'10,15':{kind:'bridge',hp:0}}});
   expect(orders).toContainEqual(expect.objectContaining({kind:'rebuild',cell}));
 });
-for(const chapter of [0,1,2]) it('keeps every beacon accessible during total bridge loss and flood in chapter '+chapter,()=>{
+for(const chapter of [0,1,2,3,4]) it('keeps every beacon accessible during total bridge loss and flood in chapter '+chapter,()=>{
   const {world}=beginChapter(chapter);
   const w=round(world,5);
   const topology=topologyForWorld(w);

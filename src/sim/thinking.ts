@@ -135,7 +135,7 @@ export function objectives(planning:WorldState):Coord[] {
     case 'wings':return [{x:18,y:16},{x:13,y:15}];
     case 'line':return [foes[0]?.position??{x:16,y:12},{x:15,y:11}];
     case 'mass':return [{x:x-2,y:y-4},{x:x-2,y:y+4}];
-    case 'north':return [{x:19,y:10},{x:15,y:1}];
-    case 'south':return [{x:19,y:21},{x:16,y:30}];
+    case 'north':return [planning.territory.nodes['minor-ne']?.center??{x:19,y:10},planning.territory.nodes.crown?.center??{x:15,y:1}];
+    case 'south':return [planning.territory.nodes['minor-se']?.center??{x:19,y:21},planning.territory.nodes['crown-south']?.center??{x:16,y:30}];
   }
 }

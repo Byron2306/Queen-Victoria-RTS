@@ -3,9 +3,9 @@ import { service } from '../../sim/brotherhood';
 import { fieldAudio } from '../render/field-audio';
 import { HERO_ABILITY_CONFIG, qualifiesForSovereignLine } from '../../sim/abilities';
 import { POWER_ROUNDS, HERO_ABILITY_CROWN_COST } from '../../sim/turn-abilities';
-import { earnsIncome, projectedIncome, KILL_REWARD, RECRUIT_UNLOCK_NODE_COUNT, CAPACITY_WEIGHT, PIECE_CAP, capacityUsage,
+import { earnsIncome, projectedIncome, KILL_REWARD, recruitNodes, CAPACITY_WEIGHT, PIECE_CAP, capacityUsage,
   commandCapacity, ownedNodeCount, pieceCountWithQueue } from '../../sim/economy';
-import { RECRUITMENT_COST } from '../../sim/production';
+import { recruitCost } from '../../sim/production';
 import { PROMOTION_COST } from '../../sim/promotion';
 import { supplyStatusForUnit } from '../../sim/supply';
 import type { WorldState, HeroAbilityId, RecruitableUnitKind } from '../../sim/types';
@@ -41,16 +41,18 @@ export function powerCard(world:WorldState, id:HeroAbilityId, staged:readonly Ta
     : id === 'sovereign_line' && !qualifiesForSovereignLine(world,'victoria') ? 'Align two allies first' : '';
   return {title:powerNames[id],reason,lines:[
     'Victoria · level '+hero.level+' · '+hero.xp+' XP · unlock level '+level,
-    effects[id], cost+' Crown + 1 order · lasts '+duration+' rounds · cooldown '+cooldown+' rounds from casting',
+    effects[id],
+    ...(world.council?.war?['Any active power also restores full damage for unsupported rooks and Victoria.']:[]),
+    cost+' Crown + 1 order · lasts '+duration+' rounds · cooldown '+cooldown+' rounds from casting',
     'Queue before attacks or construction, then commit. Enemy kills within 5 squares earn XP. Levels 2–5 need 40 / 100 / 180 / 280 XP.',
   ]};
 }
 
 export function recruitCard(world:WorldState, kind:RecruitableUnitKind, staged:readonly TacticalOrder[], pawn?:string) {
   const promotion = !!pawn && kind !== 'pawn';
-  const cost = promotion ? PROMOTION_COST[kind] : RECRUITMENT_COST[kind];
+  const cost = promotion ? PROMOTION_COST[kind] : recruitCost(world,'victoria',kind);
   const weight = CAPACITY_WEIGHT[kind] - Number(promotion);
-  const nodes = RECRUIT_UNLOCK_NODE_COUNT[kind];
+  const nodes = recruitNodes(world,'victoria',kind);
   const available = commandCapacity(world,'victoria') - capacityUsage(world,'victoria');
   const crowns = world.economy.crownPower.victoria - reservedCrown(world,staged);
   const reason = ownedNodeCount(world,'victoria') < nodes ? 'Hold '+nodes+' nodes to unlock'
@@ -59,11 +61,16 @@ export function recruitCard(world:WorldState, kind:RecruitableUnitKind, staged:r
     : pieceCountWithQueue(world,'victoria',kind) >= PIECE_CAP[kind] ? 'Unit limit reached'
     : promotion && world.promotions.pending.some(p=>p.pawnId===pawn) ? 'Promotion already queued' : '';
   return {title:(promotion?'Promote to ':'Recruit ')+kind,reason,lines:[
+    ...(world.council?.war?[{
+      pawn:'Absorbs 3 damage per hit.',knight:'Strikes for 5 extra damage.',
+      bishop:'Deals 7 extra damage against rooks and royalty.',rook:'Bring a pawn, knight or bishop within two squares for full firepower.'
+    }[kind],'Victoria and rooks lose 20% damage without these escorts or an active power. Escorts shield nearby allies against 3 damage.']:[]),
     cost+' Crown · '+weight+' army space · '+nodes+' nodes · limit '+PIECE_CAP[kind],
     crowns+' spendable Crown · '+capacityUsage(world,'victoria')+'/'+commandCapacity(world,'victoria')+' army space used',
     ...(available < weight ? ['Your army needs '+(weight-available)+' more capacity. Capture a minor beacon for +2.'] : []),
     promotion ? 'Your pawn changes class at round end if still eligible.' :
       'Pay now. One recruit becomes ready per round. Open Build & deploy, choose Deploy, then tap a green square at home or beside supplied barracks. Deployment costs no order.',
+    ...(world.council?.war?['Supply five non-royal troops for 3 damage per siege volley.']:[]),
     'Hold a minor node for +1 Crown and +2 capacity. A Crown node gives +2 Crown and +1 capacity. Kills also earn Crown.',
   ]};
 }
@@ -85,7 +92,8 @@ export function treasury(world:WorldState, ledger:readonly string[], staged:read
     ...(world.council?.network?.pact==='Vale'?['Private pact · +1 Crown included each round']:[]),
     ...(world.council?.dynasty?.treaty==='Sun Coast'?['Harbour Charter · +2 Crown included each round']:[]),
     ...(world.council?.dynasty?.spouse==='Sun Coast'?['Royal fleet · +1 Crown included each round']:[]),
-    'Next income if held · +'+projectedIncome(world,'victoria')+' Crown per round',
+    'Next net income · '+projectedIncome(world,'victoria')+' Crown per round',
+    ...(world.council?.war && world.difficulty!=='story'?['Stores cost 1 per 5 Crown above 30, rounded up. Without an heir, lose 1 income from round 6. Levies protect your first 30 Crown.']:[]),
     minor+' minor × 1   /   '+(nodes.length-minor)+' Crown beacons × 2',
     ...(owned.length>nodes.length?[(owned.length-nodes.length)+' blockaded · Clear the beacon to restore income. Army space and recruitment unlocks are retained.']:[]),
     'Army '+capacityUsage(world,'victoria')+' / '+commandCapacity(world,'victoria')+' · Minor beacons add 2 spaces, Crown beacons add 1. Reserves count too.',

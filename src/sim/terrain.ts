@@ -80,6 +80,25 @@ export function landscape(chapter:number):Landscape {
   }
   paint(field.arm,12,0);
   paint(field.front,0,11);
+  // Ridges funnel movement towards the spans. The citadel has two
+  // offset curtains with gaps for the battery roads and a ruined ward.
+  if(chapter===1){
+    paint(['MM.....M','M......M','MM.....M'],12,3);
+    paint(['MMMM','M..M','..MM','MMM.'],12,13);
+  }
+  if(chapter===2){
+    paint(['MM.H','M..H','..H.','..H.','....','..H.','..M.','M..H','MM.H'],2,11);
+    paint(['M.MHH..H','M......H','MMM....H'],12,6);
+  }
+  if(chapter===4){
+    paint(['R','R','R','R','R','R','R','R','R','R'],12,11);
+    paint(['MFFF.FFF','F..RFFFF','FF.R.FFF','FF.RRRRF','FF.FFFRF','FFFFFFRF','FFFRRRRF','FFFRFFFF'],12,2);
+    paint(['FFFF.F.F','FFFRFF.F','FRRRFFFF','FFFRRRFF','FFFRRRFF','F.FFFFFF'],3,13);
+  }
+  if(chapter===0){
+    paint(['..RRR','..R..','..RRR'],2,12);
+    paint(['RRRR','R..R','RRRR'],3,18);
+  }
   const rivers=waterways(chapter);
   for(const id of Object.keys(rivers)) {
     delete map[id];

@@ -1,12 +1,13 @@
 import {Checkpoints,validCheckpoint} from './checkpoints';
 import {carryGrudges} from '../../sim/grudge';
 import {prepare} from '../../sim/thinking';
-import {openGates} from '../../sim/war';
+import {openGates,breaches} from '../../sim/war';
 import {succession} from '../../sim/dynasty';
 import {network} from '../../sim/intrigue';
 import {convene} from '../../sim/council';
 import { newField } from '../../sim/wildfire';
 import { waterways } from '../../sim/rivers';
+import {campaignCenter} from '../../sim/nodes';
 import { landscape } from '../../sim/terrain';
 import { freshLegacy, nextField, type Legacy } from './legacy';
 import { muster, withCompany, type Company } from './company';
@@ -23,9 +24,9 @@ import type { WorldState, UnitState } from '../../sim/types';
 export const chapters = [
   {title:'The Western March', rival:'conqueror', goal:'Capture one beacon and hold it at round end.'},
   {title:'The Iron Crossing', rival:'architect', goal:'Hold two beacons at round end, including a Crown beacon.'},
-  {title:'The Obsidian Throne', rival:'strategist', goal:'Defeat the Shadow King or hold four beacons at once.'},
+  {title:'The Obsidian Throne', rival:'strategist', goal:'Defeat the King, breach two forts and hold four beacons, or breach four and hold three including a Crown.'},
   {title:'The Lantern Fleet', rival:'economist', goal:'Hold the southern Crown beacon and one minor beacon at dusk.'},
-  {title:'The Hollow Road', rival:'executioner', goal:'Hold three minor beacons at dusk to evacuate the abbey.'},
+  {title:'The Hollow Road', rival:'executioner', goal:'Open three minor beacons at dusk, then hold two for four more dusks. Story ends at the first evacuation.'},
 ] as const;
 
 export interface Campaign {
@@ -46,13 +47,19 @@ export function wonChapter(chapter:number, world:WorldState) {
   if(!openGates(world)) return false;
   const nodes = Object.values(world.territory.nodes).filter(n=>n.owner==='victoria' && !n.contested);
   if(chapter===3) return nodes.some(n=>n.kind==='crown'&&n.center.y>16)&&nodes.some(n=>n.kind==='minor');
-  if(chapter===4) return nodes.filter(n=>n.kind==='minor').length>=3;
+  if(chapter===4){
+    const count=nodes.filter(n=>n.kind==='minor').length;
+    if(!world.council?.war || world.difficulty==='story')return count>=3;
+    return count>=2 && (world.council.war.evacuated??0)>=5;
+  }
+  if(chapter===2 && breaches(world)>=4 && nodes.length>=3 && nodes.some(n=>n.kind==='crown'))return true;
   return chapter===0 ? nodes.length>=1 : chapter===1 ? nodes.length>=2 && nodes.some(n=>n.kind==='crown') : nodes.length>=4;
 }
 
 export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company={}, history:Legacy=freshLegacy()): Campaign {
   const scenario = chapters[chapter]!;
   let world = createPhase6SkirmishWorld();
+  const terrain=landscape(chapter);
   if (prior) {
     // Preserve identities (including promoted pawns) and rebuild opening occupancy
     // from survivors. The sovereign and Victoria always return for the next map.
@@ -60,7 +67,10 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
     const evacuated=Object.values(prior.brotherhood?.down??{});
     const troops = [...Object.values(prior.units),...evacuated.map(d=>d.unit)].filter(u=>u.faction==='victoria' && u.kind!=='king' && u.kind!=='queen');
     const positions = opening.filter(u=>u.faction==='victoria' && u.kind!=='king' && u.kind!=='queen').map(u=>u.position);
-    for (const x of [5,3,1]) for (let y=12;y<=19;y++) positions.push({x,y});
+    for (const x of [5,3,1]) for (let y=12;y<=19;y++) {
+      if(terrain[x+','+y]==='mountain'||(x===5&&y===19&&(chapter===2||chapter===3)))continue;
+      positions.push({x,y});
+    }
     const units: UnitState[] = opening.filter(u=>u.faction==='obsidian' || u.kind==='king' || u.kind==='queen');
     troops.forEach((u,i)=>units.push({...u,position:positions[i]!}));
     const fresh = createWorld(units,{topologyId:'triptych-v2',heroIds:{victoria:'victoria-queen'},aiFactions:['obsidian']});
@@ -93,7 +103,10 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
       heroes:{...fresh.heroes,victoria:{...fresh.heroes.victoria,level:hero.level,xp:hero.xp}},
     });
   }
-  world = fortifyChapter({...world,...(prior?.difficulty?{difficulty:prior.difficulty}:{}),field:newField(chapter), rivers:waterways(chapter), terrain:landscape(chapter)},chapter);
+  const nodes=Object.fromEntries(Object.entries(world.territory.nodes).map(([id,n])=>
+    [id,{...n,center:campaignCenter(chapter,id,n.center)}]));
+  world={...world,territory:{...world.territory,nodes}};
+  world = fortifyChapter({...world,...(prior?.difficulty?{difficulty:prior.difficulty}:{}),field:newField(chapter), rivers:waterways(chapter), terrain},chapter);
   world = refreshAllIntelligence({...world,ai:{...world.ai,obsidian:{...world.ai.obsidian,profile:scenario.rival,
     ...(prior?.ai.obsidian.grudge?{grudge:carryGrudges(prior.ai.obsidian.grudge)}:{}),
     ...(prior?.ai.obsidian.study?{study:prepare(prior.ai.obsidian.study)}:{})}}});
