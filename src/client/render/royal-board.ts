@@ -167,6 +167,11 @@ function compass(ctx:Context,p:BoardProjection,size:number,n:number) {
 
 // Rasterize a padded camera window once. During a short drag only move the
 // cached surface. Cap memory even at large desktop resolutions and high zoom.
+export function boardPadding(width:number) {
+  // Cover a short swipe on landscape phones without growing desktop textures.
+  return Math.min(184,Math.max(96,Math.ceil(width*.2)));
+}
+
 export class RoyalBoard {
   private texture:any;
   private sprite:any;
@@ -175,7 +180,7 @@ export class RoyalBoard {
   render(scene:any,tiles:readonly PresentedTile[],projection:BoardProjection,topology:BattlefieldTopologyAuthority,chapter?:number) {
     if (!scene.textures?.exists?.('royal-marble') || !scene.textures.exists('royal-lion')) return false;
     const {width,height}=scene.scale;
-    const pad=96;
+    const pad=boardPadding(width);
     const scale=Math.min(1.5,2048/(Math.max(width,height)+2*pad));
     const w=Math.ceil((width+2*pad)*scale),h=Math.ceil((height+2*pad)*scale);
     const size=(projection.bottomRight.y-projection.topLeft.y)/topology.width;

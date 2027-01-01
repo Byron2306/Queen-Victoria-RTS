@@ -1,7 +1,7 @@
 import {installGestures} from '../input/gestures';
 import { campaign, chapters } from '../session/campaign';
 import { panorama } from '../render/chapter-opening';
-import { RoyalBoard } from '../render/royal-board';
+import { boardPadding, RoyalBoard } from '../render/royal-board';
 import { isTileObserved } from '../../sim/intelligence';
 import { topologyForWorld } from '../../sim/territory';
 import { createRoyalBattlefieldSceneClass } from './royal-battlefield-scene';
@@ -95,6 +95,12 @@ export function createTriptychBattlefieldSceneClass<
     private layersWorld:unknown;
     private layersView='';
     private cameraDragPoint: CameraPoint | null = null;
+    private dragLayoutPending = false;
+    private fogTexture: any;
+    private fogImage: any;
+    private fogOrigin = {x:0,y:0};
+    private fogModel: unknown;
+    private fogKey = '';
     private intelligenceMarkers: any[] = [];
     private intelligenceVisualFingerprint = '';
     private ghostMarkers: any[] = [];
@@ -179,9 +185,58 @@ export function createTriptychBattlefieldSceneClass<
     private refreshIntelligenceFrontier(force = false): void {
       const scene = this as any;
       const { layout, runtime } = this.currentPresentationRuntime();
+      // Fog has a single depth. Keep a padded surface and translate it with
+      // the painted board instead of rebuilding hundreds of Phaser polygons.
+      const projection = layout.projection;
+      const {width,height} = scene.scale ?? {};
+      const pad = boardPadding(width);
+      const {x,y} = projection.topLeft;
+      const dx = x-this.fogOrigin.x, dy = y-this.fogOrigin.y;
+      const view = [width,height,getBattlefieldCameraState().zoom].join('/');
+      if (this.fogImage && this.fogKey === view && this.fogModel === runtime.intelligenceOverlay
+          && Math.max(Math.abs(dx),Math.abs(dy)) < pad-2) {
+        this.fogImage.setPosition(dx-pad,dy-pad);
+        return;
+      }
       const visuals = createIntelligenceTileVisuals(
         runtime.intelligenceOverlay,
       ).filter(visual => visual.alpha > 0);
+      if (scene.textures?.createCanvas && scene.add?.image) {
+        const scale = Math.min(1,2048/(Math.max(width,height)+2*pad));
+        const w = Math.ceil((width+2*pad)*scale), h = Math.ceil((height+2*pad)*scale);
+        const texture = this.fogTexture ??= scene.textures.createCanvas('royal-fog',w,h);
+        if (texture) {
+          if (texture.width!==w || texture.height!==h) texture.setSize(w,h);
+          const ctx: CanvasRenderingContext2D = texture.getContext();
+          ctx.save();
+          ctx.clearRect(0,0,w,h);
+          ctx.scale(scale,scale);
+          ctx.translate(pad,pad);
+          const topology = topologyForWorld(this.controller.displayWorld).id;
+          const colour = (rgb:number) => '#'+rgb.toString(16).padStart(6,'0');
+          for (const v of visuals) {
+            const points = tilePolygon(v.cell,projection,topology);
+            if (points[0]!.y>height+pad || points[1]!.y< -pad) continue;
+            ctx.beginPath();
+            for (const p of points) ctx.lineTo(p.x,p.y);
+            ctx.closePath();
+            ctx.fillStyle = colour(v.fill);
+            ctx.globalAlpha = v.alpha;
+            ctx.fill();
+            ctx.strokeStyle = colour(v.stroke);
+            ctx.globalAlpha = v.strokeAlpha;
+            ctx.stroke();
+          }
+          ctx.restore();
+          texture.refresh();
+          this.fogImage ??= scene.add.image(0,0,texture).setOrigin(0).setDepth(620);
+          this.fogImage.setPosition(-pad,-pad).setDisplaySize(w/scale,h/scale);
+          this.fogOrigin = {x,y};
+          this.fogKey = view;
+          this.fogModel = runtime.intelligenceOverlay;
+          return;
+        }
+      }
       const camera = getBattlefieldCameraState();
       const fingerprint = [
         camera.panX.toFixed(2),
@@ -532,6 +587,7 @@ export function createTriptychBattlefieldSceneClass<
     }
 
     layoutBattlefield(): void {
+      this.dragLayoutPending = false;
       super.layoutBattlefield();
       this.drawFloor();
 
@@ -638,7 +694,9 @@ export function createTriptychBattlefieldSceneClass<
             },
           );
 
-          this.layoutBattlefield();
+          // Apply every input delta, but project the board once per game frame.
+          if (scene.game?.canvas) this.dragLayoutPending = true;
+          else this.layoutBattlefield();
         },
       );
 
@@ -694,6 +752,7 @@ export function createTriptychBattlefieldSceneClass<
         this.layoutBattlefield();
       }
 
+      if (this.dragLayoutPending) this.layoutBattlefield();
       super.update(time, delta);
       if (this.floorField !== this.controller.displayWorld.field ||
           this.floorWater !== this.controller.displayWorld.rivers ||

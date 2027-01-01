@@ -62,20 +62,26 @@ export function createBattlefieldSceneRuntime(
   return runtime;
 }
 
+// Camera movement changes screen coordinates only. Keep visibility and
+// redacted simulation data tied to the immutable world and observing side.
+function snapshot(world: WorldState, faction: Faction) {
+  const presented = createPresentedWorld(world, faction);
+  return {
+    world, faction, presented,
+    presentationWorld: createPresentedWorldState(world, presented),
+    intelligenceOverlay: createIntelligenceOverlayModel(presented),
+  };
+}
+let latest: ReturnType<typeof snapshot> | undefined;
+
 function buildRuntime(
   world: WorldState,
   selectedUnitId: string | null,
   projection: BattlefieldRenderProjection = BATTLEFIELD_PROJECTION,
   faction: Faction = 'victoria',
 ): BattlefieldSceneRuntime {
-  const presented = createPresentedWorld(
-    world,
-    faction,
-  );
-  const presentationWorld = createPresentedWorldState(
-    world,
-    presented,
-  );
+  if (latest?.world !== world || latest.faction !== faction) latest = snapshot(world, faction);
+  const {presented, presentationWorld, intelligenceOverlay} = latest;
   const frame = createPhaserBattlefieldFrame(
     presentationWorld,
     projection,
@@ -108,9 +114,6 @@ function buildRuntime(
     textures: [...textures.values()],
     frame,
     presented,
-    intelligenceOverlay:
-      createIntelligenceOverlayModel(
-        presented,
-      ),
+    intelligenceOverlay,
   };
 }

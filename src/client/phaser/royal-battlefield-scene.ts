@@ -769,7 +769,13 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         attackableTargets: this.attackableTargetIds().length,
         productionFeedback: this.lastProductionFeedback,
       });
-      self.announce?.('Round '+self.controller.world.turn.round+'. '+remaining+' orders left. '+guidance.instruction);
+      // The simulation has already advanced during playback. Its next round
+      // and the displayed order budget belong to different snapshots.
+      const {world, playback} = this.controller;
+      const won = campaign ? wonChapter(campaign.chapter,world) : world.match.victor==='victoria';
+      self.announce?.(playback.cue ? (playback.replaying ? 'Replaying orders.' : 'Resolving orders.')
+        : won ? 'Victory.' : world.match.status!=='active' ? 'Battle ended.'
+        : 'Round '+world.turn.round+'. '+remaining+' orders left. '+guidance.instruction);
       this.royalGuideHeadline?.setText?.(guidance.headline);
       const unit=self.controller.displayWorld.units[self.selectedUnitId];
       const ground=unit && (groundReport(self.controller.displayWorld,unit.position) || terrainAt(self.controller.displayWorld,unit.position));
@@ -790,10 +796,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       stroke: number,
       strokeWidth = 3,
       depth = 875,
+      layer?: any,
     ): any {
       if (!polygon || polygon.length < 3) return null;
       const self = this as any;
-      const graphics = self.add.graphics?.();
+      const graphics = layer ?? self.add.graphics?.();
       if (!graphics) return null;
       if(preferences.contrast && depth>=870 && depth<900){
         if(fill===0xc62432){ fill=0x006baf;stroke=0x9afaff; }
@@ -1027,6 +1034,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           scarArt(art,scar,point,layout.boardRender.height/world.height);
         }
       }
+      let territoryLayer: any;
       const owned = new Set(overlay.territory.filter(t=>t.faction==='victoria').map(t=>t.cell.x+','+t.cell.y));
       for (const territory of overlay.territory) {
         const memory = world.intelligence.byFaction.victoria[`${territory.cell.x},${territory.cell.y}`];
@@ -1044,8 +1052,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           });
         }
         const colour = territory.faction === 'victoria' ? 0xbe2033 : 0x792fc6;
-        const marker = this.drawTilePolygon(territory.polygon, colour, 0.25, territory.faction === 'victoria' ? 0xffac67 : 0xc998ff, 2, 40);
-        if (marker) this.royalStrategicMarkers.push(marker);
+        const marker = this.drawTilePolygon(territory.polygon, colour, 0.25, territory.faction === 'victoria' ? 0xffac67 : 0xc998ff, 2, 40, territoryLayer);
+        if (marker && !territoryLayer) {
+          territoryLayer = marker;
+          this.royalStrategicMarkers.push(marker);
+        }
       }
 
       for(const {camp} of Object.values(world.brotherhood?.down??{})) {

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
+    "play:campaign": "vite-node tools/campaign.ts",
     "typecheck": "tsc --noEmit",
     "dev": "vite",
     "build": "vite build",
