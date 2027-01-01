@@ -906,7 +906,7 @@ export function planShadowTurn(
   // Each commander needs an orthogonal supply tile beside the beacon.
   // Leave room for the architect's building programme on alternate rounds.
   const contest=planning.council && (planning.turn.round>1||(planning.difficulty==='veteran'&&doctrine!=='architect'));
-  const expand=contest && (doctrine!=='architect'||planning.turn.round%2===0);
+  const expand=contest && (doctrine!=='architect'||planning.turn.round%2===0||planning.difficulty==='veteran');
   if (!link && !expand && doctrine==='architect') {
     const forts = Object.values(fortificationsFor(informed)).filter(f=>f.faction===faction);
     const damaged = forts.find(f=>f.durability<3);

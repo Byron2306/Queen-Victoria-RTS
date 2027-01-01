@@ -192,6 +192,13 @@ export function grandStrategy(board:WorldState,source:WorldState,used:ReadonlySe
     }
     const lone=foes.filter(v=>v.kind!=='king' && v.position.x>=9 &&
       !foes.some(u=>u!==v && dist(u.position,v.position)<=3));
+    // Veteran commanders secure a local foothold before committing
+    // their mobile reserve to a distant pass. Visible threats still override.
+    const foothold=w.difficulty==='veteran' ? nodes.filter(n=>n.kind==='minor' &&
+      n.center.x>w.width/2 && n.owner!=='obsidian' && !n.contested)
+      .sort((a,b)=>Number(!adjacent(a.center).some(p=>friendly.includes(tileId(p))))-
+        Number(!adjacent(b.center).some(p=>friendly.includes(tileId(p)))) ||
+        Math.abs(a.center.y-w.height/2)-Math.abs(b.center.y-w.height/2))[0]:undefined;
     const guards=sorted.filter(u=>u.faction==='obsidian'&&u.kind!=='king');
     for(const a of army) {
       if(a===sentry || hp(a)<25) continue;
@@ -202,7 +209,7 @@ export function grandStrategy(board:WorldState,source:WorldState,used:ReadonlySe
         const contact=foes.some(v=>v.kind!=='king'&&isInsideCaptureZone(v.position,n));
         const threatened=contact||n.owner==='victoria'||adjacent(n.center).some(line);
         // Patrol the western pass to the abbey or the road south to the Crown.
-        const goal=chapter!==0 && n.id===(chapter===4?'minor-w':'minor-sw');
+        const goal=foothold ? n===foothold : chapter!==0 && n.id===(chapter===4?'minor-w':'minor-sw');
         if(!threatened && !goal) continue;
         if(guards.some(g=>isInsideCaptureZone(g.position,n))) continue;
         for(const p of safe) {
