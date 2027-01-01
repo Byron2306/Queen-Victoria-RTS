@@ -1,3 +1,5 @@
+import {score} from './render/score'
+import {beginPractice} from './hud/first-command'
 import {initStandard,preferences,savePreference,standard} from './hud/standard'
 import {describe,exportBackup,importBackup} from './hud/archive'
 import {checkpoints} from './session/campaign'
@@ -31,7 +33,8 @@ if (!root) {
 initStandard()
 root.innerHTML = `
   <div id="title-screen">
-    <small id="release">R7C · Long Live the Queen</small>
+    <small id="release">R8A · The Queen’s First Command</small>
+    <button id="learn" type="button">First command · Tutorial</button>
     <button id="standard" type="button">Settings</button>
     <img
       id="title-background"
@@ -61,19 +64,9 @@ const title = document.getElementById('title-screen')
 const start = document.getElementById('start-skirmish')
 const musicToggle = document.getElementById('music-toggle')
 
-const titleMusic = new Audio(
-  assetUrl('assets/audio/title-theme.mp3'),
-)
-
-const battleMusic = new Audio(
-  assetUrl('assets/audio/battle-loop.mp3'),
-)
-
-titleMusic.loop = true
-titleMusic.volume = 0.5
-
-battleMusic.loop = true
-battleMusic.volume = 0.42
+const learn=document.getElementById('learn')!
+try {if(localStorage.getItem('victoria.drill')) learn.textContent='Replay tutorial'} catch {}
+learn.onclick=()=>{beginPractice();start?.click()}
 
 let musicEnabled = !preferences.mute
 function updateSound(){
@@ -87,31 +80,11 @@ document.getElementById('standard')!.onclick=()=>standard(k=>{
   musicEnabled=!preferences.mute
   updateSound()
   if(musicEnabled) void startTitleMusic()
-  else titleMusic.pause()
+  else score.pause()
 })
 
-async function startTitleMusic(): Promise<void> {
-  if (!musicEnabled) return
-
-  try {
-    await titleMusic.play()
-  } catch {
-    // Mobile browsers require an interaction first.
-  }
-}
-
-async function startBattleMusic(): Promise<void> {
-  titleMusic.pause()
-  titleMusic.currentTime = 0
-
-  if (!musicEnabled) return
-
-  try {
-    battleMusic.currentTime = 0
-    await battleMusic.play()
-  } catch {
-    // Playback can be retried after another user gesture.
-  }
+async function startTitleMusic(){
+  if(musicEnabled) await score.play().catch(()=>{})
 }
 
 musicToggle?.addEventListener('click', async () => {
@@ -120,8 +93,8 @@ musicToggle?.addEventListener('click', async () => {
   updateSound()
 
   if (!musicEnabled) {
-    titleMusic.pause()
-    battleMusic.pause()
+    score.pause()
+
     musicToggle.textContent = '🔇'
     return
   }
@@ -131,13 +104,13 @@ musicToggle?.addEventListener('click', async () => {
   if (title) {
     await startTitleMusic()
   } else {
-    await battleMusic.play()
+    await score.play()
   }
 })
 
 document.getElementById('credits')!.onclick = () => showGuide({title:'Queen Victoria RTS',lines:[
-  'R7C · Long Live the Queen', 'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
-  'Victoria, the Shadow King, the royal company and battlefield sounds created with OpenAI Sound.',
+  'R8A · The Queen’s First Command', 'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
+  'Victoria, the Shadow King, the royal company and battlefield sounds, The Queen’s First Command and Lanterns on the West Road created with OpenAI Sound.',
   'Royal campaign art created with OpenAI image generation.',
 ]})
 const campaignButton = document.getElementById('campaign')!
@@ -183,8 +156,8 @@ campaignButton.onclick = () => {
 start?.addEventListener('click', async () => {
   if(start?.hasAttribute("disabled")) return
   start?.setAttribute("disabled","")
-  fieldAudio.start(battleMusic, musicEnabled)
-  void startBattleMusic()
+  fieldAudio.start(score, musicEnabled)
+  void startTitleMusic()
   const loading=document.createElement('div')
   loading.className='royal-loading'
   loading.role='status'

@@ -1,3 +1,5 @@
+import {practising,coach,counsel} from '../hud/first-command';
+import {beginChapter} from '../session/campaign';
 import {exportBackup,returnToTitle} from '../hud/archive';
 import {checkpoints} from '../session/campaign';
 import {preferences,standard,savePreference,confirmTurn} from '../hud/standard';
@@ -44,7 +46,7 @@ import { refreshAllIntelligence, isTileObserved } from '../../sim/intelligence';
 import { supplyRoute } from '../render/supply-route';
 import { incomingHeroDamageBps, outgoingHeroDamageBps } from '../../sim/abilities';
 import { UNIT_COMBAT_PROFILES } from '../../sim/combat';
-import { panStoredBattlefieldCamera } from '../camera/battlefield-camera-store';
+import { zoomStoredBattlefieldCamera, panStoredBattlefieldCamera } from '../camera/battlefield-camera-store';
 import { isInsideCaptureZone } from '../../sim/nodes';
 import { tileId } from '../../sim/board-topology';
 import { deriveFactionSupply, supplyStatusForUnit } from '../../sim/supply';
@@ -178,7 +180,16 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     private memorialPlayed = false;
     private narrative = new BattleStory(campaign?.chapter);
 
+    private lessonUpdate?:()=>void;
     create(): void {
+      if(practising){
+        this.controller.runtime.world=beginChapter().world;
+        this.controller.playback.speed=2;
+        zoomStoredBattlefieldCamera(2.1);
+        // Phaser listens at window level even when a native dialog covers the canvas.
+        (this as any).input.enabled=false;
+        (this as any).game.input.enabled=false;
+      }
       super.create();
       if (typeof window!=='undefined') {
         (this as any).reducedMotion=preferences.still;
@@ -218,9 +229,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       setClimate(campaign?.chapter??0,this.climateRound);
       if (campaign) {
         if (campaign.world===campaign.start) showOpening(campaign.chapter);
-      } else fieldAudio.scene(this.narrative.intro(),true);
+      } else if(!practising) fieldAudio.scene(this.narrative.intro(),true);
       this.wireStrategicControls();
-      this.installOrders();
+      if(!practising)this.installOrders();
       if(typeof document!=='undefined')document.querySelector?.('.royal-loading')?.remove();
       this.tuneHudReadability();
       this.updatePlayback();
@@ -233,6 +244,17 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
 
     update(time: number, delta: number): void {
       super.update(time, delta);
+      if(practising){
+        const self=this as any;
+        this.lessonUpdate??=coach(this.controller,{
+          select:id=>this.selectUnit(id),
+          recruit:()=>this.recruitOrPromote('pawn'),
+          deploy:p=>{this.mode='ready';this.targetAction(p)},
+          power:()=>this.queueVictoriaAbility('royal_decree'),
+          commit:()=>this.resolveRound(),
+        },p=>this.centre(p),p=>tileCenter(p,createResponsiveBattlefieldLayout(self.scale.width,self.scale.height).projection,topologyForWorld(this.controller.world).id));
+        this.lessonUpdate();
+      }
       this.updatePlayback();
       this.redrawRoyalNodes();
       this.redrawStrategicOverlay();
@@ -543,7 +565,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       showGuide({title:'Field orders · Round '+w.turn.round,lines:[
         w.economy.crownPower.victoria+' Crown · '+queued+' of '+w.turn.royalCommandsRemaining.victoria+' orders queued',
         ...(campaign&&saveFailed?[checkpoints.notice]:[]),
-        'Choose a soldier to move or attack. Review orders before committing.',
+        counsel(w,queued),
       ],actions:[
         {label:'Settings',run:settings},
         ...(campaign?[{label:'Campaign saves',run:()=>{
@@ -1750,8 +1772,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         this.dispatch=null;
         send();
       }
-      this.checkResult();
-      this.updateTools();
+      if(!practising)this.checkResult();
+      if(!practising)this.updateTools();
       const actionLayout=createResponsiveBattlefieldLayout(self.scale.width,self.scale.height);
       this.drawHealth(actionLayout);
       if (cue && cue !== this.previousCue) {
@@ -1845,6 +1867,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const response=campaign && this.legacy.response;
       if (response) self.controller.runtime.world={...before,ai:{...before.ai,obsidian:{...before.ai.obsidian,profile:response.profile}}};
       self.controller.endTurn();
+      if(practising){self.refreshHudText();return;}
       if (response) {
         const resolved=self.controller.world;
         self.controller.runtime.world={...resolved,ai:{...resolved.ai,obsidian:{...resolved.ai.obsidian,profile:before.ai.obsidian.profile}}};

@@ -1,3 +1,4 @@
+import type {score} from './score';
 import { takes, type ArmyLine } from './company-lines';
 import { assetUrl } from '../assets/base-url';
 
@@ -8,7 +9,7 @@ export type Effect = typeof effects[number];
 
 class FieldAudio {
   private context?: AudioContext;
-  private music?: HTMLAudioElement;
+  private music?: typeof score;
   private buffers = new Map<string,Promise<AudioBuffer | null>>();
   private playing = new Set<AudioBufferSourceNode>();
   private speech?: AudioBufferSourceNode;
@@ -22,7 +23,7 @@ class FieldAudio {
   enabled = true;
 
   // Start inside the title button gesture, before Phaser loads.
-  start(music:HTMLAudioElement, enabled:boolean) {
+  start(music:typeof score, enabled:boolean) {
     this.speakers.mount(line=>this.scene([line,...this.pending],true));
     this.music = music;
     this.enabled = enabled;
@@ -82,7 +83,7 @@ class FieldAudio {
       delete this.speech;
       window.clearTimeout(this.timer);
       this.speakers.clear();
-      if (this.music) this.music.volume = .42;
+      this.music?.duck(false);
       this.pending = [];
       this.talking = false;
     }
@@ -122,7 +123,7 @@ class FieldAudio {
       this.serial++;
       delete this.speech;
       this.speakers.clear();
-      if (this.music) this.music.volume = .42;
+      this.music?.duck(false);
       this.timer = window.setTimeout(()=>this.next(),260);
     };
     // Muted, missing and slow-loading audio still get readable subtitles.
@@ -137,7 +138,7 @@ class FieldAudio {
       const source = this.speech = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(ctx.destination);
-      if (this.music) this.music.volume = .10;
+      this.music?.duck(true);
       source.playbackRate.value=rate;
       const duration=troop?end-offset:buffer.duration;
       const start = ctx.currentTime-offset/rate;

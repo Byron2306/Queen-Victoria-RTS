@@ -1,6 +1,14 @@
 # Queen Victoria RTS
 
-**R7C · Long Live the Queen** is the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+**R8A · The Queen’s First Command** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+
+## First command
+
+Choose **First command · Tutorial** on the title screen. Turn a phone sideways for the battlefield. Tap a gold ring or use the matching command button to play six practice rounds. Lead Victoria to a beacon, pay for a pawn, deploy it, connect the frontier and spend the beacon income on Royal Decree before striking a practice raider. Exit returns to the title without saving the drill into your campaign. Finishing unlocks the Replay tutorial label.
+
+In a normal battle, **Orders** gives advice based on supply, ready troops, income and queued orders.
+
+**Settings → Music** controls the score separately from speech and effects. Set it to zero for voices and effects alone. The four-track rotation opens with *The Queen’s First Command* and *Lanterns on the West Road*. Use **Next track** to skip ahead. **Mute all sound** silences everything.
 
 ## Campaign
 

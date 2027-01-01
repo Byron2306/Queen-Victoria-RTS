@@ -685,3 +685,43 @@ body:has(dialog[open]),body:has(#title-screen) {touch-action:pan-y pinch-zoom}
 .royal-loading {position:fixed;inset:0;z-index:99;display:grid;place-items:center;
   color:#ffe5ac;font:clamp(18px,3vw,32px) Georgia,serif;text-shadow:0 2px 5px black;
   background:linear-gradient(#16091dcc,#1d101dee),url('/assets/battlefield/citadel.webp') center/cover}
+
+#learn,.command-school button {
+  cursor:pointer;border:3px double #e0b96a;border-radius:7px;
+  background:linear-gradient(#812b40,#421324);color:#fff1bc;
+  font:bold clamp(14px,1.55vw,20px) Georgia,serif;min-height:44px;padding:6px 12px;
+}
+#learn {position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:3;box-shadow:0 4px 14px #140711aa}
+#learn:hover,.command-school button:hover {filter:brightness(1.3)}
+.score {padding:12px;border-block:1px solid #ab874f;margin:10px auto}
+.score input {display:block;width:100%;height:36px;accent-color:#e5b964}
+.score span {margin-right:12px}
+.command-school {
+  position:fixed;inset:0;margin:0;padding:0;border:0;background:transparent;
+  width:100%;height:100%;max-width:none;max-height:none;color:#ffe6a2;
+  font:clamp(15px,1.5vw,21px)/1.22 Georgia,serif;
+}
+.command-school::backdrop {background:transparent}
+.command-school header,.command-school section {
+  box-sizing:border-box;position:absolute;width:100%;display:flex;align-items:center;justify-content:space-between;
+  background:linear-gradient(#371524,#1d0d19);border-block:3px double #c79a50;
+  gap:12px;padding:7px max(12px,env(safe-area-inset-right)) 7px max(12px,env(safe-area-inset-left));
+}
+.command-school header {top:0;min-height:72px;text-align:center}
+.command-school section {bottom:0;min-height:clamp(88px,15vh,132px);padding-bottom:max(8px,env(safe-area-inset-bottom));color:#fff6e2}
+.command-school strong {color:#ffc968}
+.command-school .issue {background:linear-gradient(#ffe3a0,#d8a554);color:#341323;min-width:21%;border-color:#fff0bc}
+.command-school .pin {position:absolute;transform:translate(-50%,-50%);width:48px;height:48px;padding:0;
+  background:#ffd95d19;border-radius:50%;border:3px solid #ffdf60;box-shadow:0 0 0 2px #4c220b,0 0 16px #ffde60,inset 0 0 8px #ffe96e}
+.command-school .pin::before {content:'▼';position:absolute;top:-31px;left:50%;transform:translateX(-50%);font-size:24px;color:#ffdc56;text-shadow:0 2px 3px black}
+@media(orientation:portrait){
+  .command-school section {flex-direction:column;text-align:center;min-height:30%}
+  .command-school header {flex-wrap:wrap;justify-content:center}
+  .command-school header b {order:-1;width:100%}
+  .command-school .pin {display:none}
+  .command-school::before {content:'Rotate to landscape to see the battlefield';position:absolute;top:32%;width:100%;text-align:center;background:#210d1b;padding:12px 0}
+}
+@media(max-height:480px){
+  .command-school section {gap:6px;font-size:14px;min-height:88px}
+  .command-school button {padding:4px 8px}
+}
