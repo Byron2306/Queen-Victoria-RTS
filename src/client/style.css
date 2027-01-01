@@ -741,3 +741,27 @@ body:has(dialog[open]),body:has(#title-screen) {touch-action:pan-y pinch-zoom}
 @media(max-height:520px),(max-width:700px){
  .field-guide .briefing {font-size:15px;line-height:1.23;padding:8px}
 }
+
+.homecoming .war-shot .home-frame {
+  background-image:url('/assets/ui/homecoming.webp');background-size:100% 410%;
+  animation:home-light 9s ease-out both;
+}
+@keyframes home-light {from{opacity:.5;transform:scale(1.1)}to{opacity:1;transform:scale(1.01)}}
+.homecoming section {animation:royal-letter .55s ease-out both}
+@keyframes royal-letter {from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.homecoming h2:focus {outline:none}
+.homecoming blockquote {border-left:2px solid #d39a51;margin:12px 0;padding:8px 14px;background:#180e1966;color:#f8d5a2;font-style:italic}
+.homecoming .decorations {font:small-caps 16px Georgia,serif;color:#ffdb89}
+.homecoming .citation,.homecoming .nominee,.homecoming summary,.homecoming .honour-line {
+  display:flex;gap:12px;align-items:center;text-align:left;line-height:1.35;
+}
+.homecoming .nominee {width:100%;margin:4px 0}
+.homecoming .honour-line {flex-wrap:wrap}
+.homecoming .citation .company-face {width:72px;height:72px}
+.homecoming .absent {filter:sepia(.85) brightness(.82)}
+.homecoming summary {cursor:pointer;padding:9px 0;border-top:1px solid #cea77066}
+.homecoming summary::after {content:'+';margin-left:auto;color:#e9bb70}
+.homecoming details[open]>summary::after {content:'−'}
+.homecoming article {padding:12px;background:#110a1544;margin-bottom:8px}
+.homecoming q {display:block;color:#ffdc8b;font-style:italic}
+@media(max-width:540px){.homecoming .succession-grid {grid-template-columns:1fr}.homecoming .citation .company-face {width:48px;height:48px}}

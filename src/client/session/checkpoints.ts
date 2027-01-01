@@ -58,6 +58,8 @@ export function validCheckpoint(run:Campaign){
       (m.id===0?m.via!=='home':m.id===2?m.via!=='siege'||run.chapter!==2:!['passage','accord','war'].includes(m.via)))))return false;
   if(crown&&(run.chapter!==2||!['queen','brother','union','estates','isolde'].includes(crown.id)||
     typeof crown.story!=='string'||typeof crown.ruler!=='string'||!index(crown.art)))return false;
+  if(crown?.tribute!==undefined && (typeof crown.tribute!=='string' ||
+    (crown.tribute!=='company' && (!run.company||!Object.hasOwn(run.company,crown.tribute)||run.company[crown.tribute]!.deserted))))return false;
   for(const roll of [run.company,run.openingCompany]){
     if(roll&&(Array.isArray(roll)||Object.entries(roll).some(([id,s])=>id!==s.id||!strings(s.memories)||!strings(s.battles))))return false;
   }

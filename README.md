@@ -1,6 +1,6 @@
 # Queen Victoria RTS
 
-**R8B · Counsel of the Crown** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+**R8C · The Cost of the Crown** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
 
 ## First command
 
@@ -21,6 +21,12 @@ Choose **Next tip** to advance or **Skip guide** to fold the current guide. Reop
 Choose Royal campaign → Kingdom map → Begin the march. Secure Westhaven and two foreign kingdoms to open the siege of Obsidian. A third passage changes the ending. Invasions require a breach and the final siege requires two. Defeating the enemy king wins immediately.
 
 In battle, open **Orders** or press **O** to select troops, review orders, build, recruit or save. **U** undoes a queued order. **Home** finds Victoria. Drag or use the arrow keys to pan. Pinch or use **+** and **−** to zoom.
+
+## The Cost of the Crown
+
+After the final siege, seal a succession and follow the company home. Choose a returning soldier, a fallen comrade or the entire company for the royal dedication. **Engrave & save** makes the choice permanent in this campaign. Replaying the film leaves both the sovereign and the dedication intact.
+
+**Company book** opens the service records, field journals and memories of this campaign. Earlier completed saves can choose **View coronation → Honour the company** without repeating the siege.
 
 ## Saving and recovery
 

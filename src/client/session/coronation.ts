@@ -2,7 +2,7 @@ import {claims,envoys} from '../../sim/dynasty';
 import {wonChapter,type Campaign} from './campaign';
 import {victories} from './overworld';
 
-export interface Crown {id:string;title:string;ruler:string;story:string;art:number}
+export interface Crown {tribute?:string;id:string;title:string;ruler:string;story:string;art:number}
 export function claimants(run:Campaign) {
   const w=run.world,c=w.council!,d=c.dynasty!,votes=claims(c);
   const allies=victories(run).filter(m=>m.via!=='war').length;

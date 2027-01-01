@@ -98,3 +98,39 @@ it('unlocks alternate rulers from marriage, succession and proof',()=>{
   expect(claimants(run).proof).toBe(3);
   expect(crown(run,'brother')).toBeTruthy();
 });
+
+import {companyRoll,dedicate,lastLetter,remembrance} from '../../src/client/session/homecoming';
+import {decodeCampaign} from '../../src/client/session/campaign';
+it('engraves one dedication, preserves it in the save and reopens older coronations',()=>{
+  const run=crown(victory(),'queen')!;
+  const rook=run.company['victoria-rook-a']!;
+  rook.battles=['The Western March'];
+  expect(decodeCampaign(JSON.stringify(run))?.crown?.tribute).toBeUndefined();
+  expect(dedicate(run,'nobody')).toBeNull();
+  const saved=decodeCampaign(JSON.stringify(dedicate(run,rook.id)))!;
+  expect(saved.crown?.tribute).toBe(rook.id);
+  expect(lastLetter(saved).close).toContain('Oswin Pike');
+  expect(dedicate(saved,'company')).toBeNull();
+  expect(run.crown?.tribute).toBeUndefined();
+});
+it('keeps the dead, missing and living distinct and remembers a companion by name',()=>{
+  const run=crown(victory(),'queen')!;
+  const rook=run.company['victoria-rook-a']!,kit=run.company['victoria-pawn-a']!,nell=run.company['victoria-pawn-b']!;
+  kit.lost='The Western March';nell.deserted='The Iron Crossing';
+  kit.friend=rook.id;rook.friend=kit.id;rook.bond=kit.bond=6;
+  expect(companyRoll(run).fallen).toEqual([kit]);
+  expect(companyRoll(run).departed).toEqual([nell]);
+  expect(remembrance(run,rook).story).toContain('Kit Finch');
+  expect(remembrance(run,kit).story).toContain('Oswin Pike');
+  expect(dedicate(run,nell.id)).toBeNull();
+  expect(lastLetter(dedicate(run,kit.id)!).close).toContain('Kit Finch');
+});
+it('writes a different last letter for all five reigns',()=>{
+  const run=victory(),d=run.world.council!.dynasty!;
+  d.spouse='Sun Coast';
+  const endings=['queen','union','estates','brother','isolde'].map((id,i)=>{
+    d.heir=(['Brother','Consort','Estates','Brother','Isolde'] as const)[i]!;
+    return lastLetter(dedicate(crown(run,id)!,'company')!).close;
+  });
+  expect(new Set(endings).size).toBe(5);
+});
