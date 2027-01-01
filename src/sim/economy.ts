@@ -52,11 +52,14 @@ export function pieceCountWithQueue(world: WorldState, faction: Faction, kind: R
   return total;
 }
 
+import {rules} from './difficulty';
+
 export function projectedIncome(world: WorldState, faction: Faction): number {
   const house=faction==='victoria'?favour(world.council):world.council?.plot;
   const d=world.council?.dynasty;
   const trade=faction==='victoria'?(d?.spouse==='Sun Coast'?1:0)+(d?.treaty==='Sun Coast'?2:0):(d?.heir==='Isolde'?2:0);
-  return trade+(faction==='victoria' && world.council?.network?.pact==='Vale'?1:0)+(house==='Vale'?2:0)+Object.values(world.territory.nodes).reduce((sum, node) =>
+  const stipend=world.council && rules(world).bonus===faction ? 1 : 0;
+  return stipend+trade+(faction==='victoria' && world.council?.network?.pact==='Vale'?1:0)+(house==='Vale'?2:0)+Object.values(world.territory.nodes).reduce((sum, node) =>
     node.owner === faction ? sum + (node.kind === 'crown' ? 2 : 1) : sum, 0);
 }
 

@@ -1,3 +1,4 @@
+import {rules,pressureReport} from './difficulty';
 import {fortificationsFor,damageFortification,repairFortification} from './fortifications';
 import {placeUnit} from './world';
 import {blockedGround,terrainAt} from './terrain';
@@ -14,6 +15,7 @@ export const captains=[
 ] as const;
 export interface War {
   gates:string[];required:number;next:number;used?:number;ward?:boolean;furious?:boolean;
+  streak?:number; lastHeld?:number;
   volleys:number;fallen?:boolean;report?:string;
 }
 export const captain=(w:WorldState)=>captains[w.council!.chapter]!;
@@ -21,7 +23,7 @@ export function arm(w:WorldState,invasion:boolean):WorldState {
   const c=w.council;
   if(!c||c.war) return w;
   const gates=Object.values(fortificationsFor(w)).filter(f=>f.faction==='obsidian').map(f=>f.id);
-  const war={gates,required:c.chapter===2?2:invasion?1:0,next:3,volleys:0};
+  const war={gates,required:c.chapter===2?2:invasion?1:0,next:rules(w).first,volleys:0};
   const field=c.chapter===4?placeUnit(w,{id:captain(w).id,faction:'obsidian',kind:'bishop',position:{x:25,y:18}}):w;
   return {...field,council:{...c,war}};
 }
@@ -34,7 +36,8 @@ export function warReport(w:WorldState) {
   const s=w.council?.war;
   if(!s) return [];
   const b=captain(w),hp=w.combat[b.id]?.health??0;
-  return [b.name+(hp?' · '+hp+' HP · '+(s.furious?'Enraged · +5 damage':'Guarded · −3 incoming damage'):' · Defeated'),
+  return [rules(w).name+' · '+b.name+(hp?' · '+hp+' HP · '+(s.furious?'Enraged · +5 damage':'Guarded · −3 incoming damage'):' · Defeated'),
+    pressureReport(w),
     s.required?'Siege · '+breaches(w)+' breached · '+s.required+' required alongside your beacon objective. Killing the King bypasses the walls.':'Optional siege · Breach a fort to strip the commander’s armour.',
     ...(hp?[b.power+' · Round '+s.next+(s.ward?' · Countered':' · '+b.threat),
       'At half health or the first breach, armour breaks and the commander strikes harder.']:[]),
@@ -78,6 +81,18 @@ function reinforce(w:WorldState,kind:'knight'|'bishop',round:number) {
   return placeUnit(w,{id:'obsidian-host-'+round+'-'+kind,kind,faction:'obsidian',position:cell});
 }
 export function warDusk(w:WorldState,round:number):WorldState {
+  const field=commanderDusk(w,round);
+  const c=field.council,s=c?.war;
+  const {threshold}=rules(field);
+  if(!c||!s||!threshold||field.match.status!=='active'||round<=(s.lastHeld??0)) return field;
+  const held=Object.values(field.territory.nodes).filter(n=>n.owner==='obsidian'&&!n.contested).length;
+  if(held<threshold&&!s.streak) return field;
+  const streak=held<threshold?0:s.lastHeld===round-1?(s.streak??0)+1:1;
+  const match=streak<3?field.match:{...field.match,status:'obsidian_won' as const,victor:'obsidian' as const,endedTick:field.tick};
+  return {...field,match,council:{...c,war:{...s,streak,lastHeld:round}}};
+}
+
+function commanderDusk(w:WorldState,round:number):WorldState {
   const c=w.council,s=c?.war;
   if(!c||!s||s.fallen||w.match.status!=='active') return w;
   const b=captain(w),hp=w.combat[b.id]?.health??0;
@@ -92,7 +107,7 @@ export function warDusk(w:WorldState,round:number):WorldState {
       next.furious=true;next.report=b.name+' enraged · Armour broken.';
     }
     if(round>=s.next) {
-      next.next=round+(next.furious?3:4);
+      next.next=round+rules(w).delay+(next.furious?3:4);
       next.volleys++;
       next.ward=false;
       let result='Intercepted';

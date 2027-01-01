@@ -1,3 +1,5 @@
+import {levels,type Difficulty} from '../../sim/difficulty';
+import {showGuide} from './field-guide';
 import {journey} from './journey';
 import {depart} from '../session/roads';
 import {chapters,wonChapter,type Campaign} from '../session/campaign';
@@ -13,7 +15,7 @@ const letters=[
   'My ships sail by lantern light. Secure the southern shore before the tide takes us.',
   'The abbey carts are ready. Give us three safe havens and no one gets left behind.',
 ];
-export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void) {
+export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void,fresh=false) {
   const panel=document.createElement('dialog');
   panel.className='field-guide atlas';
   for(const event of ['touchstart','touchend','touchmove','pointerdown','pointerup','mousedown','mouseup','wheel']) panel.addEventListener(event,e=>e.stopPropagation());
@@ -107,8 +109,23 @@ export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void) 
     else if(selected===2&&lands<2) add(book,'p','Secure any two foreign kingdoms to open the gates.');
     else if(r) add(book,'p',state==='Alliance'?'Allied · +3 starting Crown.':state==='Closed border'?'Border sealed. Buy safe conduct or invade.':state==='War declared'||state==='At war'?'Their court has declared war. Entry requires battle.':'Open border · Peaceful victory funds later marches.');
     if(travel) for(const via of choices) button(book,via==='war'?(state==='War declared'||state==='At war'?'Answer the challenge':'Declare war'):via==='accord'?'Buy passage · 4 Crown':via==='siege'?'Begin siege':'Request passage',()=>draw(via),via==='war'?'war':'march');
-    if(!travel&&enter) button(book,won?'View victory':run.world.turn.round===1&&path.length===1?'Begin the march':'Resume campaign',()=>{
-      panel.onclose=()=>panel.remove();panel.close();if(run.chapter===0&&run.world===run.start) journey(depart(run),enter);else enter(run);
+    if(!travel&&enter) button(book,won?'View victory':fresh?'Begin the march':'Resume campaign',()=>{
+      panel.onclose=()=>panel.remove();panel.close();
+      if(!fresh) return enter(run);
+      showGuide({title:'Choose campaign difficulty',required:true,leadAction:true,leadCount:3,
+        lines:[
+          'Story · Gain 1 extra Crown each round. The enemy has three orders and slower commander powers. No beacon defeat.',
+          'Standard · Four enemy orders. Commander powers start in round three. Defend against four enemy beacons.',
+          'Veteran · The enemy earns 1 extra Crown each round, targets your beacons and unlocks powers in round two. Defend against three enemy beacons.',
+          'Three consecutive dusks at or above the enemy beacon limit mean defeat. Contest a beacon to interrupt control. Difficulty lasts for the campaign.',
+        ],
+        actions:[...(Object.keys(levels) as Difficulty[]).map(difficulty=>({
+          label:levels[difficulty].name,run:()=>{
+            const world={...run.world,difficulty};
+            journey(depart({...run,world,start:world}),enter);
+          }
+        })),{label:'Back to map',run:()=>atlas(run,enter,back,true)}]});
+
     },'march');
     if(!travel&&selected!==2) add(book,'small','Choose your next road after victory.');
     if(travel&&!choices.length) add(book,'small','Select an unvisited kingdom on the map.');

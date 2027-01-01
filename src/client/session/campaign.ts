@@ -92,7 +92,7 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
       heroes:{...fresh.heroes,victoria:{...fresh.heroes.victoria,level:hero.level,xp:hero.xp}},
     });
   }
-  world = fortifyChapter({...world,field:newField(chapter), rivers:waterways(chapter), terrain:landscape(chapter)},chapter);
+  world = fortifyChapter({...world,...(prior?.difficulty?{difficulty:prior.difficulty}:{}),field:newField(chapter), rivers:waterways(chapter), terrain:landscape(chapter)},chapter);
   world = refreshAllIntelligence({...world,ai:{...world.ai,obsidian:{...world.ai.obsidian,profile:scenario.rival,
     ...(prior?.ai.obsidian.grudge?{grudge:carryGrudges(prior.ai.obsidian.grudge)}:{}),
     ...(prior?.ai.obsidian.study?{study:prepare(prior.ai.obsidian.study)}:{})}}});

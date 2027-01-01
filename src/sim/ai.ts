@@ -1,3 +1,5 @@
+import {rules} from './difficulty';
+import {hasAdjacentFactionTile} from './territory';
 import {deriveFactionSupply} from './supply';
 import {grandStrategy,type Proposal} from './strategy';
 import {huntMove} from './grudge';
@@ -634,7 +636,7 @@ export function planShadowTurn(
   const availableRoyalCommands = Math.max(
     0,
     Math.min(
-      4,
+      rules(informed).orders,
       informed.turn.royalCommandsRemaining[faction],
     ),
   );
@@ -901,7 +903,11 @@ export function planShadowTurn(
     .map(t=>({t,steps:Math.min(...detached.map(u=>Math.abs(t.x-u.position.x)+Math.abs(t.y-u.position.y)))}))
     .filter(x=>x.steps<=3).sort((a,b)=>a.steps-b.steps||a.t.id.localeCompare(b.t.id))[0];
   if(link) push({kind:'annex_tile',faction,cell:{x:link.t.x,y:link.t.y}});
-  if (!link && doctrine==='architect') {
+  // Each commander needs an orthogonal supply tile beside the beacon.
+  // Leave room for the architect's building programme on alternate rounds.
+  const contest=planning.council && (planning.difficulty==='veteran'||planning.turn.round>1);
+  const expand=contest && (doctrine!=='architect'||planning.turn.round%2===0);
+  if (!link && !expand && doctrine==='architect') {
     const forts = Object.values(fortificationsFor(informed)).filter(f=>f.faction===faction);
     const damaged = forts.find(f=>f.durability<3);
     if (damaged) push({kind:'repair_fortification',faction,fortificationId:damaged.id});
@@ -913,11 +919,12 @@ export function planShadowTurn(
         fortificationId:'shadow-outpost-'+informed.turn.round,cell:{x:site.x,y:site.y}});
     }
   }
-  if (!link && (doctrine==='conqueror' || doctrine==='economist')) {
-    const nodes = Object.values(planning.territory.nodes).filter(n=>n.owner!==faction);
-    const score = (cell:Coord)=>Math.min(...nodes.map(n=>distance(cell,n.center) -
+  if (!link && (expand || doctrine==='conqueror' || doctrine==='economist')) {
+    const nodes = Object.values(planning.territory.nodes).filter(n=>n.owner!==faction &&
+      (!contest||!hasAdjacentFactionTile(planning,n.center,faction)));
+    const score = (cell:Coord)=>Math.min(...nodes.map(n=>(contest?Math.abs(cell.x-n.center.x)+Math.abs(cell.y-n.center.y):distance(cell,n.center)) -
       (doctrine==='economist' && n.kind==='crown'?4:0)));
-    const site = open.filter(t=>t.factionControl==='neutral' &&
+    const site = open.filter(t=>t.factionControl==='neutral' && !burning(planning,t) &&
       canFactionClaimTile(planning,faction,t,'annex_command').allowed)
       .sort((a,b)=>score(a)-score(b)||a.id.localeCompare(b.id))[0];
     if (site && nodes.length) push({kind:'annex_tile',faction,cell:{x:site.x,y:site.y}});
@@ -935,12 +942,26 @@ export function planShadowTurn(
     if (doctrine==='executioner' && candidate.intention==='pressure_position') return 2;
     if (candidate.intention!=='capture_node') return 0;
     const node = planning.territory.nodes[candidate.objectiveId]!;
+    if (contest) {
+      const denial=planning.difficulty==='veteran' && (node.owner==='victoria'||node.contested);
+      const value=denial?6:doctrine==='economist'&&node.kind==='crown'?4:0;
+      return 2+(value-nearestFriendlyDistance(planning,faction,node.center))/100;
+    }
     if (doctrine==='economist') return node.kind==='crown'?2:1;
     if (doctrine==='conqueror') return 2-nearestFriendlyDistance(planning,faction,node.center)/100;
     return 0;
   };
   if (doctrine!=='balanced') intentions.sort((a,b)=>priority(b)-priority(a));
 
+  if(contest) {
+    // Keep a single sentry on each prospective capture while supply catches up.
+    for(const n of Object.values(planning.territory.nodes)) {
+      if(n.owner===faction&&!n.contested) continue;
+      const guard=Object.values(planning.units).find(u=>u.faction===faction&&u.kind!=='king'&&
+        distance(u.position,n.center)<=1&&!usedActors.has(u.id));
+      if(guard) usedActors.add(guard.id);
+    }
+  }
   if(link && orders.some(o=>o.kind==='annex_tile')) {
     for(const u of detached) {
       if(Math.abs(link.t.x-u.position.x)+Math.abs(link.t.y-u.position.y)===1) usedActors.add(u.id);

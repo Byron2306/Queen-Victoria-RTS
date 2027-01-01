@@ -5,6 +5,7 @@ import {hall,importRoll} from './hud/vigil'
 import {fieldAudio} from './render/field-audio'
 import './style.css'
 import {beginChapter, chapters, readCampaign, setCampaign, wonChapter} from './session/campaign'
+import {rules} from '../sim/difficulty'
 import {showGuide} from './hud/field-guide'
 import { startPhaserGame } from './phaser/bootstrap'
 import { assetUrl } from './assets/base-url'
@@ -125,7 +126,7 @@ if (saved) campaignButton.textContent = 'Campaign · '+kingdoms[saved.chapter]!
 campaignButton.onclick = () => {
   const launch=(run:ReturnType<typeof beginChapter>)=>{setCampaign(run);start?.click()}
   const openMap=(run:ReturnType<typeof beginChapter>)=>atlas(run,launch)
-  const startChapter = () => openMap(beginChapter())
+  const startChapter = () => atlas(beginChapter(),launch,undefined,true)
   const reset = () => showGuide({title:'Restart campaign?',lines:['This replaces the campaign saved in this browser.'],actions:[{label:'Replace save',run:startChapter}]})
   if(saved?.road) {
     showGuide({title:'The Roads of War',lines:['On the road to '+kingdoms[saved.chapter],...saved.road.log],actions:[
@@ -136,7 +137,7 @@ campaignButton.onclick = () => {
   const mission = chapters[chapter]!
   showGuide({title:'The Five Kingdoms · '+kingdoms[chapter],lines:[
     'Secure two foreign passages to besiege the Obsidian Throne. A third is optional.',
-    mission.title+' · '+mission.rival,
+    mission.title+' · '+mission.rival+(saved?' · '+rules(saved.world).name:''),
     'War → Siege camp · Inspect the commander, intercept attacks or fire trebuchets. Invasions need one breach and the throne needs two.',
     mission.goal+' Defeating the Shadow King always wins.',
     'Court → Dynasty · One diplomatic act per round. Name an heir and beat Isolde by round six to avoid rebellion.',

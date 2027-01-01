@@ -3,6 +3,7 @@ import {warrants,outcomes} from '../hud/grudge';
 import {buyWard,blades} from '../../sim/grudge';
 import {intelligenceReport} from '../hud/thinking';
 import {counters} from '../../sim/thinking';
+import {pressureReport} from '../../sim/difficulty';
 import {captain,warDusk,siegeOrder,warReport} from '../../sim/war';
 import {warRoom,coronation} from '../hud/crowns';
 import {questText,resolveQuest,roadEpilogue} from '../session/roads';
@@ -1066,7 +1067,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if (run && !won) actions.unshift({label:'Retry chapter',run:()=>this.enterChapter({...run,world:run.start,company:run.openingCompany,legacy:run.openingLegacy})});
 
       showGuide({story:true,required:true,leadAction:true,title:won ? last ? run?.crown?.ruler??'The throne is yours' : 'Victory' : world.match.status==='draw'?'Draw':'Defeat',
-        lines:[run ? chapters[run.chapter]!.title : 'Skirmish',...questText(world),...(run&&won&&last?[run.crown?.story??'Decide the crown to seal the succession.',ending(run),...roadEpilogue(world)]:[]),survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
+        lines:[run ? chapters[run.chapter]!.title : 'Skirmish',...(world.council?.war?.streak===3?[pressureReport(world)]:[]),...questText(world),...(run&&won&&last?[run.crown?.story??'Decide the crown to seal the succession.',ending(run),...roadEpilogue(world)]:[]),survivors.length+' troops survived · Victoria '+world.heroes.victoria.xp+' XP',
           ...Object.values(world.brotherhood?.down??{}).map(d=>identity(d.unit.id).name+(won?' · evacuated wounded':' · left on the field')),
           ...Object.values(this.company).filter(r=>r.lost).map(r=>'✦ '+identity(r.id).name+' · '+r.rank+' · fell at '+r.lost),
           ...Object.values(this.company).filter(r=>r.deserted).map(r=>identity(r.id).name+' · deserted at '+r.deserted),
@@ -1392,7 +1393,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
               {label:'Return to title',run:()=>location.reload()}]});
         }));
         this.missionButton.setPosition(width-80,board.y+46).setVisible(active)
-          .setText((saveFailed?'Unsaved · ':'')+(world.ai.obsidian.grudge?.writ?'War · Warrant':!world.council?.war?'Mission '+route(campaign).length+' · Map':world.council.war.fallen?'Siege · Map':world.council.war.ward?'War · Guarded':'War · R'+world.council.war.next));
+          .setText((saveFailed?'Unsaved · ':'')+(world.council?.war?.streak?'Danger '+world.council.war.streak+'/3':world.ai.obsidian.grudge?.writ?'War · Warrant':!world.council?.war?'Mission '+route(campaign).length+' · Map':world.council.war.fallen?'Siege · Map':world.council.war.ward?'War · Guarded':'War · R'+world.council.war.next));
       }
       this.terrainButton ??= self.add.text(0,0,'Terrain',style).setDepth(190001).setOrigin(.5,0)
         .setInteractive().on('pointerdown',()=>click(()=>survey(this.controller.world,cell=>{
@@ -1744,6 +1745,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       }
       if(ledger?.recent?.round===before.turn.round)
         homecoming.unshift(identity(ledger.recent.target).name+' · '+outcomes[ledger.recent.result]);
+      const streak=after.council?.war?.streak??0;
+      if(streak!== (before.council?.war?.streak??0)) homecoming.unshift(streak?
+        'Enemy control '+streak+'/3 · Open War for the beacon limit':'Enemy beacon control broken');
       report.unshift(...homecoming);
       for (const u of Object.values(before.units)) {
         const record=this.company[u.id];
