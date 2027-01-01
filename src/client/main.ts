@@ -33,7 +33,7 @@ if (!root) {
 initStandard()
 root.innerHTML = `
   <div id="title-screen">
-    <small id="release">R8A · The Queen’s First Command</small>
+    <small id="release">R8B · Counsel of the Crown</small>
     <button id="learn" type="button">First command · Tutorial</button>
     <button id="standard" type="button">Settings</button>
     <img
@@ -109,8 +109,8 @@ musicToggle?.addEventListener('click', async () => {
 })
 
 document.getElementById('credits')!.onclick = () => showGuide({title:'Queen Victoria RTS',lines:[
-  'R8A · The Queen’s First Command', 'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
-  'Victoria, the Shadow King, the royal company and battlefield sounds, The Queen’s First Command and Lanterns on the West Road created with OpenAI Sound.',
+  'R8B · Counsel of the Crown', 'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
+  'Victoria, the Shadow King, the royal company, battlefield sounds and original campaign music created with OpenAI Sound.',
   'Royal campaign art created with OpenAI image generation.',
 ]})
 const campaignButton = document.getElementById('campaign')!
@@ -139,11 +139,8 @@ campaignButton.onclick = () => {
     ...(saved?[describe(saved)]:[]),
     'Secure two foreign passages to besiege the Obsidian Throne. A third is optional.',
     mission.title+' · '+mission.rival+(saved?' · '+rules(saved.world).name:''),
-    'War → Siege camp · Inspect the commander, intercept attacks or fire trebuchets. Invasions need one breach and the throne needs two.',
+    'The map, court and siege camp offer short guides when you first visit. Use Orders → Royal Court or Siege camp.',
     mission.goal+' Defeating the Shadow King always wins.',
-    'Court → Dynasty · One diplomatic act per round. Name an heir and beat Isolde by round six to avoid rebellion.',
-    'Court → Whispers · Protect your adviser by round four. Each round allows one secret operation and public business.',
-    'Tap either portrait during battle to replay dialogue.',
     'HP refills between battles. Untreated wounds, friendships, specialisations, rank, reserves and Victoria’s XP carry over.',
     'Purchases, deployments, rulings and committed turns save here. Queued tactical orders are temporary. Export a backup to move devices.',
   ],actions:saved ? [

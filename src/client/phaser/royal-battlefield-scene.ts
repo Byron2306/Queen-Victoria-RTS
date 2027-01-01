@@ -1,3 +1,4 @@
+import {campaignTip} from '../hud/briefing';
 import {practising,coach,counsel} from '../hud/first-command';
 import {beginChapter} from '../session/campaign';
 import {exportBackup,returnToTitle} from '../hud/archive';
@@ -566,6 +567,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         w.economy.crownPower.victoria+' Crown · '+queued+' of '+w.turn.royalCommandsRemaining.victoria+' orders queued',
         ...(campaign&&saveFailed?[checkpoints.notice]:[]),
         counsel(w,queued),
+        ...[campaignTip(w,queued)].filter(Boolean),
       ],actions:[
         {label:'Settings',run:settings},
         ...(campaign?[{label:'Campaign saves',run:()=>{
@@ -580,7 +582,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         {label:'Review orders',run:()=>self.hudText.pendingOrders.emit('pointerdown')},
         {label:'Undo last',run:()=>self.cancelLastStagedOrder()},
         {label:'Commit round',run:()=>this.commitOrders()},
-        ...(w.council?[{label:'Royal Court',run:()=>this.summonCourt()},{label:'War',run:()=>this.missionButton.emit('pointerdown')}]:[]),
+        ...(w.council?[{label:'Royal Court',run:()=>this.summonCourt()},{label:'War',run:()=>this.missionButton.emit('pointerdown')},...(w.council.war?[{label:'Siege camp',run:()=>this.summonWar()}]:[])]:[]),
         {label:'Army',run:()=>this.openCompany()},
         {label:'Build & deploy',run:build},
         {label:'Treasury',run:()=>showGuide(treasury(w,playback.ledger,runtime.commands.peekTactical()))},

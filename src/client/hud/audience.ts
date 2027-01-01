@@ -1,3 +1,4 @@
+import {briefings,embassyTips,successionTips} from './briefing';
 import {kingdoms} from "../session/overworld";
 import {claims,envoys,realms,claimant,proposals,type Realm,type Edict} from '../../sim/dynasty';
 import {web,trust,letter,names,secrets,operations,pactBenefits} from '../../sim/intrigue';
@@ -7,6 +8,7 @@ import {assetUrl} from '../assets/base-url';
 import {fieldAudio} from '../render/field-audio';
 
 export function openCourt(read:()=>WorldState,commit:(action:Seal)=>string,queued:boolean) {
+  const guide=briefings();
   const panel=document.createElement('dialog');
   panel.className='field-guide audience';
   panel.setAttribute('aria-label','The Royal Court');
@@ -235,6 +237,27 @@ export function openCourt(read:()=>WorldState,commit:(action:Seal)=>string,queue
         add(entry,'small',kingdoms[record.chapter]+(record.round?' · Round '+record.round:' · On the road')+' · '+record.title);
         add(entry,'strong',record.ruling);
         add(entry,'small',record.outcome);
+      }
+    }
+    if(!pending&&!edict){
+      const open=(next:typeof tab,side:typeof view='Embassy')=>{
+        tab=next;view=side;notice='';render();
+        panel.querySelector<HTMLButtonElement>('nav [aria-pressed=true]')?.focus();
+      };
+      if(tab==='Petitions'||tab==='Houses'){
+        guide(body,'court',[
+          ['Hear a petition',p?'Choose an adviser to preview the price and loyalty changes. Reconsider is free. Seal ruling & save commits the choice.':'No petition awaits. Inspect Houses for loyalty or open Whispers to investigate threats.'],
+          ['House loyalty','At 70 loyalty a house can swear an oath for this battle. At 25 or below it risks plotting. Choose a portrait in Houses to read its benefit.'],
+          ['Before you give orders',queued?'You can inspect the court now. Undo or resolve troop orders before sealing a decision.':'A petition, a secret operation and a diplomatic act are separate. Check Whispers for threats and Dynasty for the vote.'],
+        ],tab==='Houses'?['Meet envoys',()=>open('Dynasty')]:['Inspect houses',()=>open('Houses')]);
+      }else if(tab==='Whispers'){
+        guide(body,'whispers',[
+          ['The secret network',n.ending?'Read the outcome below. A private pact can strengthen your army alongside its public oath.':'Protect '+names[n.target]+' by round '+n.due+'. Intercept the order, trace the seal and choose a response.'],
+          ['One operation per round','Read the cost first. A spy operation saves immediately. Trust below 45 risks a leak. At 55 you can seek a pact.'],
+        ],['Meet envoys',()=>open('Dynasty')]);
+      }else if(tab==='Dynasty'&&c.dynasty){
+        if(view==='Embassy')guide(body,'embassy',embassyTips(w,realm),['Inspect succession',()=>open('Dynasty','Succession')]);
+        else guide(body,'succession',successionTips(w),['Visit embassy',()=>open('Dynasty')]);
       }
     }
     panel.scrollTop=0;

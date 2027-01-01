@@ -725,3 +725,19 @@ body:has(dialog[open]),body:has(#title-screen) {touch-action:pan-y pinch-zoom}
   .command-school section {gap:6px;font-size:14px;min-height:88px}
   .command-school button {padding:4px 8px}
 }
+
+.field-guide .briefing {
+  clear:both;box-sizing:border-box;margin:0 0 12px;padding:10px 12px;
+  color:#fff1d8;background:linear-gradient(115deg,#493027,#241923);
+  border:1px solid #ad844b;border-left:4px solid #edc572;
+  border-radius:4px;font:16px/1.35 Georgia,serif;text-align:left;
+}
+.field-guide .briefing strong {display:block;color:#ffe196;font:bold 1.03em Georgia,serif;margin-bottom:5px}
+.field-guide .briefing button {margin:7px 6px 0 0;padding:6px 10px;font:bold 14px Georgia,serif;min-height:42px}
+.field-guide .briefing .next-tip {background:linear-gradient(#ffdf92,#d6a452);color:#301121;text-shadow:none}
+.field-guide .briefing.folded {margin:0 0 6px;padding:0;background:none;border:0}
+.field-guide .briefing.folded button {margin:0;color:#ffdb8d;background:#23121d}
+.royal-large .field-guide .briefing {font-size:19px}
+@media(max-height:520px),(max-width:700px){
+ .field-guide .briefing {font-size:15px;line-height:1.23;padding:8px}
+}

@@ -1,6 +1,6 @@
 # Queen Victoria RTS
 
-**R8A · The Queen’s First Command** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+**R8B · Counsel of the Crown** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
 
 ## First command
 
@@ -8,7 +8,13 @@ Choose **First command · Tutorial** on the title screen. Turn a phone sideways 
 
 In a normal battle, **Orders** gives advice based on supply, ready troops, income and queued orders.
 
-**Settings → Music** controls the score separately from speech and effects. Set it to zero for voices and effects alone. The four-track rotation opens with *The Queen’s First Command* and *Lanterns on the West Road*. Use **Next track** to skip ahead. **Mute all sound** silences everything.
+**Settings → Music** controls the score separately from speech and effects. Set it to zero for voices and effects alone. The seven-track rotation lasts about 15½ minutes, including *The Cartographer*, *The Privy Garden* and *Before the Walls*. Use **Next track** to skip ahead. **Mute all sound** silences everything.
+
+## Campaign guides
+
+The map introduces travel, border costs and the final march as they become available. In battle, open **Orders → Royal Court** to review petitions and threats. Choose **Dynasty** to meet envoys and inspect the succession. **Orders → Siege camp** explains commander powers, the current breach requirement and how many shots the weakest standing fort needs. Locate is free. Fire and Intercept spend Crown immediately.
+
+Choose **Next tip** to advance or **Skip guide** to fold the current guide. Reopen it with its **Guide** button. **Settings → Replay campaign guides** resets all introductions on this device without changing a campaign save.
 
 ## Campaign
 

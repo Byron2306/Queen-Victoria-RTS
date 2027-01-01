@@ -1,3 +1,4 @@
+import {resetBriefings} from './briefing';
 import {score} from '../render/score';
 import {showGuide} from './field-guide';
 
@@ -62,7 +63,10 @@ export function standard(changed:(k:Setting)=>void){
     pane.append(b);
   }
   score.controls(pane);
-  pane.append(note);
+  const reset=document.createElement('button');
+  reset.textContent='Replay campaign guides';
+  reset.onclick=()=>{resetBriefings();note.textContent='Guides will reopen when you visit each screen.'};
+  pane.append(reset,note);
   pane.insertAdjacentHTML('beforeend','<p>Use light effects to hide weather particles and battle sparks. Reduced motion also quiets idle animations and close-ups. Weather rules stay active.</p><p>Drag to pan, pinch to zoom or use the − and + buttons. Open Orders to choose troops and destinations by name.</p><p>Keyboard · O opens Orders, U undoes an order, Home centres Victoria, + and − zoom, arrows pan. Tab and Enter operate menus.</p>');
   pane.onclose=()=>pane.remove();
   document.body.append(pane);

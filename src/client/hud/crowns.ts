@@ -1,3 +1,4 @@
+import {briefings,siegeTips} from './briefing';
 import {exportBackup,returnToTitle} from './archive';
 import {captain,warReport,type Order} from '../../sim/war';
 import {fortificationsFor} from '../../sim/fortifications';
@@ -35,6 +36,7 @@ export function likeness(host:HTMLElement,i:number) {
   face.style.backgroundPosition=(i%3)*50+'% '+Math.floor(i/3)*100+'%';
 }
 export function warRoom(read:()=>WorldState,queued:boolean,issue:(o:Order,id?:string)=>boolean,locate:(p:Coord)=>void) {
+  const guide=briefings();
   const panel=theatre('Siege camp');
   function draw() {
     const w=read(),c=w.council!,s=c.war!,b=captain(w),cash=w.economy.crownPower.victoria;
@@ -54,10 +56,15 @@ export function warRoom(read:()=>WorldState,queued:boolean,issue:(o:Order,id?:st
       const f=fortificationsFor(w)[id];
       if(!f) continue;
       const row=add(body,'div','','siege-row');
-      add(row,'span',f.kind+' · row '+f.cell.y+' · '+f.durability+' HP');
+      add(row,'span',f.kind+' · row '+(f.cell.y+1)+' · '+f.durability+' HP');
       button(row,'Locate',()=>{panel.close();locate(f.cell);});
       button(row,'Fire −2 HP · 3 Crown',()=>fire('bombard',id)).disabled=locked||cash<3;
     }
+    const forts=fortificationsFor(w);
+    const gate=s.gates.map(id=>forts[id]).filter(f=>!!f).sort((a,b)=>a.durability-b.durability)[0];
+    const help=add(body,"div");body.querySelector("h2")!.after(help);
+    guide(help,s.required===2?'finale':s.required?'breach':'camp',siegeTips(w,queued),
+      gate?['Locate weakest fort',()=>{panel.close();locate(gate.cell)}]:undefined);
     if(saveFailed) add(body,'strong','Storage unavailable · Changes are temporary.');
   }
   function fire(order:Order,id?:string) {

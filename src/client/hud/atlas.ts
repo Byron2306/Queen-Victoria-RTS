@@ -1,3 +1,4 @@
+import {briefings} from './briefing';
 import {levels,type Difficulty} from '../../sim/difficulty';
 import {showGuide} from './field-guide';
 import {journey} from './journey';
@@ -16,6 +17,7 @@ const letters=[
   'The abbey carts are ready. Give us three safe havens and no one gets left behind.',
 ];
 export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void,fresh=false) {
+  const guide=briefings();
   const panel=document.createElement('dialog');
   panel.className='field-guide atlas';
   for(const event of ['touchstart','touchend','touchmove','pointerdown','pointerup','mousedown','mouseup','wheel']) panel.addEventListener(event,e=>e.stopPropagation());
@@ -109,7 +111,8 @@ export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void,f
     else if(selected===2&&lands<2) add(book,'p','Secure any two foreign kingdoms to open the gates.');
     else if(r) add(book,'p',state==='Alliance'?'Allied · +3 starting Crown.':state==='Closed border'?'Border sealed. Buy safe conduct or invade.':state==='War declared'||state==='At war'?'Their court has declared war. Entry requires battle.':'Open border · Peaceful victory funds later marches.');
     if(travel) for(const via of choices) button(book,via==='war'?(state==='War declared'||state==='At war'?'Answer the challenge':'Declare war'):via==='accord'?'Buy passage · 4 Crown':via==='siege'?'Begin siege':'Request passage',()=>draw(via),via==='war'?'war':'march');
-    if(!travel&&enter) button(book,won?'View victory':fresh?'Begin the march':'Resume campaign',()=>{
+    if(!travel&&enter&&selected!==run.chapter) book.prepend(button(book,'Find army',()=>{selected=run.chapter;draw()}));
+    if(!travel&&enter&&selected===run.chapter) book.prepend(button(book,won?'View victory':fresh?'Begin the march':'Resume campaign',()=>{
       panel.onclose=()=>panel.remove();panel.close();
       if(!fresh) return enter(run);
       showGuide({title:'Choose campaign difficulty',required:true,leadAction:true,leadCount:3,
@@ -127,9 +130,27 @@ export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void,f
           }
         })),{label:'Back to map',run:()=>atlas(run,enter,back,true)}]});
 
-    },'march');
+    },'march'));
     if(!travel&&selected!==2) add(book,'small','Choose your next road after victory.');
     if(travel&&!choices.length) add(book,'small','Select an unvisited kingdom on the map.');
+    if(travel){
+      const destination=selected===2&&lands>=2;
+      const alternative=[1,4,3,2].find(i=>i!==selected&&options(run,i).length);
+      guide(book,destination?'throne':'roads',destination?[
+        ['The gates are open','You secured '+lands+' foreign passages. Begin siege previews the final march. Check your opening Crown before confirming.'],
+        ['Two breaches','Take two forts alongside your beacon objective or kill the Shadow King. Each realm conquered by force sends a levy and 2 Crown against you.'],
+      ]:[
+        ['Choose a road',choices.length?kingdoms[selected]+' · '+state+'. The dotted road is a preview. You need '+Math.max(0,2-lands)+' more foreign victories to unlock Obsidian.':'Select an unvisited kingdom. Two foreign victories open Obsidian.'],
+        ['Compare the cost',choices.includes('accord')?'Safe conduct takes 4 Crown from your next opening treasury. A declaration of war brings hostile levies.':choices.includes('passage')?'Peaceful passage avoids a hostile levy. Winning this way adds 1 Crown to later musters.':choices.includes('war')?'This realm demands war. Inspect other borders before you commit.':'Read each envoy’s terms before choosing a road.'],
+        ['Review the march','Choose a route to preview the treasury. Cancel returns here. Confirming war closes the embassy permanently.'],
+      ],alternative===undefined?undefined:['Inspect '+kingdoms[alternative],()=>{selected=alternative;draw()}]);
+    }else if(!won){
+      guide(book,'atlas',[
+        ['Your banner · '+kingdoms[run.chapter],'Tap a kingdom to inspect its mission. Your army stays put. '+(fresh?'Begin the march starts in Westhaven.':'Resume returns to your current battle.')],
+        ['Two foreign victories','After Westhaven, win in two of the Fjords, Green March and Sun Coast to open Obsidian. The third passage is optional.'],
+        [kingdoms[selected]!,r?'Relations here are '+d.relations[r]+'/100. Open Royal Court → Dynasty during battle to improve them.':'The book shows this battlefield’s goal. Open another border to compare the envoy and mission.'],
+      ],selected===run.chapter?['Inspect '+kingdoms[run.chapter===1?4:1],()=>{selected=run.chapter===1?4:1;draw()}]:['Inspect home front',()=>{selected=run.chapter;draw()}]);
+    }
     if(r) {
       const rules=add(book,'details');
       add(rules,'summary','Border rules');

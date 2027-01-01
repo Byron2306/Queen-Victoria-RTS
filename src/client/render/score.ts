@@ -2,7 +2,10 @@ import {assetUrl} from '../assets/base-url';
 
 const tracks = [
   ['first-command', 'The Queen’s First Command', 1],
+  ['cartographer', 'The Cartographer', 1],
+  ['privy-garden', 'The Privy Garden', 1],
   ['west-road', 'Lanterns on the West Road', 1],
+  ['before-the-walls', 'Before the Walls', 1],
   ['battle-loop', 'Battle march', .21],
   ['title-theme', 'Royal theme', .24],
 ] as const;

@@ -66,7 +66,7 @@ export function siegeOrder(w:WorldState,order:Order,gate?:string):WorldState|nul
     if(!gate||!fort||!s.gates.includes(gate)||fort.faction!=='obsidian') return null;
     field=damageFortification(w,gate,2);
     const broken=!fortificationsFor(field)[gate];
-    next.report=fort.kind+' · '+(broken?'Breached at row '+fort.cell.y:'2 damage at row '+fort.cell.y);
+    next.report=fort.kind+' · '+(broken?'Breached at row '+(fort.cell.y+1):'2 damage at row '+(fort.cell.y+1));
     if(broken) next.furious=true;
   }
   return {...field,economy:{crownPower:{...cash,victoria:cash.victoria-price}},council:{...c,war:next,
