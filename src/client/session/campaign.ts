@@ -1,3 +1,4 @@
+import {Checkpoints,validCheckpoint} from './checkpoints';
 import {carryGrudges} from '../../sim/grudge';
 import {prepare} from '../../sim/thinking';
 import {openGates} from '../../sim/war';
@@ -102,16 +103,16 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
   return {legacy,openingLegacy:legacy,chapter,start:world,world,company,openingCompany:company};
 }
 
-const key='victoria.campaign.v1';
+export const checkpoints=new Checkpoints(decodeCampaign);
 export let campaign:Campaign|null = null;
 export let saveFailed = false;
 export function readCampaign():Campaign|null {
+  return checkpoints.load();
+}
+export function decodeCampaign(raw:string|null):Campaign|null {
   try {
-    const data = JSON.parse(localStorage.getItem(key) || 'null') as Campaign|null;
-    if (!data || !Number.isInteger(data.chapter) || !chapters[data.chapter]) return null;
-    for (const w of [data.start,data.world]) {
-      if (w.width!==32 || w.height!==32 || !w.turn.round || !w.match || !w.production || !w.intelligence.byFaction.victoria) return null;
-    }
+    const data = JSON.parse(raw || 'null') as Campaign|null;
+    if(!data||!validCheckpoint(data)||data.crown&&!wonChapter(2,data.world))return null;
     if(!data.world.council) data.world={...data.world,council:convene(data.chapter)};
     if(!data.start.council) data.start={...data.start,council:convene(data.chapter)};
     for(const key of ['start','world'] as const) {
@@ -129,8 +130,8 @@ export function readCampaign():Campaign|null {
 }
 export function setCampaign(next:Campaign) {
   campaign=next;
-  try { localStorage.setItem(key,JSON.stringify(next)); saveFailed=false; }
-  catch {saveFailed=true;}
+  saveFailed=!checkpoints.save(next);
+  return !saveFailed;
 }
 export function checkpoint(world:WorldState,company:Company,legacy=campaign?.legacy??freshLegacy()) {
   if (campaign && campaign.world!==world) setCampaign({...campaign,world,company,legacy});

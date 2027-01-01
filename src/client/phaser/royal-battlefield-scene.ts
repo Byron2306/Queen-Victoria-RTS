@@ -1,3 +1,5 @@
+import {exportBackup,returnToTitle} from '../hud/archive';
+import {checkpoints} from '../session/campaign';
 import {preferences,standard,savePreference,confirmTurn} from '../hud/standard';
 import {strategist,operationName} from '../hud/strategist';
 import {warrants,outcomes} from '../hud/grudge';
@@ -217,6 +219,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       } else fieldAudio.scene(this.narrative.intro(),true);
       this.wireStrategicControls();
       this.installOrders();
+      if(typeof document!=='undefined')document.querySelector?.('.royal-loading')?.remove();
       this.tuneHudReadability();
       this.updatePlayback();
       this.redrawRoyalNodes(true);
@@ -537,9 +540,18 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       });
       showGuide({title:'Field orders · Round '+w.turn.round,lines:[
         w.economy.crownPower.victoria+' Crown · '+queued+' of '+w.turn.royalCommandsRemaining.victoria+' orders queued',
+        ...(campaign&&saveFailed?[checkpoints.notice]:[]),
         'Choose a soldier to move or attack. Review orders before committing.',
       ],actions:[
         {label:'Settings',run:settings},
+        ...(campaign?[{label:'Campaign saves',run:()=>{
+          const run={...campaign!,world:w,company:this.company,legacy:this.legacy};
+          showGuide({title:'Campaign saves',lines:[...(saveFailed?[checkpoints.notice]:[]),
+            'Backups include your current campaign and chapter retry point. Queued tactical orders are temporary.',
+            ...(queued?['Leaving will discard '+queued+' queued orders.']:[])],
+            actions:[{label:'Export backup',run:()=>exportBackup(run)},
+              {label:'Save & exit',run:()=>returnToTitle(run)}]});
+        }}]:[]),
         {label:'How to play',run:()=>this.guideButton.emit('pointerdown')},
         {label:'Review orders',run:()=>self.hudText.pendingOrders.emit('pointerdown')},
         {label:'Undo last',run:()=>self.cancelLastStagedOrder()},
@@ -678,6 +690,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         this.lastProductionFeedback = result.receipt;
       }
 
+      checkpoint(self.controller.runtime.world,this.company,this.legacy);
       self.refreshHudText?.();
       this.refreshStrategicControls();
       this.refreshRoyalGuidance();
@@ -1206,7 +1219,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.finished=true;
       const last = run && run.chapter===2;
       const survivors = Object.values(world.units).filter(u=>u.faction==='victoria' && u.kind!=='queen' && u.kind!=='king');
-      const actions = [{label:'Return to title',run:()=>location.reload()}];
+      const actions = [{label:'Return to title',run:()=>run?returnToTitle(run):location.reload()}];
+      if(run)actions.push({label:'Export backup',run:()=>exportBackup(run)});
       if(run&&won&&last) {
         actions.unshift({label:run.crown?'View coronation':'Decide the crown',run:()=>coronation({...run,world})});
       }
@@ -1219,7 +1233,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           ...Object.values(this.company).filter(r=>r.lost).map(r=>'✦ '+identity(r.id).name+' · '+r.rank+' · fell at '+r.lost),
           ...Object.values(this.company).filter(r=>r.deserted).map(r=>identity(r.id).name+' · deserted at '+r.deserted),
           ...survivors.map(u=>identity(u.id).name+' · '+u.kind+' · '+world.military[u.id]?.rank+' · '+world.military[u.id]?.kills+' kills'),
-          ...(saveFailed ? ['Browser storage unavailable. Progress is temporary.'] : [])],actions});
+          ...(saveFailed ? [checkpoints.notice] : [])],actions});
       if (run && (last || !won)) fieldAudio.scene(this.narrative.outcome(won),!won);
     }
     private guideButton: any;
@@ -1458,6 +1472,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         }
         runtime.world = refreshAllIntelligence(result.state);
         fieldAudio.prepareVoice(identity('unit:'+ready.id).voice);
+        this.company=muster(runtime.world,this.company);
+        checkpoint(runtime.world,this.company,this.legacy);
         this.selectUnit('unit:'+ready.id);
       } else {
         if (this.mode === 'repair') {
@@ -1487,7 +1503,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const selected = world.units[self.selectedUnitId];
       const ready = world.production.ready.victoria;
       const {width, height} = self.scale;
-      const signature = [width,height,world.turn.round,world.council?.history.length,selected?.id,selected?.kind,ready.length,
+      const signature = [width,height,saveFailed,world.turn.round,world.council?.history.length,selected?.id,selected?.kind,ready.length,
         this.menuOpen,this.mode,this.controller.playback.canReplay,this.controller.playback.speed,!!this.controller.playback.cue,world.production.queues.victoria.length].join('/');
       if (this.toolSignature === signature) return;
       this.toolSignature = signature;
@@ -1534,7 +1550,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
             world.field?forecastSky(campaign.chapter,world.turn.round):'Weather · '+sky(campaign.chapter,world.turn.round)+' · visual only',
             ...(this.legacy.response&&!world.ai.obsidian.study?.active?['Shadow orders · '+this.legacy.response.profile+' · '+this.legacy.response.rounds+' rounds left']:[]),
             ...this.legacy.letters,
-            saveFailed?'Saving unavailable on this browser.':'Autosaved after each commit. Leaving discards uncommitted changes.'],
+            saveFailed?checkpoints.notice:'Autosaved after each commit. Leaving discards uncommitted changes.'],
             actions:[...(world.council?.war?[{label:'Siege camp',run:()=>this.summonWar()}]:[]),{label:'Thinking King',run:()=>intelligenceReport(world)},{label:'King’s Grudge',run:()=>this.showWarrant()},{label:'Grand Strategist',run:()=>strategist(world)},{label:'Kingdom map',run:()=>atlas(campaign!)},{label:'The Royal Court',run:()=>this.summonCourt()},...(target?[{label:'Locate '+target.kind+' beacon',run:()=>{this.objective=target.center;this.centre(target.center)}}]:[]),
               {label:'Replay intro',run:()=>showOpening(campaign!.chapter)},
               {label:'Return to title',run:()=>location.reload()}]});

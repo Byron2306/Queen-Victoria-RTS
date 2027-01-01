@@ -1,4 +1,6 @@
 import {initStandard,preferences,savePreference,standard} from './hud/standard'
+import {describe,exportBackup,importBackup} from './hud/archive'
+import {checkpoints} from './session/campaign'
 import {journey} from './hud/journey'
 import {atlas} from './hud/atlas'
 import {kingdoms} from './session/overworld'
@@ -29,6 +31,7 @@ if (!root) {
 initStandard()
 root.innerHTML = `
   <div id="title-screen">
+    <small id="release">R7C · Long Live the Queen</small>
     <button id="standard" type="button">Settings</button>
     <img
       id="title-background"
@@ -133,7 +136,7 @@ musicToggle?.addEventListener('click', async () => {
 })
 
 document.getElementById('credits')!.onclick = () => showGuide({title:'Queen Victoria RTS',lines:[
-  'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
+  'R7C · Long Live the Queen', 'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
   'Victoria, the Shadow King, the royal company and battlefield sounds created with OpenAI Sound.',
   'Royal campaign art created with OpenAI image generation.',
 ]})
@@ -145,15 +148,22 @@ campaignButton.onclick = () => {
   const launch=(run:ReturnType<typeof beginChapter>)=>{setCampaign(run);start?.click()}
   const openMap=(run:ReturnType<typeof beginChapter>)=>atlas(run,launch)
   const startChapter = () => atlas(beginChapter(),launch,undefined,true)
+  const backups=[
+    ...(saved?[{label:'Export backup',run:()=>exportBackup(saved)}]:[]),
+    {label:'Import backup',run:importBackup},
+  ]
+  const warnings=checkpoints.notice?[checkpoints.notice]:[]
   const reset = () => showGuide({title:'Restart campaign?',lines:['This replaces the campaign saved in this browser.'],actions:[{label:'Replace save',run:startChapter}]})
   if(saved?.road) {
-    showGuide({title:'The Roads of War',lines:['On the road to '+kingdoms[saved.chapter],...saved.road.log],actions:[
-      {label:'Resume journey',run:()=>journey(saved,launch)},{label:'New campaign',run:reset}]})
+    showGuide({title:'The Roads of War',lines:[...warnings,describe(saved),...saved.road.log],actions:[
+      {label:'Resume journey',run:()=>journey(saved,launch)},...backups,{label:'New campaign',run:reset}]})
     return
   }
   const chapter = saved?.chapter ?? 0
   const mission = chapters[chapter]!
   showGuide({title:'The Five Kingdoms · '+kingdoms[chapter],lines:[
+    ...warnings,
+    ...(saved?[describe(saved)]:[]),
     'Secure two foreign passages to besiege the Obsidian Throne. A third is optional.',
     mission.title+' · '+mission.rival+(saved?' · '+rules(saved.world).name:''),
     'War → Siege camp · Inspect the commander, intercept attacks or fire trebuchets. Invasions need one breach and the throne needs two.',
@@ -162,23 +172,34 @@ campaignButton.onclick = () => {
     'Court → Whispers · Protect your adviser by round four. Each round allows one secret operation and public business.',
     'Tap either portrait during battle to replay dialogue.',
     'HP refills between battles. Untreated wounds, friendships, specialisations, rank, reserves and Victoria’s XP carry over.',
-    'Progress saves on this browser after each commit. Uncommitted orders are temporary.',
+    'Purchases, deployments, rulings and committed turns save here. Queued tactical orders are temporary. Export a backup to move devices.',
   ],actions:saved ? [
     {label:'Kingdom map',run:()=>openMap(saved)},
     {label:wonChapter(chapter,saved.world)?saved.crown?'View coronation':'View victory':'Resume campaign',run:()=>{setCampaign(saved);start?.click()}},
     {label:'Hall of the Fallen',run:()=>hall()},
-    {label:'New campaign',run:reset},
-  ] : [{label:'Kingdom map',run:startChapter},{label:'Hall of the Fallen',run:()=>hall()}]})
+    ...backups,{label:'New campaign',run:reset},
+  ] : [{label:'Kingdom map',run:checkpoints.notice?reset:startChapter},{label:'Hall of the Fallen',run:()=>hall()},...backups]})
 }
 start?.addEventListener('click', async () => {
   if(start?.hasAttribute("disabled")) return
   start?.setAttribute("disabled","")
   fieldAudio.start(battleMusic, musicEnabled)
   void startBattleMusic()
+  const loading=document.createElement('div')
+  loading.className='royal-loading'
+  loading.role='status'
+  loading.textContent='Mustering the royal company…'
+  root!.append(loading)
 
   title?.remove()
 
-  await startPhaserGame()
+  try {
+    await startPhaserGame()
+  } catch {
+    loading.remove()
+    showGuide({title:'The battlefield could not load',required:true,lines:['Check your connection and reload the game.'],
+      actions:[{label:'Reload',run:()=>location.reload()}]})
+  }
 })
 
 document.addEventListener(

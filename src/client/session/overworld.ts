@@ -11,7 +11,7 @@ export const foreign=(i:number):Realm|undefined=>i===1?'Fjords':i===3?'Sun Coast
 export type Passage='home'|'passage'|'accord'|'war'|'siege';
 export interface March {id:number; via:Passage}
 export const route=(run:Campaign):March[]=>run.route??(run.chapter===0?[{id:0,via:'home'}]:
-  [{id:0,via:'home'},{id:1,via:'passage'},...(run.chapter===2?[{id:2,via:'siege'} as const]:[])]);
+  [{id:0,via:'home'},{id:run.chapter===2?1:run.chapter,via:'passage'},...(run.chapter===2?[{id:2,via:'siege'} as const]:[])]);
 export const secured=(run:Campaign)=>route(run).filter(m=>m.id!==run.chapter||wonChapter(run.chapter,run.world));
 export const victories=(run:Campaign)=>secured(run).filter(m=>foreign(m.id));
 export function standing(run:Campaign,r:Realm) {

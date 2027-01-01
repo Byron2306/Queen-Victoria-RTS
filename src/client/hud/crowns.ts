@@ -1,3 +1,4 @@
+import {exportBackup,returnToTitle} from './archive';
 import {captain,warReport,type Order} from '../../sim/war';
 import {fortificationsFor} from '../../sim/fortifications';
 import type {WorldState,Coord} from '../../sim/types';
@@ -82,7 +83,8 @@ export function coronation(run:Campaign) {
     for(const note of roadEpilogue(run.world)) add(body,'p',note);
     if(saveFailed) add(body,'strong','Crown not saved. Browser storage unavailable.');
     button(body,'Replay finale',()=>play(0));
-    button(body,'Return to title',()=>location.reload());
+    button(body,'Export backup',()=>exportBackup(run));
+    button(body,'Return to title',()=>returnToTitle(run));
   }
   function vote(pending?:Crown) {
     const body=scene(panel,3);

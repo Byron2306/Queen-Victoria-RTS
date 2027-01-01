@@ -1,3 +1,4 @@
+import {exportBackup,returnToTitle} from './archive';
 import {preferences} from './standard';
 import {setCampaign,saveFailed,type Campaign} from '../session/campaign';
 import {advance,encounter} from '../session/roads';
@@ -23,7 +24,7 @@ export function journey(first:Campaign,enter:(run:Campaign)=>void) {
   add(head,'h2','The Roads of War');
   const status=add(head,'small');
   const quit=add(head,'button','Save & exit');
-  quit.onclick=()=>location.reload();
+  quit.onclick=()=>saveFailed?exportBackup(run):returnToTitle(run);
   const layout=add(panel,'div','','map-layout');
   const map=add(layout,'div','','realm-map');
   const origin=run.road!.from,dest=run.chapter;
@@ -60,7 +61,7 @@ export function journey(first:Campaign,enter:(run:Campaign)=>void) {
   function draw(from:number) {
     const road=run.road!,step=road.step,s=encounter(run);
     status.textContent=saveFailed?'Unsaved':(dest===0?'Westhaven':kingdoms[origin]+' → '+kingdoms[dest]);
-    quit.disabled=saveFailed;
+    quit.textContent=saveFailed?'Export backup':'Save & exit';
     bar.textContent=['The summons','Caravan','Ambush','Hidden site','Arrival'][step]+'  ◆  '+run.world.economy.crownPower.victoria+' Crown  ◆  '+units.length+' troops';
     const hidden=step===3&&run.chapter!==4;
     art.classList.toggle('hidden-site',hidden);
