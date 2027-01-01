@@ -49,7 +49,20 @@ function textureKeyFromAsset(
   return `asset.${name ?? 'unknown'}`;
 }
 
+// Immutable simulation snapshots are shared by the board, fog, HUD and sprites.
+// Retain only the most recent projection so old campaigns can be collected.
+let last: {world:WorldState;selected:string|null;faction:Faction;view:string;runtime:BattlefieldSceneRuntime}|undefined;
 export function createBattlefieldSceneRuntime(
+  world: WorldState, selected: string|null, projection=BATTLEFIELD_PROJECTION, faction:Faction='victoria',
+):BattlefieldSceneRuntime {
+  const view=JSON.stringify(projection);
+  if(last?.world===world && last.selected===selected && last.view===view && last.faction===faction) return last.runtime;
+  const runtime=buildRuntime(world,selected,projection,faction);
+  last={world,selected,view,faction,runtime};
+  return runtime;
+}
+
+function buildRuntime(
   world: WorldState,
   selectedUnitId: string | null,
   projection: BattlefieldRenderProjection = BATTLEFIELD_PROJECTION,

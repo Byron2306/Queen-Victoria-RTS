@@ -632,3 +632,50 @@ body > .weather:is(.storm,.mist,.torchlight) {
   .strategist section {font-size:14px;padding:10px 14px;}
   .strategist section p {margin:5px 0;}
 }
+
+/* Royal Standard */
+#standard,.order-launch {
+  font:bold 15px Georgia,serif; color:#ffe9b7; background:linear-gradient(#682336,#310f1e);
+  border:3px double #deb775; box-shadow:0 2px 8px #10060b99; border-radius:6px;
+  min-height:44px; cursor:pointer; padding:6px 14px;
+}
+#standard {position:absolute;z-index:1;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+#title-screen button span {display:none}
+button:focus-visible,summary:focus-visible,input:focus-visible {outline:3px solid #87f6ff!important;outline-offset:2px;box-shadow:0 0 0 6px #180c1c!important}
+.field-guide {overflow:auto; scrollbar-color:#c09859 #210f16; touch-action:pan-y pinch-zoom;line-height:1.5}
+body:has(dialog[open]),body:has(#title-screen) {touch-action:pan-y pinch-zoom}
+.field-guide button:not(:disabled):hover,#standard:hover,.order-launch:hover {filter:brightness(1.24)}
+.field-guide button:not(:disabled):active {filter:brightness(1.4)}
+.standard button[aria-pressed] {display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;text-align:left;margin:6px 0;min-height:46px;padding:10px 14px;font-size:16px}
+.standard button[aria-pressed]::after {content:'Off';color:#ffd7af}
+.standard button[aria-pressed=true] {background:#12443c;border-color:#9edcc3}
+.standard button[aria-pressed=true]::after {content:'✓ On';color:white;white-space:nowrap}
+.standard p:first-of-type {color:#eacc91;letter-spacing:.09em;text-transform:uppercase;font-size:12px}
+.order-launch {position:fixed;left:6px;z-index:90;min-height:39px;font-size:14px;width:103px;padding:4px}
+.royal-large .field-guide :is(button,p,summary,li,small,strong,article,label,span:not(.royal-face)):not(.realm-pin) {font-size:18px!important;line-height:1.42;overflow-wrap:anywhere}
+.royal-large .field-guide:not(.atlas) {width:min(740px,85vw)}
+.royal-large .royal-caption {font-size:19px}
+.royal-contrast .field-guide,.royal-contrast .royal-caption {background:#100d16!important;color:white;border-color:#ffe9a4}
+.royal-contrast .field-guide :is(p,small,summary,strong,h2,h3) {color:#fff8de;text-shadow:0 1px 2px black}
+.royal-contrast .field-guide button {border-color:#ffedaf;color:white}
+.royal-contrast .field-guide button:disabled {opacity:1;color:#c5c2bf;background:#322c33;border-style:dashed}
+.royal-still *,.royal-still *::before,.royal-still *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+:is(.royal-light,.royal-still) .weather {display:none}
+@media(pointer:coarse) {
+ .field-guide:not(.atlas) button:not(.royal-speaker),.field-guide .realm-book button, .field-guide summary {min-height:42px}
+ .field-guide summary {display:flex;align-items:center}
+ .field-guide summary::before {content:'▸ ';margin-right:6px}
+ .field-guide details[open]>summary::before {content:'▾ '}
+}
+@media (orientation:portrait),(max-width:600px) {
+ #title-background {object-fit:cover;object-position:32% center}
+ #title-screen::after {content:'Queen Victoria';position:absolute;inset:0 0 0;display:flex;align-items:center;justify-content:center;padding-bottom:22vh;color:#ffe3a1;text-shadow:0 3px 4px #160613;font:bold 9vw Georgia,serif;background:linear-gradient(transparent 16%,#180810ce 44%,#150812 90%);pointer-events:none}
+ #title-screen :is(#start-skirmish,#campaign,#credits) {display:block;left:50%;width:min(78vw,340px);height:clamp(44px,7vh,66px);background:linear-gradient(#662134,#341022);border:3px double #d5ac60;border-radius:7px;color:#ffe6aa;font:bold 18px Georgia,serif;z-index:1;transform:translate(-50%,-50%)}
+ #title-screen #campaign {top:51%}
+ #title-screen #start-skirmish {top:calc(51% + max(52px,9vh))}
+ #title-screen #credits {top:calc(51% + max(104px,18vh))}
+ #title-screen button span {display:inline}
+ #music-toggle {z-index:2}
+ body>.royal-caption {bottom:165px;max-width:85vw}
+}
+.order-status {position:fixed;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap;pointer-events:none}

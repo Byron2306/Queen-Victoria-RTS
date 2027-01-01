@@ -1,3 +1,4 @@
+import {preferences,standard,savePreference,confirmTurn} from '../hud/standard';
 import {strategist,operationName} from '../hud/strategist';
 import {warrants,outcomes} from '../hud/grudge';
 import {buyWard,blades} from '../../sim/grudge';
@@ -138,6 +139,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     private royalStrategicMarkers: Destroyable[] = [];
     private royalNodeSignature = '';
     private royalStrategicSignature = '';
+    private overlaySnapshot?:WorldState;
+    private overlayKey='';
     private lastProductionFeedback: ProductionReceipt | null = null;
 
     preload(): void {
@@ -174,9 +177,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     create(): void {
       super.create();
       if (typeof window!=='undefined') {
-        (this as any).reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+        (this as any).reducedMotion=preferences.still;
         this.duel.enabled=!(this as any).reducedMotion;
-        try { this.duel.enabled=(localStorage.getItem('victoria.duels')??String(this.duel.enabled))==='true'; } catch {}
+        try { this.duel.enabled=(localStorage.getItem('victoria.duels')??String(this.duel.enabled))==='true'&&!preferences.still; } catch {}
       }
       this.company = campaign?.company ?? muster(this.controller.world);
       for (const u of Object.values(this.controller.world.units) as WorldState['units'][string][]) {
@@ -213,6 +216,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         if (campaign.world===campaign.start) showOpening(campaign.chapter);
       } else fieldAudio.scene(this.narrative.intro(),true);
       this.wireStrategicControls();
+      this.installOrders();
       this.tuneHudReadability();
       this.updatePlayback();
       this.redrawRoyalNodes(true);
@@ -227,7 +231,13 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.updatePlayback();
       this.redrawRoyalNodes();
       this.redrawStrategicOverlay();
-      this.refreshStrategicControls();
+      const scene=this as any;
+      const key=[this.selectedUnitId,this.controller.runtime.commands.peekTactical().length].join('/');
+      if(scene.controlsWorld!==this.controller.displayWorld||scene.controlsKey!==key){
+        this.refreshStrategicControls();
+        scene.controlsWorld=this.controller.displayWorld;
+        scene.controlsKey=key;
+      }
     }
 
     selectUnit(unitId: string | null): void {
@@ -425,6 +435,132 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.redrawRoyalMoveMarkers();
     }
 
+    private ordersButton?:HTMLButtonElement;
+    private installOrders(){
+      if(typeof document==='undefined'||!document.createElement||!(this as any).game?.canvas) return;
+      const self=this as any;
+      const launch=this.ordersButton=document.createElement('button');
+      launch.textContent='☰ Orders';
+      launch.className='order-launch';
+      launch.setAttribute('aria-label','Orders and settings');
+      launch.setAttribute('aria-keyshortcuts','O');
+      launch.onclick=()=>this.orders();
+      document.body.append(launch);
+      const status=document.createElement('div');
+      status.className='order-status';
+      status.role='status';
+      document.body.append(status);
+      self.announce=(text:string)=>{if(status.textContent!==text)status.textContent=text;};
+      const key=(event:KeyboardEvent)=>{
+        if(event.repeat||event.ctrlKey||event.metaKey||event.altKey||document.querySelector('dialog[open]')||
+           this.controller.playback.cue||this.finished)return;
+        switch(event.key.toLowerCase()){
+          case 'o':this.orders();break;
+          case 'u':self.cancelLastStagedOrder();break;
+          case 'home':this.centre(this.controller.world.units['victoria-queen']?.position??{x:5,y:16});break;
+          case '+':case '=':self.hudText.zoomIn.emit('pointerdown');break;
+          case '-':self.hudText.zoomOut.emit('pointerdown');break;
+          default:return;
+        }
+        event.preventDefault();
+      };
+      window.addEventListener('keydown',key);
+      self.events?.once('shutdown',()=>{
+        window.removeEventListener('keydown',key);
+        launch.remove();status.remove();
+      });
+    }
+
+    private orders(){
+      const self=this as any;
+      const {runtime,playback}=this.controller;
+      const w:WorldState=this.controller.world;
+      if(playback.cue||this.finished)return;
+      const queued=runtime.commands.peekTactical().length;
+      const coord=(p:Point)=>'column '+(p.x+1)+', row '+(p.y+1);
+      const name=(id:string)=>id==='victoria-queen'?'Victoria':id==='victoria-king'?'King':identity(id).name;
+      const refresh=()=>{
+        self.refreshHudText();this.refreshRoyalGuidance();this.redrawRoyalMoveMarkers();
+      };
+      const choose=(id:string)=>{
+        const u=w.units[id]!;
+        this.mode=null;this.menuOpen=false;
+        this.selectUnit(id);this.centre(u.position);
+        const moves:Point[]=self.currentSelectionOverlay.destinations.map((d:{cell:Point})=>d.cell);
+        const attacks=this.attackableTargetIds();
+        showGuide({title:name(id)+' · '+u.kind,lines:[
+          w.combat[id]!.health+' HP · '+coord(u.position)+' · '+supplyStatusForUnit(w,id),
+          moves.length+' moves · '+attacks.length+' targets · '+queued+' queued',
+        ],actions:[
+          {label:'View on board',run:()=>{}},
+          {label:'Change unit',run:()=>this.orders()},
+          ...attacks.map(target=>{
+            const enemy=w.units[target]!;
+            return {label:'Attack '+enemy.kind+' · '+coord(enemy.position)+' · '+w.combat[target]!.health+' HP',
+              run:()=>{runtime.commands.attack(w,id,target);refresh();}};
+          }),
+          ...moves.map(cell=>({label:'Move · '+coord(cell)+' · '+(waterLabel(w,cell)||terrainAt(w,cell)||'plain'),
+            run:()=>{runtime.commands.move(w,id,cell);refresh();}})),
+        ]});
+      };
+      const build=()=>{
+        const ready=w.production.ready.victoria[0];
+        const choices=[...STRATEGIC_COMMAND_BUTTONS,{label:'REPAIR',mode:'repair'} as const,
+          ...(ready?[{label:'DEPLOY '+ready.unitKind,mode:'ready'} as const]:[])];
+        showGuide({title:'Build & deploy',lines:['Choose a command, then select its square.'],actions:choices.map(({label,mode})=>({
+          label,run:()=>{
+            const sites=mode==='ready'?legalDeploymentCells(w,'victoria',ready!.id):
+              mode==='repair'?Object.values(fortificationsFor(w)).filter(f=>f.faction==='victoria'&&f.durability<3).map(f=>f.cell):
+              legalStrategicTargets(w,'victoria',mode).filter(c=>!mode.startsWith('build')||!w.occupancy[c.x+','+c.y]);
+            showGuide({title:label,lines:[sites.length+' available squares · '+queued+' orders queued'],actions:[
+              {label:'Back to construction',run:build},
+              ...sites.map(cell=>({label:coord(cell)+' · '+(terrainAt(w,cell)??'plain'),run:()=>{
+                this.menuOpen=false;this.mode=mode;
+                this.centre(cell);this.targetAction(cell);
+                if(this.mode){this.mode=null;showGuide({title:'Order unavailable',lines:[this.royalGuideInstruction.text]});}
+                refresh();
+              }})),
+            ]});
+          }
+        }))});
+      };
+      const settings=()=>standard(k=>{
+        if(k==='mute'&&fieldAudio.enabled===preferences.mute)fieldAudio.toggle();
+        self.reducedMotion=preferences.still;
+        if(k==='still'){
+          this.duel.enabled=!preferences.still;
+          try{if(localStorage.getItem('victoria.duels')==='false')this.duel.enabled=false;}catch{}
+        }
+        this.toolSignature='';self.hudLayoutKey='';
+        this.redrawStrategicOverlay(true);
+        this.updateTools();refresh();
+      });
+      showGuide({title:'Field orders · Round '+w.turn.round,lines:[
+        w.economy.crownPower.victoria+' Crown · '+queued+' of '+w.turn.royalCommandsRemaining.victoria+' orders queued',
+        'Choose a soldier to move or attack. Review orders before committing.',
+      ],actions:[
+        {label:'Settings',run:settings},
+        {label:'How to play',run:()=>this.guideButton.emit('pointerdown')},
+        {label:'Review orders',run:()=>self.hudText.pendingOrders.emit('pointerdown')},
+        {label:'Undo last',run:()=>self.cancelLastStagedOrder()},
+        {label:'Commit round',run:()=>this.commitOrders()},
+        ...(w.council?[{label:'Royal Court',run:()=>this.summonCourt()},{label:'War',run:()=>this.missionButton.emit('pointerdown')}]:[]),
+        {label:'Army',run:()=>this.openCompany()},
+        {label:'Build & deploy',run:build},
+        {label:'Treasury',run:()=>showGuide(treasury(w,playback.ledger,runtime.commands.peekTactical()))},
+        {label:'Find Victoria',run:()=>this.centre(w.units['victoria-queen']?.position??{x:5,y:16})},
+        ...Object.values(w.units).filter(u=>u.faction==='victoria').map(u=>({
+          label:name(u.id)+' · '+u.kind+' · '+w.combat[u.id]!.health+' HP · '+coord(u.position),
+          run:()=>choose(u.id),
+        })),
+        ...DEPLOY_KINDS.map(kind=>({label:'Recruit '+kind,run:()=>this.previewRecruit(kind)})),
+        ...ABILITIES.map(id=>{
+          const card=powerCard(w,id,runtime.commands.peekTactical());
+          return {label:card.title,run:()=>showGuide({...card,actions:[{label:'Queue '+card.title,run:()=>this.queueVictoriaAbility(id)}]})};
+        }),
+      ]});
+    }
+
     private wireStrategicControls(): void {
       const self = this as any;
       const abilityArt = [
@@ -620,6 +756,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         attackableTargets: this.attackableTargetIds().length,
         productionFeedback: this.lastProductionFeedback,
       });
+      self.announce?.('Round '+self.controller.world.turn.round+'. '+remaining+' orders left. '+guidance.instruction);
       this.royalGuideHeadline?.setText?.(guidance.headline);
       const unit=self.controller.displayWorld.units[self.selectedUnitId];
       const ground=unit && (groundReport(self.controller.displayWorld,unit.position) || terrainAt(self.controller.displayWorld,unit.position));
@@ -645,6 +782,12 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const self = this as any;
       const graphics = self.add.graphics?.();
       if (!graphics) return null;
+      if(preferences.contrast && depth>=870 && depth<900){
+        if(fill===0xc62432){ fill=0x006baf;stroke=0x9afaff; }
+        if(fill===0x8d1010){ fill=0xc13c00;stroke=0xffdf47; }
+        alpha=Math.max(.66,alpha);
+        strokeWidth+=2;
+      }
       graphics.fillStyle?.(fill, alpha);
       const tileWidth = Math.max(...polygon.map(p => p.x))-Math.min(...polygon.map(p => p.x));
       graphics.lineStyle?.(Math.min(strokeWidth, Math.max(1,tileWidth*.045)), stroke, Math.min(1, alpha + 0.18));
@@ -835,6 +978,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const width = Number(self.scale?.width) || 1600;
       const height = Number(self.scale?.height) || 1200;
       const scars=self.controller.playback.cue?this.priorScars:this.legacy.scars;
+      const key=[width,height,!!self.controller.playback.cue,...self.unitSprites.keys()].join('/');
+      if(!force && world===this.overlaySnapshot && key===this.overlayKey) return;
+      this.overlaySnapshot=world;
+      this.overlayKey=key;
       const signature = JSON.stringify({
         width, height, scars, camps:world.brotherhood?.down,
         territory: (world.territory as any).tiles,
@@ -1154,7 +1301,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const queen = hero.heroUnitId && self.unitSprites.get(hero.heroUnitId);
       const {cue,elapsed} = this.controller.playback;
       if (self.scale && bars.fillRect) {
-        const width = hudSideWidth(self.scale.width)-82;
+        const width = self.scale.width<610?0:hudSideWidth(self.scale.width)-82;
         const thresholds = [0,40,100,180,280];
         const base = thresholds[hero.level-1]!;
         const progress = hero.level === 5 ? 1 : (hero.xp-base)/(thresholds[hero.level]!-base);
@@ -1178,7 +1325,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       fx.clear();
       const projection = layout.projection;
       this.particles?.clear();
-      if (cue) drawEffects(this.particles ??= self.add.graphics().setDepth(27000),cue,elapsed,projection);
+      if (cue && !preferences.light && !self.reducedMotion) drawEffects(this.particles ??= self.add.graphics().setDepth(27000),cue,elapsed,projection);
       if (cue?.highlight && elapsed >= cue.impact) {
         const t = (elapsed-cue.impact)/(cue.duration-cue.impact);
         for (const cell of cue.highlight) {
@@ -1345,8 +1492,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if (this.toolSignature === signature) return;
       this.toolSignature = signature;
       const {board} = createResponsiveBattlefieldLayout(width,height);
-      const style = {fontSize:'13px',fontFamily:'Georgia',fontStyle:'bold',color:'#ffecbe',stroke:'#1c0a06',strokeThickness:2,
-        padding:{x:14,y:9}};
+      const style = {fontSize:preferences.large&&width>=700?'15px':'13px',fontFamily:'Georgia',fontStyle:'bold',color:'#ffecbe',stroke:'#1c0a06',strokeThickness:2,
+        padding:{x:14,y:10}};
       const click = (fn: () => void) => {
         this.ignoreTap = true;
         fn();
@@ -1432,9 +1579,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           'Tap a recruit or power below for its cost and requirements. One recruit becomes ready at round end. Deploy at home for free.',
           'Shadow opponent · '+this.controller.world.ai.obsidian.profile,
           ...(!campaign && this.controller.world.turn.round===1 ? ['Choose a rival before the first commit. Conqueror expands the frontier. Architect fortifies it. Executioner hunts isolated pieces. Economist seeks Crown beacons. Strategist adapts to what it can see.'] : []),
-        ],actions:[{label:fieldAudio.enabled?'Mute all sound':'Enable sound',run:()=>fieldAudio.toggle()},
+        ],actions:[{label:fieldAudio.enabled?'Mute all sound':'Enable sound',run:()=>{fieldAudio.toggle();savePreference('mute',!fieldAudio.enabled);}},
           {label:this.duel.enabled?'Hide close-ups':'Show close-ups',run:()=>{
-            this.duel.enabled=!this.duel.enabled;
+            this.duel.enabled=!preferences.still&&!this.duel.enabled;
             try { localStorage.setItem('victoria.duels',String(this.duel.enabled)); } catch {}
           }},
           ...(!campaign && this.controller.world.turn.round===1 ?
@@ -1447,7 +1594,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
             },
           })) : [])]});
       }));
-      this.guideButton.setPosition(6,board.y+46).setVisible(active);
+      this.guideButton.setPosition(6,board.y+46).setVisible(active&&!this.ordersButton);
+      if(this.ordersButton){
+        this.ordersButton.style.top=(board.y+42)+'px';
+        this.ordersButton.hidden=!active;
+      }
       this.rosterButton ??= self.add.text(0,0,'Army',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
         this.openCompany();
       }));
@@ -1619,7 +1770,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if (!cue) return;
       const aim=target ?? (cue.action==='siege' && cue.highlight?.[0] ?
         tileCenter(cue.highlight[0],actionLayout.projection,topologyForWorld(cue.before).id):null);
-      if (actor && aim && this.particles) {
+      if (actor && aim && this.particles && !preferences.light && !self.reducedMotion) {
         const size=actor.actionSize??32;
         weapon(this.particles,cue,elapsed,{x:actor.x,y:actor.y-size*.44},
           {x:aim.x,y:aim.y-(aim.actionSize??size)*.4},size);
@@ -1634,6 +1785,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     }
 
     private commitOrders(): void {
+      if(this.controller.playback.cue||this.controller.world.match.status!=='active') return;
+      confirmTurn(this.controller.runtime.commands.peekTactical().length,()=>this.resolveRound());
+    }
+
+    private resolveRound(): void {
       const self = this as any;
       if (self.controller.playback.cue || self.controller.world.turn.phase !== 'victoria_command') return;
       this.menuOpen = false;

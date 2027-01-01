@@ -1,3 +1,4 @@
+import {installGestures} from '../input/gestures';
 import { campaign, chapters } from '../session/campaign';
 import { panorama } from '../render/chapter-opening';
 import { RoyalBoard } from '../render/royal-board';
@@ -91,6 +92,8 @@ export function createTriptychBattlefieldSceneClass<
       down: false,
     };
 
+    private layersWorld:unknown;
+    private layersView='';
     private cameraDragPoint: CameraPoint | null = null;
     private intelligenceMarkers: any[] = [];
     private intelligenceVisualFingerprint = '';
@@ -554,11 +557,17 @@ export function createTriptychBattlefieldSceneClass<
 
       const scene = this as any;
       const keyboard = scene.input?.keyboard;
+      const canvas:HTMLCanvasElement|undefined=scene.game?.canvas;
+      if(canvas?.addEventListener) {
+        const stop=installGestures(canvas,scene,()=>this.cameraBounds(),()=>{this.cameraDragPoint=null;});
+        scene.events?.once('shutdown',stop);
+      }
       const input = scene.input;
 
       keyboard?.on?.(
         'keydown',
         (event: { key?: string }) => {
+          if(typeof document!=='undefined'&&document.querySelector('dialog[open]')) return;
           const direction = cameraDirectionForKey(event.key ?? '');
           if (direction) this.cameraDirections[direction] = true;
         },
@@ -580,7 +589,7 @@ export function createTriptychBattlefieldSceneClass<
           if (Number.isFinite(x) && Number.isFinite(y)) {
             const { layout } = this.currentPresentationRuntime();
             if (y < layout.board.y || y >= layout.hud.y) return;
-            if ((this as any).ignoreTap || (typeof document !== 'undefined' && document.querySelector('dialog[open]'))) return;
+            if (scene.pinching || (this as any).ignoreTap || (typeof document !== 'undefined' && document.querySelector('dialog[open]'))) return;
             this.cameraDragPoint = { x, y };
 
             publishLiveDebug(
@@ -601,7 +610,7 @@ export function createTriptychBattlefieldSceneClass<
       input?.on?.(
         'pointermove',
         (pointer: { x?: number; y?: number }) => {
-          if (!this.cameraDragPoint) return;
+          if (!this.cameraDragPoint || scene.pinching) return;
 
           const x = Number(pointer.x);
           const y = Number(pointer.y);
@@ -658,6 +667,7 @@ export function createTriptychBattlefieldSceneClass<
           _deltaX: number,
           deltaY: number,
         ) => {
+          if(typeof document!=='undefined'&&document.querySelector('dialog[open]')) return;
           const current = getBattlefieldCameraState();
           zoomStoredBattlefieldCamera(
             wheelZoomTarget(current.zoom, deltaY),
@@ -674,7 +684,9 @@ export function createTriptychBattlefieldSceneClass<
         520,
       );
 
-      if (keyboardDelta.x !== 0 || keyboardDelta.y !== 0) {
+      if(typeof document!=='undefined'&&document.querySelector('dialog[open]')) {
+        Object.assign(this.cameraDirections,{left:false,right:false,up:false,down:false});
+      } else if (keyboardDelta.x !== 0 || keyboardDelta.y !== 0) {
         panStoredBattlefieldCamera(
           keyboardDelta,
           this.cameraBounds(),
@@ -687,8 +699,14 @@ export function createTriptychBattlefieldSceneClass<
           this.floorWater !== this.controller.displayWorld.rivers ||
           this.floorRound !== this.controller.displayWorld.turn.round || this.floorMemory !== this.controller.displayWorld.intelligence.byFaction.victoria) this.drawFloor();
       const visible = this.enforceTriptychUnitPresentation();
-      this.refreshBattlefieldIntelligence();
-      this.refreshBannerSprites();
+      const camera=getBattlefieldCameraState();
+      const view=[this.scale?.width,this.scale?.height,camera.panX,camera.panY,camera.zoom].join('/');
+      if(this.layersWorld!==this.controller.displayWorld||this.layersView!==view){
+        this.layersWorld=this.controller.displayWorld;
+        this.layersView=view;
+        this.refreshBattlefieldIntelligence();
+        this.refreshBannerSprites();
+      }
       const still = (this as any).reducedMotion;
       for (const sprite of this.bannerSprites) {
         if (sprite.type !== 'Image') continue;

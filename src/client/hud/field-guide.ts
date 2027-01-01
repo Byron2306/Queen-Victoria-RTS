@@ -108,6 +108,7 @@ export interface GuidePage {
 
 export function showGuide(page:GuidePage) {
   const panel = document.createElement('dialog');
+  panel.setAttribute('aria-label',page.title);
   panel.className = page.story ? 'field-guide story-panel' : 'field-guide';
   const add = (tag:string, text:string) => {
     const item = document.createElement(tag);

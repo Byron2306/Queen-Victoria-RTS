@@ -1,3 +1,4 @@
+import {initStandard,preferences,savePreference,standard} from './hud/standard'
 import {journey} from './hud/journey'
 import {atlas} from './hud/atlas'
 import {kingdoms} from './session/overworld'
@@ -25,8 +26,10 @@ if (!root) {
   throw new Error('Missing Queen Victoria RTS root')
 }
 
+initStandard()
 root.innerHTML = `
   <div id="title-screen">
+    <button id="standard" type="button">Settings</button>
     <img
       id="title-background"
       src="${assetUrl('assets/title/title-screen.png')}"
@@ -37,9 +40,9 @@ root.innerHTML = `
       id="start-skirmish"
       type="button"
       aria-label="Start Skirmish"
-    ></button>
+    ><span>Skirmish</span></button>
 
-    <button id="credits" type="button" aria-label="Credits"></button>
+    <button id="credits" type="button" aria-label="Credits"><span>Credits</span></button>
     <button id="campaign" type="button">Royal campaign</button>
     <button
       id="music-toggle"
@@ -69,7 +72,20 @@ titleMusic.volume = 0.5
 battleMusic.loop = true
 battleMusic.volume = 0.42
 
-let musicEnabled = true
+let musicEnabled = !preferences.mute
+function updateSound(){
+  if(!musicToggle) return
+  musicToggle.setAttribute('aria-pressed',String(musicEnabled))
+  musicToggle.textContent=musicEnabled?'♫':'🔇'
+}
+updateSound()
+document.getElementById('standard')!.onclick=()=>standard(k=>{
+  if(k!=='mute') return
+  musicEnabled=!preferences.mute
+  updateSound()
+  if(musicEnabled) void startTitleMusic()
+  else titleMusic.pause()
+})
 
 async function startTitleMusic(): Promise<void> {
   if (!musicEnabled) return
@@ -97,6 +113,8 @@ async function startBattleMusic(): Promise<void> {
 
 musicToggle?.addEventListener('click', async () => {
   musicEnabled = !musicEnabled
+  savePreference("mute",!musicEnabled)
+  updateSound()
 
   if (!musicEnabled) {
     titleMusic.pause()
@@ -153,8 +171,10 @@ campaignButton.onclick = () => {
   ] : [{label:'Kingdom map',run:startChapter},{label:'Hall of the Fallen',run:()=>hall()}]})
 }
 start?.addEventListener('click', async () => {
+  if(start?.hasAttribute("disabled")) return
+  start?.setAttribute("disabled","")
   fieldAudio.start(battleMusic, musicEnabled)
-  await startBattleMusic()
+  void startBattleMusic()
 
   title?.remove()
 

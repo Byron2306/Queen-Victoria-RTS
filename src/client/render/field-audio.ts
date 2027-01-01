@@ -30,7 +30,18 @@ class FieldAudio {
     let ctx:AudioContext;
     try { ctx = this.context = new AudioContext(); } catch { return; }
     void ctx.resume().catch(()=>{});
-    for (const id of [...Object.keys(dialogue), ...effects]) {
+    if(enabled)this.prepareEffects();
+  }
+
+  private prepareEffects(){
+    const ctx=this.context;
+    if(!ctx)return;
+    for(const id of effects)this.prepareClip(id);
+  }
+
+  private prepareClip(id:string){
+    const ctx=this.context;
+    if(ctx && !this.buffers.has(id)){
       this.buffers.set(id, fetch(assetUrl('assets/audio/field/'+id+'.mp3'))
         .then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>null));
     }
@@ -40,7 +51,7 @@ class FieldAudio {
   prepareVoice(voice:number) {
     const ctx=this.context;
     const id='company/'+voice;
-    if (ctx && !this.buffers.has(id)) {
+    if (this.enabled && ctx && !this.buffers.has(id)) {
       this.buffers.set(id,fetch(assetUrl('assets/audio/'+id+'.mp3'))
         .then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>null));
     }
@@ -49,6 +60,7 @@ class FieldAudio {
   toggle() {
     this.enabled = !this.enabled;
     if (this.enabled) {
+      this.prepareEffects();
       void this.context?.resume();
       void this.music?.play().catch(()=>{});
     } else {
@@ -118,6 +130,7 @@ class FieldAudio {
     const ctx = this.context;
     if (!ctx || !this.enabled) return;
     if (troop) this.prepareVoice(troop.soldier.voice);
+    if(typeof line==='string')this.prepareClip(line);
     void this.buffers.get(typeof line==='string'?line:'company/'+line.soldier.voice)?.then(buffer=>{
       if (!buffer || token!==this.serial || !this.enabled || ctx.state!=='running') return;
       window.clearTimeout(this.timer);
@@ -130,7 +143,7 @@ class FieldAudio {
       const start = ctx.currentTime-offset/rate;
       const samples = buffer.getChannelData(0);
       const animate = ()=>{
-        if (token!==this.serial || !this.speech) return;
+        if (token!==this.serial || !this.speech || document.documentElement?.classList.contains('royal-still')) return;
         const offset = Math.floor((ctx.currentTime-start)*rate*buffer.sampleRate);
         let peak = 0;
         for (let i=offset;i<Math.min(samples.length,offset+900);i+=5)

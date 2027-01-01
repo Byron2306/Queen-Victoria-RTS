@@ -1,3 +1,4 @@
+import {preferences} from './standard';
 import {setCampaign,saveFailed,type Campaign} from '../session/campaign';
 import {advance,encounter} from '../session/roads';
 import {kingdoms} from '../session/overworld';
@@ -40,7 +41,7 @@ export function journey(first:Campaign,enter:(run:Campaign)=>void) {
   const book=add(layout,'section','','realm-book');
   book.setAttribute('aria-live','polite');
   let animation=0;
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced=preferences.still;
   const move=(start:number,end:number)=>{
     cancelAnimationFrame(animation);
     const length=line.getTotalLength();

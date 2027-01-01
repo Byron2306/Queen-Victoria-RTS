@@ -316,6 +316,7 @@ export function createBattlefieldSceneClass<
             return;
           }
 
+          if ((this as any).pinching || (typeof document!=='undefined' && document.querySelector('dialog[open]'))) return;
           if (Math.hypot(x - (pointer.downX ?? x), y - (pointer.downY ?? y)) > 6) return;
           this.handleBoardPointer({
             x,
@@ -1304,7 +1305,13 @@ export function createBattlefieldSceneClass<
       this.motion.prune(liveUnitIds);
 
       this.refreshSelection(runtime.frame);
-      this.refreshHudText();
+      const key=[scene.scale?.width,scene.scale?.height,this.selectedUnitId,this.controller.playback.speed,
+        !!this.controller.playback.cue,this.controller.playback.replaying,this.controller.runtime.commands.peekTactical().length].join('/');
+      if(scene.lastHudWorld!==this.controller.displayWorld||scene.lastHudKey!==key) {
+        scene.lastHudWorld=this.controller.displayWorld;
+        scene.lastHudKey=key;
+        this.refreshHudText();
+      }
     }
 
     private refreshSelection(

@@ -103,7 +103,7 @@ export function createResponsiveBattlefieldLayout(
       Math.min(88, viewportHeight * 0.10),
     );
 
-  const bottomHudHeight =
+  const bottomHudHeight = viewportWidth<610 ? (viewportHeight<500?125:162) :
     Math.max(
       landscape ? (viewportHeight < 480 && viewportWidth >= 720 ? 88 : 110) : 120,
       landscape ? Math.min(132, viewportHeight * .15) : viewportHeight * .22,

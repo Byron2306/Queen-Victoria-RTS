@@ -1,3 +1,4 @@
+import {preferences} from './standard';
 import { fortKinds } from '../render/fort-art';
 import { bannerFrame } from '../render/banner-art-layout';
 import { assetUrl } from '../assets/base-url';
@@ -22,7 +23,7 @@ export function parade() {
   const works=add('section','');
   const buttons=add('nav','');
   const controls=add('footer','');
-  let paused=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let paused=preferences.still;
   let frame=0;
   let row:number=clips.travel;
   const names=['Watch','March','Attack','Wound','Fall','Victory','Limp'];
