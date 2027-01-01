@@ -9,6 +9,8 @@ const orders:Record<Manoeuvre,[string,string,string,string]>={
   spring:['Arrows in the dark','Now.','A soldier entered the watched approach. The sentry led a volley from cover.','Break line of sight or close to melee range to bypass forest protection.'],
   diversion:['The false banner','Let her count the flags.','A light unit is drawing attention to one flank while a second force advances on the other.','Keep a reserve in the centre until you know which beacon is at risk.'],
   thrust:['The second standard','The other road was open.','The second wing has orders to press its advance after the diversion.','Contest the beacon or sever the advancing unit’s supply.'],
+  blockade:['The black standard','Raise my flag where she means to raise hers.','A detachment is moving to deny a beacon. A lone enemy can disrupt an owned beacon even without a supply line.','Keep a ranged escort nearby. Clear the entire nine-square zone before dusk.'],
+  pursuit:['The lonely crown','Her escort is two valleys behind her.','A hunter is moving into range of a soldier seen far ahead of friendly support.','Keep an escort within three squares. Use mountains to break line of sight.'],
   raid:['Empty granaries','Hunger marches faster than my army.','The King is attacking a depot, sabotaging a bridge or blocking a supply route.','Reconnect friendly tiles to home, a depot or a Crown beacon. Cut-off units lose 10 HP per round from the third round onward.'],
   sacrifice:['The price of a pawn','He knew the price before he marched.','A pawn is risking lethal fire to contest a Crown beacon or cut off several soldiers.','Check what the pawn denies you. Reopen the route before pursuing a more valuable target.'],
 };
@@ -67,7 +69,7 @@ export function strategist(w:WorldState) {
     for(const u of isolated) add(right,'span',(u.kind==='queen'?'Victoria':identity(u.id).name)+' · '+w.supply.exposureRoundsByUnit[u.id]+' rounds');
   }
   const book=add(right,'details');
-  add(book,'summary','Field manual · 8 manoeuvres');
+  add(book,'summary','Field manual · '+Object.keys(orders).length+' manoeuvres');
   book.toggleAttribute('open',!last);
   for(const key of Object.keys(orders) as Manoeuvre[]) {
     add(book,'button',operationName(key)).onclick=()=>{show(key);panel.scrollTop=0;};

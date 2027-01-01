@@ -117,6 +117,7 @@ export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void,f
           'Story · Gain 1 extra Crown each round. The enemy has three orders and slower commander powers. No beacon defeat.',
           'Standard · Four enemy orders. Commander powers start in round three. Defend against four enemy beacons.',
           'Veteran · The enemy earns 1 extra Crown each round, targets your beacons and unlocks powers in round two. Defend against three enemy beacons.',
+          'Standard and Veteran · Capture needs a supplied square beside the beacon. A lone enemy in its zone stops income and victory credit. Guard the road or build a depot.',
           'Three consecutive dusks at or above the enemy beacon limit mean defeat. Contest a beacon to interrupt control. Difficulty lasts for the campaign.',
         ],
         actions:[...(Object.keys(levels) as Difficulty[]).map(difficulty=>({

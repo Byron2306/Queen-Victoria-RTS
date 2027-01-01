@@ -144,3 +144,52 @@ it('cannot trigger a manoeuvre with a hidden army or spend orders while defendin
   Object.assign(visible.match.sovereigns.obsidian,{threatened:true,threateningUnitIds:['v']});
   expect(inspect(visible).p).toBeUndefined();
 });
+
+import {evaluateNodeControlForRound,clearBrokenBlockades} from '../../src/sim/nodes';
+import {projectedIncome} from '../../src/sim/economy';
+import {treasury} from '../../src/client/hud/field-guide';
+import {placeUnit} from '../../src/sim/world';
+
+it('requires a working road to capture and restores the capture after a bypass',()=>{
+  const w=field(unit('victor','rook',13,15),unit('raider','knight',9,15));
+  const tiles=strategicTiles(w);
+  for(let x=0;x<=12;x++)tiles[`${x},15`]!.factionControl='victoria';
+  const owner=(world:WorldState)=>evaluateNodeControlForRound(world).state.territory.nodes['minor-w']!.owner;
+  expect(owner(w)).toBeNull();
+  expect(owner({...w,difficulty:'story'})).toBe('victoria');
+  for(let x=8;x<=10;x++)tiles[`${x},16`]!.factionControl='victoria';
+  expect(owner(w)).toBe('victoria');
+});
+
+it('denies an unguarded beacon without granting ownership or income to an unsupplied raider',()=>{
+  const w=field(unit('victor','rook',13,15));
+  const tiles=strategicTiles(w);
+  for(let x=0;x<=12;x++)tiles[`${x},15`]!.factionControl='victoria';
+  const captured=evaluateNodeControlForRound(w).state;
+  const empty=field(unit('raider','knight',13,16));
+  const raid=evaluateNodeControlForRound({...empty,territory:captured.territory});
+  expect(raid.events.filter(e=>e.type==='node.contested')).toHaveLength(1);
+  expect(raid.state.territory.nodes['minor-w']).toMatchObject({owner:'victoria',contested:true});
+  expect(projectedIncome(raid.state,'victoria')).toBe(projectedIncome(captured,'victoria')-1);
+  expect(treasury(raid.state,[],[]).lines.join(' ')).toContain('1 blockaded');
+  const cleared=clearBrokenBlockades({...captured,territory:raid.state.territory});
+  expect(cleared.territory.nodes['minor-w']?.contested).toBe(false);
+  expect(projectedIncome(cleared,'victoria')).toBe(projectedIncome(captured,'victoria'));
+});
+
+it('intercepts an observed beacon rush using a real move and respects Story grace',()=>{
+  const base=field(unit('rook','rook',16,15),unit('victor','pawn',13,15));
+  const w={...base,turn:{...base.turn,round:4}};
+  expect(inspect(w).p?.mission.kind).toBe('blockade');
+  const contested=evaluateNodeControlForRound(execute(w));
+  expect(contested.state.territory.nodes['minor-w']?.contested).toBe(true);
+  expect(inspect({...w,difficulty:'story'}).p?.mission.kind).not.toBe('blockade');
+});
+
+it('hunts a lone forward scout but respects an observed escort',()=>{
+  const base=field(unit('hunter','knight',16,17),unit('vscout','pawn',14,18));
+  const w={...base,turn:{...base.turn,round:4}};
+  expect(inspect(w).p?.mission.kind).toBe('pursuit');
+  const escort=placeUnit(w,unit('vguard','rook',15,19));
+  expect(inspect(escort).p?.mission.kind).not.toBe('pursuit');
+});

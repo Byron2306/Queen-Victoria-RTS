@@ -45,7 +45,9 @@ import { supplyRoute } from '../render/supply-route';
 import { incomingHeroDamageBps, outgoingHeroDamageBps } from '../../sim/abilities';
 import { UNIT_COMBAT_PROFILES } from '../../sim/combat';
 import { panStoredBattlefieldCamera } from '../camera/battlefield-camera-store';
-import { supplyStatusForUnit } from '../../sim/supply';
+import { isInsideCaptureZone } from '../../sim/nodes';
+import { tileId } from '../../sim/board-topology';
+import { deriveFactionSupply, supplyStatusForUnit } from '../../sim/supply';
 import { deployReadyUnit, legalDeploymentCells } from '../../sim/deployment';
 import { getFortificationAt, fortificationsFor } from '../../sim/fortifications';
 import { STRATEGIC_COMMAND_BUTTONS } from '../input/strategic-controls';
@@ -1550,10 +1552,24 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           const mission = chapters[campaign.chapter]!;
           const nodes = Object.values(this.controller.world.territory.nodes) as WorldState['territory']['nodes'][string][];
           const held = nodes.filter(n=>n.owner==='victoria' && !n.contested);
+          const alerts:string[]=[];
+          if(world.difficulty!=='story') {
+            const supply=new Set(deriveFactionSupply(world,'victoria').suppliedTileIds);
+            for(const n of nodes) {
+              const location='Column '+(n.center.x+1)+', row '+(n.center.y+1);
+              if(n.contested && n.owner==='victoria') alerts.push(location+' · Blockaded. Clear the nine squares to recover income and victory credit.');
+              else if(n.owner!=='victoria' && Object.values(world.units).some(u=>
+                u.faction==='victoria' && u.kind!=='king' && isInsideCaptureZone(u.position,n))) {
+                if(n.contested) alerts.push(location+' · Contested. Drive off the defenders.');
+                else if(!topologyForWorld(world).orthogonalNeighbors(n.center.x,n.center.y).some(p=>supply.has(tileId(p))))
+                  alerts.push(location+' · Capture blocked. Connect an edge square to home, a depot or a Crown beacon.');
+              }
+            }
+          }
           const targets = nodes.filter(n=>!held.includes(n)).sort((a,b)=>a.center.x-b.center.x);
           const target = campaign.chapter===3&&!held.some(n=>n.kind==='crown'&&n.center.y>16)?targets.find(n=>n.kind==='crown'&&n.center.y>16):
             campaign.chapter===3||campaign.chapter===4?targets.find(n=>n.kind==='minor'):(campaign.chapter===1 && !held.some(n=>n.kind==='crown') ? targets.find(n=>n.kind==='crown') : targets[0]);
-          showGuide({title:mission.title,leadAction:true,leadCount:world.council?.war?4:3,lines:[mission.goal,
+          showGuide({title:mission.title,leadAction:true,leadCount:world.council?.war?4:3,lines:[mission.goal,...alerts,
             ...(world.ai.obsidian.operations?.history[0]?['Last manoeuvre · '+operationName(world.ai.obsidian.operations.history[0].kind)]:[]),
             ...(world.ai.obsidian.grudge?.writ?['Black warrant · '+identity(world.ai.obsidian.grudge.writ.target).name+' · through round '+world.ai.obsidian.grudge.writ.until]:[]),
             ...(world.ai.obsidian.study?.active?['Shadow counter · '+counters[world.ai.obsidian.study.active].name]:[]),...warReport(world),...questText(world),held.length+' held · '+held.filter(n=>n.kind==='crown').length+' Crown beacons',
@@ -1598,7 +1614,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           'Army opens your service records. Tap a name for memories and voice lines. The Roll of honour lists the fallen. Veterans leave keepsakes with a nearby survivor.',
           'Tap either portrait for dialogue history. Tap a unit, then a highlighted square. Queue up to four orders and commit. Drag to pan. Army finds your pieces.',
           'End a round on neutral land sharing an edge with crimson territory to claim it. Or use Build & deploy → Annex. Crossing a tile does not claim it.',
-          'Hold the 3×3 area around a beacon uncontested with a non-king. Own a square touching its centre by an edge. Minor nodes pay 1 Crown per round, Crown nodes pay 2.',
+          ...(world.council && world.difficulty!=='story' ? [
+            'Capture at dusk with a non-king in the 3×3 zone. Connect a square touching the centre by an edge to home, a depot or a held Crown beacon.',
+            'One enemy in that zone blocks income and victory credit. Protect the road with a rook or build a second route.',
+          ] : ['Hold the 3×3 area around a beacon uncontested with a non-king. Own a square touching its centre by an edge. Minor nodes pay 1 Crown per round, Crown nodes pay 2.']),
           'Select a piece to see its gold supply line to home or a held Crown beacon. Disconnected pieces lose 10 HP each round starting on the third. Extend your line or retreat.',
           'Bastions and redoubts block movement. Tap an enemy fort with a unit in range to attack. A banner flips light and dark after two uncontested rounds.',
           'Barracks let you deploy on adjacent supplied land. Depots supply their entire connected territory. Troops beside a battery can strike visible forts within six squares for two damage.',

@@ -962,6 +962,17 @@ export function planShadowTurn(
       if(guard) usedActors.add(guard.id);
     }
   }
+  if(contest && planning.difficulty!=='story') {
+    // Hold a roadblock until driven off or ordered to withdraw. Attacks
+    // above are still available without abandoning the occupied square.
+    for(const u of Object.values(planning.units)) {
+      if(u.faction!==faction || u.kind==='king') continue;
+      const {x,y}=u.position;
+      if(ground[`${x},${y}`]?.factionControl==='victoria' &&
+        topology.orthogonalNeighbors(x,y).filter(t=>ground[`${t.x},${t.y}`]?.factionControl==='victoria').length>=2)
+        usedActors.add(u.id);
+    }
+  }
   if(link && orders.some(o=>o.kind==='annex_tile')) {
     for(const u of detached) {
       if(Math.abs(link.t.x-u.position.x)+Math.abs(link.t.y-u.position.y)===1) usedActors.add(u.id);

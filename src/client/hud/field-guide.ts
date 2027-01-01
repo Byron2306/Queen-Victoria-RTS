@@ -3,7 +3,7 @@ import { service } from '../../sim/brotherhood';
 import { fieldAudio } from '../render/field-audio';
 import { HERO_ABILITY_CONFIG, qualifiesForSovereignLine } from '../../sim/abilities';
 import { POWER_ROUNDS, HERO_ABILITY_CROWN_COST } from '../../sim/turn-abilities';
-import { projectedIncome, KILL_REWARD, RECRUIT_UNLOCK_NODE_COUNT, CAPACITY_WEIGHT, PIECE_CAP, capacityUsage,
+import { earnsIncome, projectedIncome, KILL_REWARD, RECRUIT_UNLOCK_NODE_COUNT, CAPACITY_WEIGHT, PIECE_CAP, capacityUsage,
   commandCapacity, ownedNodeCount, pieceCountWithQueue } from '../../sim/economy';
 import { RECRUITMENT_COST } from '../../sim/production';
 import { PROMOTION_COST } from '../../sim/promotion';
@@ -75,7 +75,8 @@ export function supplyText(world:WorldState,id:string) {
 }
 
 export function treasury(world:WorldState, ledger:readonly string[], staged:readonly TacticalOrder[]): GuidePage {
-  const nodes = Object.values(world.territory.nodes).filter(n => n.owner === 'victoria');
+  const owned = Object.values(world.territory.nodes).filter(n => n.owner === 'victoria');
+  const nodes = owned.filter(n=>earnsIncome(world,n.contested));
   const minor = nodes.filter(n=>n.kind==='minor').length;
   const reserved = reservedCrown(world,staged);
   const gold = world.economy.crownPower.victoria;
@@ -86,6 +87,7 @@ export function treasury(world:WorldState, ledger:readonly string[], staged:read
     ...(world.council?.dynasty?.spouse==='Sun Coast'?['Royal fleet · +1 Crown included each round']:[]),
     'Next income if held · +'+projectedIncome(world,'victoria')+' Crown per round',
     minor+' minor × 1   /   '+(nodes.length-minor)+' Crown beacons × 2',
+    ...(owned.length>nodes.length?[(owned.length-nodes.length)+' blockaded · Clear the beacon to restore income. Army space and recruitment unlocks are retained.']:[]),
     'Army '+capacityUsage(world,'victoria')+' / '+commandCapacity(world,'victoria')+' · Minor beacons add 2 spaces, Crown beacons add 1. Reserves count too.',
     'Battle rewards · '+Object.entries(KILL_REWARD).filter(([,n])=>n).map(([kind,n])=>kind+' +'+n).join(', ')+'. Positional kills earn 25% extra, rounded down.',
     'Last resolution · '+(ledger.join(' · ') || 'No change'),

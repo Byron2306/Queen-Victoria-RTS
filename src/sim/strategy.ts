@@ -20,7 +20,7 @@ import type {TacticalOrder} from './orders';
 type Action=Extract<TacticalOrder,{kind:'attack'|'move'|'siege'|'guard'}>;
 type Draft<T>=T extends Action?Omit<T,'orderId'|'issuedRound'|'commandCost'|'faction'>:never;
 type Step=Draft<Action>|{kind:'demolish';unitId:string;cell:Coord};
-export type Manoeuvre='assault'|'retreat'|'ambush'|'spring'|'diversion'|'thrust'|'raid'|'sacrifice';
+export type Manoeuvre='assault'|'retreat'|'ambush'|'spring'|'diversion'|'thrust'|'raid'|'sacrifice'|'blockade'|'pursuit';
 export interface Mission {
   kind:Manoeuvre;round:number;point:Coord;actors:string[];
 }
@@ -161,6 +161,71 @@ export function grandStrategy(board:WorldState,source:WorldState,used:ReadonlySe
         if(a.kind==='pawn' && a.id!==captain(w).id && (victims>=2||crown))
           offer('sacrifice',p,119+victims*4,move(a.id,p));
       } else if(victims) offer('raid',p,96+victims*9-risk/4,move(a.id,p));
+    }
+  }
+
+  if(w.difficulty!=='story' && round>=(w.difficulty==='veteran'?2:4)) {
+    // The map and chapter objectives are public. Enemy positions and road
+    // control below come only from the Shadow projection.
+    const chapter=w.council!.chapter;
+    const line=(p:Coord)=>tiles[tileId(p)]?.factionControl==='victoria';
+    const adjacent=(p:Coord)=>topologyForWorld(w).orthogonalNeighbors(p.x,p.y);
+    // In fog the home edge is usually unknown. Look for articulation
+    // points in the remembered road network instead of assuming a root.
+    // A known bypass, even one several cells away, rules out this raid.
+    const corridors=new Set<TileId>();
+    for(const p of Object.values(tiles)) {
+      if(p.x<8 || !line(p)) continue;
+      const links=adjacent(p).filter(line);
+      if(links.length<2) continue;
+      const seen=new Set([p.id,tileId(links[0]!)]);
+      const queue=[links[0]!];
+      for(const cell of queue) {
+        for(const q of adjacent(cell)) {
+          if(!line(q)||seen.has(tileId(q))) continue;
+          seen.add(tileId(q));
+          queue.push(q);
+        }
+        if(links.every(l=>seen.has(tileId(l)))) break;
+      }
+      if(links.some(l=>!seen.has(tileId(l)))) corridors.add(p.id);
+    }
+    const lone=foes.filter(v=>v.kind!=='king' && v.position.x>=9 &&
+      !foes.some(u=>u!==v && dist(u.position,v.position)<=3));
+    const guards=sorted.filter(u=>u.faction==='obsidian'&&u.kind!=='king');
+    for(const a of army) {
+      if(a===sentry || hp(a)<25) continue;
+      const here=a.position;
+      const firing=foes.some(v=>canUnitAttackTarget(w,a.id,v.id));
+      const safe=moves(a).filter(p=>danger(p)<hp(a));
+      for(const n of nodes) {
+        const contact=foes.some(v=>v.kind!=='king'&&isInsideCaptureZone(v.position,n));
+        const threatened=contact||n.owner==='victoria'||adjacent(n.center).some(line);
+        // Patrol the western pass to the abbey or the road south to the Crown.
+        const goal=chapter!==0 && n.id===(chapter===4?'minor-w':'minor-sw');
+        if(!threatened && !goal) continue;
+        if(guards.some(g=>isInsideCaptureZone(g.position,n))) continue;
+        for(const p of safe) {
+          const d=dist(p,n.center);
+          if(d<=1) {
+            offer('blockade',n.center,(threatened?133:90)+(n.kind==='crown'?6:0)-danger(p)/3,move(a.id,p));
+          } else if(!firing && d<dist(here,n.center) && hp(a)>=45 && a.kind!=='pawn') {
+            const travel=Math.abs(p.x-n.center.x)+Math.abs(p.y-n.center.y);
+            offer('blockade',n.center,(threatened?92:74)-travel-danger(p)/2,move(a.id,p));
+          }
+        }
+      }
+      if(!firing) {
+        for(const p of safe) {
+          if(corridors.has(tileId(p)) && !corridors.has(tileId(here)))
+            offer('raid',p,111-danger(p)/2,move(a.id,p));
+          for(const v of lone) {
+            const d=dist(v.position,p);
+            if(d>effectiveAttackRange(w,a.id)||!clearShot(w,p,v.position)) continue;
+            offer('pursuit',v.position,108-danger(p)/2+d,move(a.id,p));
+          }
+        }
+      }
     }
   }
 

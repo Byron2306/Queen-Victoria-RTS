@@ -5,7 +5,7 @@ import { refreshAllIntelligence } from './intelligence';
 import { interpretSovereignDefeats, evaluateSovereignThreats } from './sovereign';
 import { applyCrownIncome } from './economy';
 import { interpretHeroCombat, advanceHeroRespawn, attemptHeroRespawns } from './hero';
-import { evaluateNodeControlForRound } from './nodes';
+import { clearBrokenBlockades, evaluateNodeControlForRound } from './nodes';
 import { resolvePromotions } from './promotion';
 import { deployReinforcements } from './production';
 import { advanceHeroRoundState } from './turn-abilities';
@@ -113,7 +113,7 @@ function resolveGeographyStage(world: WorldState): WorldState {
     }
   }
   working = interpretSovereignDefeats(working, {...supplied,heroes:working.heroes}, losses).state;
-  return applyCrownIncome(working).state;
+  return applyCrownIncome(losses.length?clearBrokenBlockades(working):working).state;
 }
 
 function resolveManipulationStage(world: WorldState): WorldState {

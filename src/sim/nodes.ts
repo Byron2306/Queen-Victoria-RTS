@@ -1,6 +1,8 @@
 import type { BattlefieldTopologyId } from './battlefield-topology-authority';
 import type { CaptureNodeState, TerritoryState } from './types';
-import { hasAdjacentFactionTile } from './territory';
+import {deriveFactionSupply} from './supply';
+import {tileId} from './board-topology';
+import { topologyForWorld, hasAdjacentFactionTile } from './territory';
 
 export const DEFAULT_CAPTURE_NODES = {
   crown: { id: 'crown', kind: 'crown', center: { x: 11, y: 1 } },
@@ -72,15 +74,28 @@ function hasStrategicTileState(world: WorldState): boolean {
   return Object.prototype.hasOwnProperty.call(world.territory, 'tiles');
 }
 
+// Resolve both sides against the same supply graph for all 30 capture
+// ticks. A Crown won this dusk cannot supply its own capture.
+function captureLines(world:WorldState) {
+  if (!world.council || world.difficulty==='story' || !hasStrategicTileState(world)) return null;
+  const lines = (side:Faction)=>new Set(deriveFactionSupply(world,side).suppliedTileIds);
+  return {victoria:lines('victoria'),obsidian:lines('obsidian')};
+}
+
 function suppliedFactions(
   world: WorldState,
   node: CaptureNodeState,
   factions: readonly Faction[],
+  lines: ReturnType<typeof captureLines>,
 ): readonly Faction[] {
   // Pure node-clock fixtures can remain isolated. In actual round resolution
   // settlement has materialized tile state, and supply is then mandatory.
   if (!hasStrategicTileState(world)) return factions;
 
+  if (lines) {
+    const adjacent=topologyForWorld(world).orthogonalNeighbors(node.center.x,node.center.y);
+    return factions.filter(side=>adjacent.some(p=>lines[side].has(tileId(p))));
+  }
   return factions.filter((faction) =>
     hasAdjacentFactionTile(world, node.center, faction),
   );
@@ -92,23 +107,46 @@ function decayProgress(node: CaptureNodeState): CaptureNodeState {
   return { ...node, captureProgressTicks: next, capturingFaction: next === 0 ? null : node.capturingFaction };
 }
 
-export function evaluateNodeControl(world: WorldState): { state: WorldState; events: readonly SimEvent[] } {
+function disputed(node:CaptureNodeState,present:readonly Faction[],blockade:boolean) {
+  return present.length>1 || (blockade && node.owner!==null && present.some(side=>side!==node.owner));
+}
+
+// Attrition follows settlement. Release empty blockades before paying income
+// without awarding a second capture clock to the survivors.
+export function clearBrokenBlockades(world:WorldState):WorldState {
+  if (!world.council || world.difficulty==='story') return world;
+  const nodes={...world.territory.nodes};
+  let changed=false;
+  for(const node of Object.values(nodes)) {
+    if(node.contested && !disputed(node,presentFactions(world,node),true)) {
+      nodes[node.id]={...node,contested:false};
+      changed=true;
+    }
+  }
+  return changed?{...world,territory:{...world.territory,nodes}}:world;
+}
+
+export function evaluateNodeControl(world: WorldState) {
+  return tickNodes(world,captureLines(world));
+}
+
+function tickNodes(world:WorldState,lines:ReturnType<typeof captureLines>): { state: WorldState; events: readonly SimEvent[] } {
   const nodes: Record<string, CaptureNodeState> = { ...world.territory.nodes };
   const events: SimEvent[] = [];
 
   for (const nodeId of Object.keys(nodes).sort()) {
     const original = nodes[nodeId]!;
     const present = presentFactions(world, original);
-    const nowContested = present.length > 1;
+    const nowContested = disputed(original,present,!!lines);
     let node: CaptureNodeState = { ...original, contested: nowContested };
-    if (nowContested) {
-      if (!original.contested) events.push({ type: 'node.contested', tick: world.tick, nodeId });
+    if (nowContested && !original.contested) events.push({type:'node.contested',tick:world.tick,nodeId});
+    if (present.length>1) {
       nodes[nodeId] = node;
       continue;
     }
-    if (original.contested) events.push({ type: 'node.uncontested', tick: world.tick, nodeId });
+    if (!nowContested && original.contested) events.push({ type: 'node.uncontested', tick: world.tick, nodeId });
 
-    const factions = suppliedFactions(world, original, present);
+    const factions = suppliedFactions(world, original, present, lines);
     const faction = factions[0];
     if (!faction) {
       node = decayProgress(node);
@@ -134,7 +172,7 @@ export function evaluateNodeControl(world: WorldState): { state: WorldState; eve
 
     if (node.owner && node.owner !== faction) {
       events.push({ type: 'node.neutralized', tick: world.tick, nodeId, previousOwner: node.owner, byFaction: faction });
-      nodes[nodeId] = { ...node, owner: null, capturingFaction: faction, captureProgressTicks: 0 };
+      nodes[nodeId] = { ...node, owner: null, contested:false, capturingFaction: faction, captureProgressTicks: 0 };
       continue;
     }
 
@@ -158,8 +196,9 @@ export function evaluateNodeControlForRound(world: WorldState): { state: WorldSt
   let state = world;
   const events: SimEvent[] = [];
 
+  const lines=captureLines(world);
   for (let step = 0; step < NODE_CAPTURE_TICKS; step += 1) {
-    const result = evaluateNodeControl(state);
+    const result = tickNodes(state,lines);
     state = result.state;
     events.push(...result.events);
   }
