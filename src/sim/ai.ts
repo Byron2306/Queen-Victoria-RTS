@@ -905,7 +905,7 @@ export function planShadowTurn(
   if(link) push({kind:'annex_tile',faction,cell:{x:link.t.x,y:link.t.y}});
   // Each commander needs an orthogonal supply tile beside the beacon.
   // Leave room for the architect's building programme on alternate rounds.
-  const contest=planning.council && (planning.difficulty==='veteran'||planning.turn.round>1);
+  const contest=planning.council && (planning.turn.round>1||(planning.difficulty==='veteran'&&doctrine!=='architect'));
   const expand=contest && (doctrine!=='architect'||planning.turn.round%2===0);
   if (!link && !expand && doctrine==='architect') {
     const forts = Object.values(fortificationsFor(informed)).filter(f=>f.faction===faction);

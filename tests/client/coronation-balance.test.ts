@@ -1,3 +1,5 @@
+import {BattlefieldSceneController} from '../../src/client/phaser/battlefield-scene';
+import {FixedTickRuntime} from '../../src/client/runtime/fixed-tick-runtime';
 import {it,expect} from 'vitest';
 import {beginChapter,wonChapter,type Campaign} from '../../src/client/session/campaign';
 import {advance,depart} from '../../src/client/session/roads';
@@ -73,3 +75,17 @@ it('counts distinct, consecutive dusks and rewards breaking enemy control',()=>{
   const story={...w,difficulty:'story' as const};
   expect(warDusk(warDusk(warDusk(story,1),2),3).match.status).toBe('active');
 });
+
+it('breaks the Veteran Iron Crossing stalemate against an idle army',()=>{
+  const base=beginChapter(1);
+  let run=depart({...base,world:{...base.world,difficulty:'veteran'}});
+  while(run.road) run=advance(run,run.road.step,0)!;
+  let w=run.world;
+  for(let round=1;round<=30&&w.match.status==='active';round++) {
+    const battle=new BattlefieldSceneController(new FixedTickRuntime(w));
+    battle.endTurn();
+    w=warDusk(battle.world,round);
+  }
+  expect(w.match.victor).toBe('obsidian');
+  expect(w.council?.war?.streak).toBe(3);
+},30000);
