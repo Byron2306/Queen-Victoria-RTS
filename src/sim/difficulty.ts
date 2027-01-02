@@ -1,9 +1,9 @@
 import type {WorldState} from './types';
 
 export const levels = {
-  story: {name:'Story', orders:3, first:4, delay:1, threshold:0, bonus:'victoria'},
-  standard: {name:'Standard', orders:4, first:3, delay:0, threshold:4, bonus:null},
-  veteran: {name:'Veteran', orders:4, first:2, delay:0, threshold:3, bonus:'obsidian'},
+  story: {name:'Story', siegeCrew:4, orders:3, first:4, delay:1, threshold:0, bonus:'victoria'},
+  standard: {name:'Standard', siegeCrew:5, orders:4, first:3, delay:0, threshold:4, bonus:null},
+  veteran: {name:'Veteran', siegeCrew:5, orders:4, first:2, delay:0, threshold:3, bonus:'obsidian'},
 } as const;
 export type Difficulty = keyof typeof levels;
 export function rules(w:WorldState) {

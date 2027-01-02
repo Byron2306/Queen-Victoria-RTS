@@ -6,6 +6,7 @@
   "scripts": {
     "test": "vitest run",
     "play:campaign": "vite-node tools/campaign.ts",
+    "play:gambit": "node tools/gambit.mjs",
     "typecheck": "tsc --noEmit",
     "dev": "vite",
     "build": "vite build",

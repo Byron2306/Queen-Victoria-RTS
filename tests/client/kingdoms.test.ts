@@ -28,13 +28,13 @@ it('quotes the actual bishop price at a single beacon and protects the reserve',
     turn: { ...w.turn, round: 6 },
     economy: { crownPower: { victoria: 118, obsidian: 10 } },
   };
-  expect(projectedIncome(rich, 'victoria')).toBe(-18);
+  expect(projectedIncome(rich, 'victoria')).toBe(-44);
   expect(
     projectedIncome(
       seal(rich, { edict: 'nominate', claim: 'Brother' })!,
       'victoria',
     ),
-  ).toBe(-17);
+  ).toBe(-43);
   expect(projectedIncome({ ...rich, difficulty: 'story' }, 'victoria')).toBe(2);
   expect(recruitCard(rich, 'bishop', []).reason).toBe('');
   expect(recruitCard(rich, 'rook', []).reason).toContain('2 nodes');

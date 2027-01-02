@@ -1,4 +1,5 @@
-import type { WorldState } from '../../sim/types';
+import { rules } from '../../sim/difficulty';
+import type { Coord, RecruitableUnitKind, WorldState } from '../../sim/types';
 import { targetIsObserved } from '../../sim/knowledge-legality';
 import { deriveFactionSupply, supplyStatusForUnit } from '../../sim/supply';
 import { claimFactionTile, topologyForWorld } from '../../sim/territory';
@@ -52,4 +53,37 @@ export function lifeline(w: WorldState) {
     );
     if (unit) return { unit, cell };
   }
+}
+
+// Only suggest an uncontested enemy beacon. Victoria need not capture
+// it to interrupt a streak, but a king cannot contest a beacon.
+export function counterMarch(w: WorldState) {
+  const streak = w.council?.war?.streak ?? 0;
+  const limit = rules(w).threshold;
+  if (!streak || !limit || w.match.status !== 'active') return;
+  const held = Object.values(w.territory.nodes).filter(
+    n => n.owner === 'obsidian' && !n.contested,
+  );
+  const needed = held.length - limit + 1;
+  if (needed < 1) return;
+  const troops = Object.values(w.units).filter(
+    u => u.faction === 'victoria' && u.kind !== 'king' && w.combat[u.id]?.health,
+  );
+  const distance = (p: Coord, q: Coord) => Math.max(Math.abs(p.x-q.x), Math.abs(p.y-q.y));
+  const nearest = (p: Coord) => Math.min(...troops.map(u => distance(u.position,p)));
+  const node = held.sort((a,b) => nearest(a.center)-nearest(b.center))[0]!;
+  return { node, needed, streak };
+}
+
+export function musterAdvice(w: WorldState) {
+  const counts = (kind: string) => Object.values(w.units).filter(
+    u => u.faction === 'victoria' && u.kind === kind,
+  ).length;
+  const priorities: RecruitableUnitKind[] = [];
+  if (counts('pawn')<2) priorities.push('pawn');
+  if (!counts('knight')) priorities.push('knight');
+  if (!counts('bishop')) priorities.push('bishop');
+  if (w.council?.chapter===2) priorities.push('rook');
+  if (w.council?.chapter===4) priorities.push('pawn');
+  return [...new Set<RecruitableUnitKind>([...priorities,'knight','bishop','pawn','rook'])];
 }

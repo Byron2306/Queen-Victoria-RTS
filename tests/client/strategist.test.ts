@@ -106,6 +106,9 @@ it('commits siege orders against a visible supply depot',()=>{
 });
 it('persists a diversion and commits the second wing after reload',()=>{
   let w=beginChapter(3).world;
+  // Replay the original coast save whose distant quays provoke a diversion.
+  Object.assign(w.territory.nodes.crown!.center,{x:15,y:1});
+  Object.assign(w.territory.nodes["crown-south"]!.center,{x:16,y:30});
   const turn=(world:WorldState)=>{
     const c=new BattlefieldSceneController(new FixedTickRuntime(world));
     c.endTurn();

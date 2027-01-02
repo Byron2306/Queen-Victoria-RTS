@@ -87,6 +87,8 @@ export function landscape(chapter:number):Landscape {
     paint(['MMMM','M..M','..MM','MMM.'],12,13);
   }
   if(chapter===2){
+    // Leave a second sally port through the inner curtain.
+    paint(['RRR'],5,12);
     paint(['MM.H','M..H','..H.','..H.','....','..H.','..M.','M..H','MM.H'],2,11);
     paint(['M.MHH..H','M......H','MMM....H'],12,6);
   }

@@ -1,5 +1,5 @@
 import {colours,collapse,danger,impactLabel,insignia,runningLights,strikePreview} from '../render/art-of-war';
-import {lifeline,visibleThreat} from '../hud/adviser';
+import {counterMarch,musterAdvice,lifeline,visibleThreat} from '../hud/adviser';
 import {recruitCost} from '../../sim/production';
 import {score as music} from '../render/score';
 import {campaignTip} from '../hud/briefing';
@@ -583,6 +583,18 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const advise=()=>{
         if(!w.council?.war)return;
         const staged=runtime.commands.peekTactical();
+        const danger=counterMarch(w);
+        if(danger){
+          const {node,needed,streak}=danger;
+          return {label:'Marshal · Enemy control '+streak+'/3 · Locate '+node.kind+' beacon',run:()=>{
+            this.objective=node.center;
+            this.centre(node.center);
+            showGuide({title:streak===2?'Break their hold this round':'Break enemy control',lines:[
+              'Contest '+needed+' enemy beacon'+(needed===1?'':'s')+' by dusk to reset the count, provided the enemy gains no others.',
+              'Nearest enemy beacon · '+coord(node.center)+'. End the round in its 3×3 zone with any unit except the king. Capture also needs supply.',
+            ],actions:[{label:'View on board',run:()=>{}}]} );
+          }};
+        }
         const rescue=!queued && w.turn.royalCommandsRemaining.victoria && lifeline(w);
         if(rescue){
           const {cell,unit}=rescue;
@@ -612,7 +624,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         if(!queued && d && !d.heir && !d.settled && !d.rebels && w.turn.round>=4 && w.difficulty!=='story')
           return {label:'Chancellor · Name an heir to avoid the levy from round six',run:()=>this.summonCourt(true)};
         if(!ready && !w.production.queues.victoria.length){
-          const kind=(['rook','bishop','knight','pawn'] as const).find(k=>!recruitCard(w,k,staged).reason);
+          const kind=musterAdvice(w).find(k=>!recruitCard(w,k,staged).reason);
           if(kind)return {label:'Victoria · '+w.economy.crownPower.victoria+' Crown. Recruit a '+kind+' for '+recruitCost(w,'victoria',kind)+'?',run:()=>{
             this.selectUnit(null);this.previewRecruit(kind);
           }};

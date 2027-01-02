@@ -21,7 +21,7 @@ import { legalStrategicTargets } from '../src/client/input/strategic-targeting';
 import { readCampaign, setCampaign } from '../src/client/session/campaign';
 import { createRoyalBattlefieldSceneClass } from '../src/client/phaser/royal-battlefield-scene';
 import { refreshAllIntelligence } from '../src/sim/intelligence';
-import type { Coord } from '../src/sim/types';
+import type { Coord, RecruitableUnitKind } from '../src/sim/types';
 const data = new Map<string, string>();
 Object.assign(globalThis, {
   localStorage: {
@@ -36,7 +36,7 @@ const Scene = createRoyalBattlefieldSceneClass(
   },
 );
 const key = (p: Coord) => p.x + ',' + p.y;
-// Standard playthrough. Each string is a round, with zero-based board
+// Scripted campaign. Each string is a round, with zero-based board
 // coordinates. Bare squares annex, D places a depot, Q and R move the
 // queen and rook, and ! targets an observed enemy. The siege targets
 // four forts for the alternative Crown objective in Obsidian.
@@ -72,7 +72,7 @@ const rounds = [
     '12,20 R6,20',
     '12,21 Q15,24 R9,20',
     '13,21 Q13,26 D12,20 R!13,20',
-    '13,22 Q16,29 R!9,18',
+    '13,22 Q15,28 R!9,18',
     '13,23 R!9,18',
     '13,24 R!9,18',
     '13,25 R!9,18',
@@ -129,11 +129,17 @@ const rounds = [
 ];
 // ARMY=original keeps the Queen/rook control. ROUTE uses campaign IDs.
 const army = process.env.ARMY ?? 'bishop';
-if (!['knight', 'bishop', 'original'].includes(army))
-  throw Error('Unknown army');
+const rosters: Record<string, readonly RecruitableUnitKind[]> = {
+  original: [], pawn: ['pawn'], bishop: ['bishop'], knight: ['knight'],
+  rook: ['rook'], mixed: ['pawn','bishop','knight'],
+};
+if (!Object.hasOwn(rosters,army)) throw Error('Unknown army');
+const roster = rosters[army]!;
+const wing = process.env.WING !== '0';
 const combined = army !== 'original';
 const stats = {
   escorts: 0,
+  wingStrikes: 0,
   recruited: 0,
   deployed: 0,
   powers: 0,
@@ -147,22 +153,28 @@ const stats = {
   shots: 0,
 };
 const base = beginChapter();
-const world = { ...base.world, difficulty: 'standard' as const };
+const difficulty = process.env.DIFFICULTY ?? 'standard';
+if (difficulty !== 'standard' && difficulty !== 'story' && difficulty !== 'veteran')
+  throw Error('Unknown difficulty');
+const world: Campaign['world'] = { ...base.world, difficulty };
 let run: Campaign = { ...base, world, start: world };
 const itinerary = process.env.ROUTE?.split(',').map(Number) ?? routeIds;
+if(itinerary[0]!==0 || itinerary.at(-1)!==2 || new Set(itinerary).size!==itinerary.length)
+  throw Error('Route must start at home and end at Obsidian without repeats');
 for (const id of itinerary) {
   const i = routeIds.indexOf(id);
+  if (i < 0 || (id && !options(run,id).length)) throw Error('Invalid campaign route');
   if (id) run = march(run, id, options(run, id)[0]!)!;
   run = depart(run);
   while (run.road) run = advance(run, run.road.step, 0)!;
   for (const turn of [...rounds[i]!, ...Array(17).fill('R!9,18')]) {
     if (wonChapter(id, run.world)) break;
-    if (run.world.difficulty !== 'standard')
+    if (run.world.difficulty !== difficulty)
       throw Error('unexpected campaign state');
     if (!setCampaign(run)) throw Error('save');
     let w = run.world;
     if (w.match.status !== 'active' || w.turn.round > 35)
-      throw Error(JSON.stringify(w.match));
+      throw Error(chapters[id]!.title+' round '+(w.turn.round-1)+' '+w.match.status+' · enemy control '+(w.council?.war?.streak??0)+'/3');
     const scene = new Scene() as any;
     scene.company = run.company;
     for (const name of [
@@ -199,8 +211,9 @@ for (const id of itinerary) {
         w = deployReadyUnit(w, 'victoria', ready.id, site).state;
         stats.deployed++;
       }
-      const kind = army === 'knight' ? 'knight' : 'bishop';
-      if (stats.recruited < 1 && !recruitCard(w, kind, []).reason) {
+      // Keep slots open on the march, then muster the mixed reserves at the siege.
+      const kind = roster[stats.recruited];
+      if (kind && (stats.recruited===0 || id===2) && !recruitCard(w, kind, []).reason) {
         const result = queueRecruitment(w, {
           type: 'recruit',
           sequence: w.tick,
@@ -289,15 +302,39 @@ for (const id of itinerary) {
       else orders.annexTile(w, 'victoria', p);
     }
     if (
-      ((id === 2 && w.turn.round >= 21) || (id === 4 && w.turn.round >= 8)) &&
+      (id === 2 && w.turn.round >= (wing ? 11 : 21) || (id === 4 && w.turn.round >= 8)) &&
       process.env.PASSIVE !== '1'
     ) {
       const available = () =>
         orders.peekTactical().length < w.turn.royalCommandsRemaining.victoria;
-      const friend = Object.values(w.units).find((u) =>
-        u.id.includes('victoria-recruit'),
-      );
-      if (friend && available() && friend.position.x < 9) {
+      const recruits = Object.values(w.units).filter(u => u.id.includes('victoria-recruit'));
+      const friend = recruits.find(u => u.kind==='bishop') ?? recruits[0];
+      // In the siege, spend spare commands protecting the central beacon.
+      // Keep the queen's road and planned gun positions clear.
+      const activeWing=wing && id===2 && w.turn.round>=11;
+      const guard=activeWing && friend;
+      if(guard && available()){
+        if(process.env.TRACE)console.log("Wing",guard.kind,w.turn.round,guard.position);
+        const target=Object.values(w.units).filter(u=>u.faction==='obsidian' &&
+          targetIsObserved(w,'victoria',u.id) && canUnitAttackTarget(w,guard.id,u.id) &&
+          !orders.peekTactical().some((o:any)=>o.targetUnitId===u.id))
+          .sort((a,b)=>w.combat[a.id]!.health-w.combat[b.id]!.health)[0];
+        if(target){
+          orders.attack(w,guard.id,target.id);
+          stats.wingStrikes++;stats.attacks++;skipped--;
+        }else{
+          const goal=w.territory.nodes['minor-w']!.center;
+          const reserved=new Set(rounds[i]!.slice(w.turn.round-1).flatMap(r=>r.split(" ").filter(c=>/^[QRD][0-9]/.test(c)).map(c=>c.slice(1))));
+          const dist=(p:Coord)=>Math.abs(p.x-goal.x)*2+Math.abs(p.y-goal.y);
+          const dest=legalDestinationsForUnit(w,guard.id)
+            .filter(p=>p.y>=10 && p.y<=17 && !reserved.has(key(p)) && !(w.turn.round<=13 && p.y===15 && p.x<=11))
+            .sort((a,b)=>dist(a)-dist(b))[0];
+          if(dest && dist(dest)<dist(guard.position)){
+            orders.move(w,guard.id,dest);stats.escorts++;skipped--;
+          }
+        }
+      }
+      if ((id!==2 || !wing) && friend && available() && friend.position.x < 9) {
         const goal = { x: 10, y: 16 };
         const dist = (p: Coord) =>
           Math.abs(goal.x - p.x) + Math.abs(goal.y - p.y);
@@ -310,7 +347,8 @@ for (const id of itinerary) {
           stats.escorts++;
         }
       }
-      for (const actor of [friend?.id, 'victoria-rook-a', queen]) {
+      const freeFire=id!==2 || w.turn.round>=21;
+      for (const actor of freeFire ? [guard?undefined:friend?.id, 'victoria-rook-a', queen] : []) {
         if (
           !actor ||
           !available() ||
@@ -419,17 +457,17 @@ if (!setCampaign(crown(run, 'queen')!) || !readCampaign()?.crown)
 console.log(readCampaign()?.crown?.ruler, stats);
 if (
   combined &&
-  (!stats.recruited ||
-    !stats.deployed ||
+  (stats.recruited !== roster.length ||
+    stats.deployed !== roster.length ||
     !stats.escorts ||
     !stats.powers ||
     !stats.rulings)
 )
   throw Error('Missing combined-arms orders');
 if (
-  !stats.blockades ||
+  difficulty!=='story' && (!stats.blockades ||
   !stats.raids ||
   !stats.pursuits ||
-  !stats.contestedDusks
+  !stats.contestedDusks)
 )
   throw Error('Shadow counterplay missing');

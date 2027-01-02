@@ -74,12 +74,19 @@ export function companyDamage(w:WorldState,a:string,b:string,damage:number) {
     const supported=(id:string)=>Object.values(w.units).some(u=>u.id!==id && u.faction==='victoria' &&
       ['pawn','bishop','knight'].includes(u.kind) && w.combat[u.id]?.health &&
       Math.max(Math.abs(u.position.x-w.units[id]!.position.x),Math.abs(u.position.y-w.units[id]!.position.y))<=2);
+    const atBeacon=(unit:typeof actor)=>Object.values(w.territory.nodes).some(n=>distance(n.center,unit.position)<=1);
     if(actor.faction==='victoria'){
+      if(actor.kind==='pawn' && atBeacon(actor))formation+=4;
+      if(actor.kind==='knight' && atBeacon(target))formation+=4;
+      if(actor.kind==='bishop' && target.kind==='knight')formation+=4;
       if(actor.kind==='knight') formation+=5;
       if(actor.kind==='bishop' && ['rook','king','queen'].includes(target.kind)) formation+=7;
       if(['queen','rook'].includes(actor.kind) && !supported(a) && !w.heroes.victoria.activeAbility)
         formation-=Math.floor(damage/5);
-    } else if(target.kind==='pawn' || supported(b)) formation-=3;
+    } else if(target.kind==='pawn' || supported(b)) {
+      formation-=3;
+      if(target.kind==='pawn' && atBeacon(target))formation-=2;
+    }
   }
   return Math.max(1,damage+formation+attack-armour+warModifier(w,a,b));
 }

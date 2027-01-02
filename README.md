@@ -1,6 +1,12 @@
 # Queen Victoria RTS
 
-**R10B · The Theatre of War** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+**R10C · The Queen’s Gambit** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+
+## The Queen’s Gambit
+
+Hold the nine squares around a beacon with pawns. They absorb 5 damage per hit there and deal 4 extra. Knights deal 9 extra damage to defenders inside that zone. Bishops hit riders for 4 extra and rooks or royalty for 7 extra. Move an escorted rook within two squares of a fort to deal 2 siege damage with a clear shot.
+
+When enemy control reaches two consecutive dusks, open **Orders → Marshal → View on board**. The Marshal points to the closest enemy beacon and counts how many you need to contest. Send anyone except the king into the zone before dusk. On Standard, bring enemy holdings below four. On Veteran, bring them below three.
 
 ## The Theatre of War
 
@@ -24,13 +30,13 @@ Red target badges predict damage after queued orders. **Orders → soldier** giv
 
 - Westhaven has open fields and village barracks. Use the roads to advance pawns two squares.
 - The Fjords have two Crown keeps in the passes. The beacons in older saves stay where they were.
-- Sun Coast has tidal harbour approaches and batteries. Check flood timing before relying on a shallow crossing.
+- Sun Coast has tidal harbour approaches and batteries. New battles place the Crown beacons on the inner quays. Existing saves retain their original locations. Check flood timing before relying on a shallow crossing.
 - In Green March the trees screen long sight lines. Hold three minor beacons at dusk to start the evacuation, then keep at least two clear for four more dusks. A setback pauses progress. Story needs only the first dusk.
-- Obsidian has two defensive lines and ruined districts. Breach two forts and hold four beacons, or breach four and hold three including a Crown. Regicide also wins.
+- Obsidian has two defensive lines and ruined districts. Use the road past the battery to bring reserves forward. Breach two forts and hold four beacons, or breach four and hold three including a Crown. Regicide also wins.
 
-Knights cost 14 Crown and bishops 16 after the first beacon. Rooks cost 32 after the second. Pawns, bishops and knights within two squares protect allies and keep Victoria and rooks at full strength. Any active Queen power cancels the unsupported damage penalty. Five supplied soldiers besides royalty increase bombardment from 2 to 3 damage.
+Knights cost 14 Crown and bishops 16 after the first beacon. Rooks cost 32 after the second. Pawns, bishops and knights within two squares protect allies and keep Victoria and rooks at full strength. Any active Queen power cancels the unsupported damage penalty. Five supplied soldiers besides royalty increase bombardment from 2 to 3 damage. Story requires four.
 
-On Standard and Veteran, stores cost 1 Crown per five held above 30, rounded up. From round six an unnamed heir costs another point of income. These charges cannot eat into the first 30 Crown. Each new muster sets a fresh budget based on alliances and passage.
+On Standard and Veteran, stores cost 1 Crown per five held above 30, plus another 1 per three held above 40. Round each charge up. From round six an unnamed heir costs another point of income. These charges cannot eat into the first 30 Crown. Each new muster sets a fresh budget based on alliances and passage.
 
 **Settings → Music** controls the score separately from speech and effects. Set it to zero for voices and effects alone. The eleven-track score responds to diplomacy, approaching enemies, coordinated attacks, casualties and the succession. The map and court temporarily take over the score. Use **Next track** to skip ahead. **Mute all sound** silences everything.
 
@@ -68,6 +74,19 @@ Use Node 22 and run `npm ci`, `npm test -- --maxWorkers=1`, `npm run typecheck` 
 The R7C tests play the opening battle through the turn controller on three difficulty levels. Tests of the twelve routes use controlled beacon ownership to exercise passage, siege and succession rules. Manual campaigns, assistive technology and physical phone performance still need playtesting.
 
 
-### Repeatable Standard campaigns
+### Repeatable campaigns
 
 Run `npm run play:campaign` for the bishop route. Use `ARMY=original npm run play:campaign` for the Queen and rook control, and `ARMY=knight ROUTE=0,4,3,1,2 npm run play:campaign` for Green March first. These scripts issue legal orders through the controller, retarget visible enemies and reload each round. They never assign beacon ownership. They use a shared opening and fixed objectives, so the results do not isolate individual balance changes.
+
+Run `npm run play:gambit` for 14 campaigns with up to four running at once. Choose a single run using `ARMY=original|pawn|knight|bishop|rook|mixed` and `DIFFICULTY=story|standard|veteran` (choose one value per variable). Mixed recruits a pawn, then a bishop and knight at the siege. The original company skips recruitment, powers and court decisions. The runner reports Veteran defeats separately from broken orders.
+
+| Standard, five fronts | Total rounds | Obsidian rounds | Final Crown |
+| --- | ---: | ---: | ---: |
+| Original company | 64 | 21 | 34 |
+| Bishop | 63 | 21 | 46 |
+| Knight | 70 | 28 | 42 |
+| Pawn | 65 | 23 | 42 |
+| Rook | 64 | 22 | 43 |
+| Mixed | 67 | 25 | 42 |
+
+The bishop route took 5, 12, 14, 11 and 21 rounds. The original company needed nine bombardments across the campaign and the bishop route used four. On Veteran, the bishop route won the siege on round 21. Run `DIFFICULTY=veteran WING=0 npm run play:campaign` to see the cost of delaying the reserve and using the old approach. The enemy won on round 25. These are reproducible outcomes from one family of plans. They measure neither human win rates nor the best possible use of each unit.

@@ -72,7 +72,9 @@ export function projectedIncome(world: WorldState, faction: Faction): number {
   if(!world.council?.war || faction!=='victoria' || world.difficulty==='story') return gross;
   const surplus=Math.max(0,world.economy.crownPower.victoria-30);
   const levy=!d?.heir && world.turn.round>=6 ? 1 : 0;
-  return Math.max(-surplus,gross-levy-Math.ceil(surplus/5));
+  const storage=Math.ceil(surplus/5);
+  const overflow=Math.ceil(Math.max(0,surplus-10)/3);
+  return Math.max(-surplus,gross-levy-storage-overflow);
 }
 
 export function applyCrownIncome(world: WorldState): { state: WorldState; events: readonly SimEvent[] } {

@@ -36,9 +36,10 @@ export function openGates(w:WorldState) {return breaches(w)>=(w.council?.war?.re
 // Extra hands can staff the trebuchets without abandoning the field.
 export function volleyDamage(w:WorldState){
   const troops=Object.values(w.units).filter(u=>u.faction==='victoria' && u.kind!=='king' && u.kind!=='queen' && w.combat[u.id]?.health);
-  if(troops.length<5)return 2;
+  const crew=rules(w).siegeCrew;
+  if(troops.length<crew)return 2;
   const supply=deriveFactionSupply(w,'victoria');
-  return troops.filter(u=>supplyStatusForUnit(w,u.id,supply)==='supplied').length>=5?3:2;
+  return troops.filter(u=>supplyStatusForUnit(w,u.id,supply)==='supplied').length>=crew?3:2;
 }
 export function warReport(w:WorldState) {
   const s=w.council?.war;
@@ -46,7 +47,7 @@ export function warReport(w:WorldState) {
   const b=captain(w),hp=w.combat[b.id]?.health??0;
   return [rules(w).name+' · '+b.name+(hp?' · '+hp+' HP · '+(s.furious?'Enraged · +5 damage':'Guarded · −3 incoming damage'):' · Defeated'),
     pressureReport(w),
-    volleyDamage(w)===3?'Full crew · Trebuchets deal 3 damage.':'Supply five non-royal troops to raise bombardment damage from 2 to 3.',
+    volleyDamage(w)===3?'Full crew · Trebuchets deal 3 damage.':'Supply '+rules(w).siegeCrew+' non-royal troops to raise bombardment damage from 2 to 3.',
     ...(w.council?.chapter===2?['Citadel · '+breaches(w)+'/4 breaches for a siege victory with three clear beacons including a Crown.']:[]),
     ...(w.council?.chapter===4 && w.difficulty!=='story'?['Abbey evacuation · '+(s.evacuated??0)+'/5 dusks · Open three minor beacons, then keep two clear. Progress is retained.']:[]),
     s.required?'Siege · '+breaches(w)+' breached · '+s.required+' required alongside your beacon objective. Killing the King bypasses the walls.':'Optional siege · Breach a fort to strip the commander’s armour.',

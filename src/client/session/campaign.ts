@@ -11,7 +11,7 @@ import {campaignCenter} from '../../sim/nodes';
 import { landscape } from '../../sim/terrain';
 import { freshLegacy, nextField, type Legacy } from './legacy';
 import { muster, withCompany, type Company } from './company';
-import { fortifyChapter } from './battlefields';
+import { fortifyChapter, reservedForWorks } from './battlefields';
 import { createPhase6SkirmishWorld } from './skirmish';
 import { refreshAllIntelligence } from '../../sim/intelligence';
 import { createWorld } from '../../sim/world';
@@ -68,7 +68,7 @@ export function beginChapter(chapter=0, prior?:WorldState, priorCompany:Company=
     const troops = [...Object.values(prior.units),...evacuated.map(d=>d.unit)].filter(u=>u.faction==='victoria' && u.kind!=='king' && u.kind!=='queen');
     const positions = opening.filter(u=>u.faction==='victoria' && u.kind!=='king' && u.kind!=='queen').map(u=>u.position);
     for (const x of [5,3,1]) for (let y=12;y<=19;y++) {
-      if(terrain[x+','+y]==='mountain'||(x===5&&y===19&&(chapter===2||chapter===3)))continue;
+      if(terrain[x+','+y]==='mountain'||reservedForWorks(chapter,x,y))continue;
       positions.push({x,y});
     }
     const units: UnitState[] = opening.filter(u=>u.faction==='obsidian' || u.kind==='king' || u.kind==='queen');

@@ -1,6 +1,6 @@
 import {score as music} from '../render/score';
 import {briefings} from './briefing';
-import {levels,type Difficulty} from '../../sim/difficulty';
+import {levels,rules as campaignRules,type Difficulty} from '../../sim/difficulty';
 import {showGuide} from './field-guide';
 import {journey} from './journey';
 import {depart} from '../session/roads';
@@ -106,6 +106,14 @@ export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void,f
     const state=r?standing(run,r):'';
     add(book,'p','“'+(state==='War declared'||state==='At war'?'You have our answer. The next rider who crosses this border will carry a sword.':letters[selected])+'”','map-quote');
     add(book,'b',mission.goal);
+    const plans=[
+      'Opening manoeuvres · A pawn can guard the beacon while Victoria extends supply.',
+      'Mountain passes · Knights can jump the approach and charge defenders in the beacon zone.',
+      'Final siege · Supply '+campaignRules(run.world).siegeCrew+' troops besides royalty to breach a full gate in one volley.',
+      'Harbour crossing · A bishop can fire across the channel at mounted patrols.',
+      'Forest evacuation · Leave pawns in the beacon zones to absorb attacks.',
+    ];
+    if(!wins.some(m=>m.id===selected))add(book,'p',plans[selected]!);
     const done=wins.find(m=>m.id===selected);
     if(done) add(book,'p',done.via==='war'?'Conquered · A hostile levy awaits at the throne.':'Secured · '+(r?'Your army gains 1 Crown at each future muster.':'The road east lies open.'));
     else if(selected===run.chapter) add(book,'p','Current battlefield · '+mission.rival);
@@ -118,7 +126,7 @@ export function atlas(run:Campaign,enter?:(next:Campaign)=>void,back?:()=>void,f
       if(!fresh) return enter(run);
       showGuide({title:'Choose campaign difficulty',required:true,leadAction:true,leadCount:3,
         lines:[
-          'Story · Gain 1 extra Crown each round. The enemy has three orders and slower commander powers. No beacon defeat.',
+          'Story · Gain 1 extra Crown each round. The enemy has three orders and slower commander powers. No beacon defeat. Four supplied troops can fully crew trebuchets.',
           'Standard · Four enemy orders. Commander powers start in round three. Defend against four enemy beacons.',
           'Veteran · The enemy earns 1 extra Crown each round, targets your beacons and unlocks powers in round two. Defend against three enemy beacons.',
           'Standard and Veteran · Capture needs a supplied square beside the beacon. A lone enemy in its zone stops income and victory credit. Guard the road or build a depot.',

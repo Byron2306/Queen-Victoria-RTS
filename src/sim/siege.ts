@@ -9,5 +9,6 @@ export function siegeDamage(world:WorldState, unit:UnitState, target:Fortificati
   const distance = chebyshevDistance(unit.position,target.cell);
   if (distance<=6 && Object.values(fortificationsFor(world)).some(f=>
     f.kind==='battery' && f.faction===unit.faction && chebyshevDistance(unit.position,f.cell)===1)) return 2;
-  return distance<=effectiveAttackRange(world,unit.id) ? 1 : 0;
+  if (distance>effectiveAttackRange(world,unit.id)) return 0;
+  return world.council?.war && unit.faction==='victoria' && unit.kind==='rook' && distance<=2 ? 2 : 1;
 }
