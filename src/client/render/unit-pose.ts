@@ -40,7 +40,7 @@ export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardP
   if (!cue || (cue.actor!==unit.id && cue.target!==unit.id)) {
     // A lowered lance is an order stance. Keep it steady while selected.
     const cycle=clock?Math.floor((clock+offset)/380)%8:0;
-    column=injured?clips.wound+6:clips.watch+(selected?4:kind==='knight'?0:cycle);
+    column=injured?clips.wound+6:clips.watch+(selected?4:cycle);
     if (clock) angle=facing*(heavy ? .45 : injured ? 1.6 : .9)*Math.sin((clock+offset)/520);
     return pose();
   }

@@ -1,3 +1,5 @@
+import {frameCompany} from '../camera/company-view';
+import {practising} from '../hud/first-command';
 import {installGestures} from '../input/gestures';
 import { showGuide } from '../hud/field-guide';
 import { campaign, chapters } from '../session/campaign';
@@ -600,7 +602,15 @@ export function createTriptychBattlefieldSceneClass<
       }
     }
 
+    private framed?: {width:number;height:number};
     layoutBattlefield(): void {
+      const {width,height}=(this as any).scale ?? {};
+      if (!practising && width>=height && height>0 &&
+          (this.framed?.width!==width || this.framed?.height!==height)) {
+        const view={width,height};
+        frameCompany(view,this.framed,this.controller.displayWorld.units['victoria-queen']?.position ?? {x:6,y:16});
+        this.framed=view;
+      }
       this.dragLayoutPending = false;
       super.layoutBattlefield();
       this.drawFloor();
@@ -619,12 +629,6 @@ export function createTriptychBattlefieldSceneClass<
           actions:[{label:'Reload game',run:()=>location.reload()}]});
         (this as any).scene.pause();
         return;
-      }
-      const viewport = (this as any).scale;
-      if (viewport?.height <= 550) {
-        const {board} = createResponsiveBattlefieldLayout(viewport.width, viewport.height);
-        zoomStoredBattlefieldCamera(Math.min(1.55, board.height / (viewport.width * .15)));
-        panStoredBattlefieldCamera({x:0, y:board.height * .12});
       }
       super.create();
 

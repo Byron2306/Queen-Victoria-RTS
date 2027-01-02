@@ -495,9 +495,18 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         }
         event.preventDefault();
       };
+      // Phaser also listens on window. Let menus handle their own gestures
+      // and native scrolling without forwarding touches to underlying powers.
+      const shield=(event:Event)=>{
+        if(event.target instanceof Element && event.target.closest('dialog,.order-launch'))
+          event.stopPropagation();
+      };
+      const inputs=['touchstart','touchmove','touchend','touchcancel','mousedown','mouseup','wheel'];
+      for(const input of inputs) document.addEventListener(input,shield);
       window.addEventListener('keydown',key);
       self.events?.once('shutdown',()=>{
         document.body.classList.remove('theatre');
+        for(const input of inputs) document.removeEventListener(input,shield);
         window.removeEventListener('keydown',key);
         launch.remove();status.remove();
       });
@@ -1558,7 +1567,20 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       for (const [id,sprite] of self.unitSprites) {
         const unit = world.units[id];
         const hp = world.combat[id]?.health;
-        if (!unit || !hp) continue;
+        if (!unit || !hp || sprite.visible===false ||
+            (unit.faction!=='victoria' && !isTileObserved(world,'victoria',unit.position))) continue;
+        if (shadows.lineStyle && sprite.actionSize && !practising && sprite.y>layout.board.y && sprite.y<layout.hud.y) {
+          const own=unit.faction==='victoria';
+          const active=id===self.selectedUnitId && !cue;
+          const span=Math.min(57,sprite.actionSize)*.79;
+          const x=sprite.x,y=sprite.y+(sprite.poseLift??0)-1;
+          const ink=active?0xffed82:own?0x86fff1:0xff9979;
+          const glow=active && animated ? 1+.09*Math.sin(clock/215) : 1;
+          shadows.fillStyle(0x100b18,.6).fillEllipse(x,y,span,span*.29);
+          shadows.lineStyle(3,0x190d1b,.95).strokeEllipse(x,y,span*glow,span*.32*glow);
+          shadows.lineStyle(active?2.6:1.6,ink,.98).strokeEllipse(x,y,span*glow,span*.32*glow);
+          if(!own) shadows.fillStyle(ink,1).fillTriangle(x-4,y+2,x+4,y+2,x,y+8);
+        }
         const max = UNIT_COMBAT_PROFILES[unit.kind].maxHealth;
         if (ability && unit.faction==='victoria' && (outgoingHeroDamageBps(world,id)!==10000 || incomingHeroDamageBps(world,id)!==10000)) {
           const colour = ability==='hold_the_crown' ? 0x86eaff : ability==='imperial_gambit' ? 0xff6e55 : 0xffdf70;
@@ -1689,6 +1711,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if (this.toolSignature === signature) return;
       this.toolSignature = signature;
       const {board} = createResponsiveBattlefieldLayout(width,height);
+      const step=Math.min(42,Math.floor(board.height/4));
+      const rowY=(i:number)=>board.y+step*i+Math.min(4,Math.floor(step*.08));
       const style = {fontSize:preferences.large&&width>=700?'15px':'13px',fontFamily:'Georgia',fontStyle:'bold',color:'#ffecbe',stroke:'#1c0a06',strokeThickness:2,
         padding:{x:14,y:10}};
       const click = (fn: () => void) => {
@@ -1704,7 +1728,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         this.refreshRoyalGuidance();
         this.redrawRoyalMoveMarkers();
       }));
-      this.toolButton.setPosition(6,board.y+5).setVisible(!this.controller.playback.cue)
+      this.toolButton.setPosition(6,rowY(0)).setVisible(!this.controller.playback.cue)
         .setText(this.mode ? 'Cancel · ' + this.mode.replaceAll('_',' ') : this.menuOpen ? 'Close' : 'Build & deploy' + (ready.length ? ' · ' + ready.length + ' ready' : ''));
       const active = !this.controller.playback.cue && !this.menuOpen && !this.mode;
       if (campaign) {
@@ -1713,7 +1737,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         const danger=world.council && !web(world.council).ending;
         const dynasty=world.council?.dynasty;
         this.courtButton.setText(dynasty?.rebels?'Court · Revolt':dynasty&&!dynasty.settled&&world.turn.round>=dynasty.due-1?'Court · Vote':danger?'Court · '+Math.max(1,web(world.council!).due-world.turn.round+1)+' left':world.council?.plot?'Court · Plot':audience(world)?'Court · ✦':'Court')
-          .setPosition(width-(supplyAlert?276:80),board.y+5).setVisible(active && !!world.council && (!supplyAlert || width>=600));
+          .setPosition(width-(supplyAlert?276:80),rowY(0)).setVisible(active && !!world.council && (!supplyAlert || width>=600));
         this.missionButton ??= self.add.text(0,0,'',style).setDepth(190001).setOrigin(.5,0).setInteractive().on('pointerdown',()=>click(()=>{
           if (!campaign) return;
           const world:WorldState=this.controller.world;
@@ -1750,7 +1774,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
               {label:'Replay intro',run:()=>showOpening(campaign!.chapter)},
               {label:'Return to title',run:()=>location.reload()}]});
         }));
-        this.missionButton.setPosition(width-80,board.y+46).setVisible(active)
+        this.missionButton.setPosition(width-80,rowY(1)).setVisible(active)
           .setText((saveFailed?'Unsaved · ':'')+(world.council?.war?.streak?'Danger '+world.council.war.streak+'/3':world.ai.obsidian.grudge?.writ?'War · Warrant':!world.council?.war?'Mission '+route(campaign).length+' · Map':world.council.war.fallen?'Siege · Map':world.council.war.ward?'War · Guarded':'War · R'+world.council.war.next));
       }
       this.terrainButton ??= self.add.text(0,0,'Terrain',style).setDepth(190001).setOrigin(.5,0)
@@ -1760,10 +1784,10 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           applyBattlefieldHudLayout(this);
         })));
       this.terrainButton.setText(world.rivers && highWater(world)?'Terrain · Flood':
-        world.rivers && world.turn.round%6===4?'Flood next turn':'Terrain').setPosition(width-80,board.y+(campaign?87:46)).setVisible(active && !!world.terrain);
+        world.rivers && world.turn.round%6===4?'Flood next turn':'Terrain').setPosition(width-80,rowY(campaign?2:1)).setVisible(active && !!world.terrain);
       this.weatherButton ??= self.add.text(0,0,'',{...style,fontSize:'12px'}).setDepth(190001).setOrigin(.5,0)
         .setInteractive().on('pointerdown',()=>click(()=>fireWatch(this.controller.world,c=>this.centre(c))));
-      this.weatherButton.setVisible(active && !!world.field).setPosition(width-80,board.y+(campaign?128:87));
+      this.weatherButton.setVisible(active && !!world.field).setPosition(width-80,rowY(campaign?3:2));
       if(world.field) {
         const count=Object.values(world.field.patches).filter(p=>p.kind==='fire').length;
         const current=forecastSky(world.field.chapter,world.turn.round).split(' · ')[0]!;
@@ -1809,9 +1833,11 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
             },
           })) : [])]});
       }));
-      this.guideButton.setPosition(6,board.y+46).setVisible(active&&!this.ordersButton);
+      this.guideButton.setPosition(6,rowY(1)).setVisible(active&&!this.ordersButton);
       if(this.ordersButton){
-        this.ordersButton.style.top=(board.y+42)+'px';
+        this.ordersButton.style.top=rowY(1)+'px';
+        this.ordersButton.style.minHeight=(step-3)+'px';
+        this.ordersButton.style.height=(step-3)+'px';
         this.ordersButton.hidden=!active;
       }
       this.rosterButton ??= self.add.text(0,0,'Army',style).setDepth(190001).setInteractive().on('pointerdown', () => click(() => {
@@ -1825,21 +1851,21 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const inspired=Object.keys(world.units).some(id=>(service(world,id).morale??65)>=85 && !service(world,id).held && !service(world,id).stand);
       this.rosterButton.setText(breaking?'Rally · '+breaking:urgent?'Rescue · '+urgent:held?'Captive · '+held:wounded?'Army · '+wounded+' hurt':
         Object.keys(world.units).some(id=>eligible(world,id))?'Army · ✦':inspired?'Army · ⚔':'Army');
-      this.rosterButton.setPosition(6,board.y+87).setVisible(active);
+      this.rosterButton.setPosition(6,rowY(2)).setVisible(active);
       const playback = this.controller.playback;
       this.replayButton ??= self.add.text(0,0,'↻ Replay',style).setDepth(190001).setInteractive().on('pointerdown',()=>click(()=>{
         playback.replay();
         this.redrawRoyalMoveMarkers();
       }));
-      this.replayButton.setPosition(6,board.y+128).setVisible(active && playback.canReplay);
+      this.replayButton.setPosition(6,rowY(3)).setVisible(active && playback.canReplay);
       this.speedButton ??= self.add.text(0,0,'',style).setDepth(190001).setInteractive().on('pointerdown',()=>click(()=>{
         playback.cycleSpeed();
       }));
-      this.speedButton.setVisible(!!playback.cue).setPosition(6,board.y+5).setText('Speed  '+playback.speed+'×');
+      this.speedButton.setVisible(!!playback.cue).setPosition(6,rowY(0)).setText('Speed  '+playback.speed+'×');
       this.warning ??= self.add.text(0,0,'',{...style,fontSize:'12px',color:'#ffcf87'}).setDepth(190001).setOrigin(1,0);
       const exposed = Object.values(world.units).filter(u=>u.faction==='victoria' && (world.supply.exposureRoundsByUnit[u.id]??0)>0);
       const alert = selected && exposed.includes(selected) ? selected : exposed[0];
-      this.warning.setVisible(active && !!alert).setPosition(width-44,board.y+5);
+      this.warning.setVisible(active && !!alert).setPosition(width-44,rowY(0));
       if (alert) this.warning.setText(width<1000?'Cut off · '+alert.kind:alert.kind+' · '+supplyText(world,alert.id));
       this.supplyIcon ??= self.add.image(0,0,'features',4).setDepth(190001).setDisplaySize(30,30);
       this.supplyIcon.setVisible(!!selected && !this.controller.playback.cue).setPosition(width-22,board.y+22);
@@ -1854,9 +1880,13 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       for (const label of [this.toolButton,this.guideButton,this.rosterButton,this.replayButton,
         this.speedButton,this.courtButton,this.missionButton,this.terrainButton,this.weatherButton,this.warning]) {
         if (!label) continue;
+        const pad=Math.max(0,Math.floor((step-22)/2));
+        label.setPadding?.(10,pad,10,pad);
+        const fit=Math.min(1,(step-3)/label.height,(width*.245)/label.width);
+        label.setScale?.(fit);
         const plate = label.plate ??= self.add.image(0,0,'court',label===this.missionButton?1:4).setDepth(190000);
         plate.setOrigin(label.originX,label.originY).setPosition(label.x,label.y)
-          .setDisplaySize(label.width,label.height).setVisible(label.visible);
+          .setDisplaySize(label.width*fit,label.height*fit).setVisible(label.visible);
       }
       this.menu.forEach(item => item.destroy());
       this.menu = [];
@@ -1864,17 +1894,17 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const options = [...STRATEGIC_COMMAND_BUTTONS, {label:'REPAIR', mode:'repair'} as const,
         {label:ready.length ? 'DEPLOY ' + ready[0]!.unitKind.toUpperCase() : 'NONE READY', mode:'ready'} as const];
       options.forEach(({label,mode},i) => {
-        const columns = 3;
+        const columns = board.height<148 && width>=600 ? 5 : 3;
         const stride = Math.min(151,Math.floor((width-12)/columns));
-        const row = Math.min(38,Math.floor((board.height-44)/3));
+        const row = Math.min(38,Math.floor((board.height-44)/Math.ceil(options.length/columns)));
         const x = 6 + (i%columns)*stride, y = board.y + 44 + Math.floor(i/columns)*row;
-        const button = self.add.text(x,y,label,{...style,padding:{left:35,right:1,top:Math.max(1,(row-16)/2),bottom:0}}).setFixedSize(stride-1,row-1).setDepth(190002);
+        const button = self.add.text(x,y,label,{...style,fontSize:stride<137?"11px":style.fontSize,padding:{left:35,right:1,top:Math.max(1,(row-16)/2),bottom:0}}).setFixedSize(stride-1,row-1).setDepth(190002);
         const kind = fortKinds.find(k => mode === 'build_'+k);
         const icon = mode === 'deploy_banner' ? self.add.image(x+17,y+row/2,'royal-banner-victoria')
           : mode === 'repair' ? self.add.image(x+17,y+row/2,'forts',fortFrame('bastion','victoria',1))
           : kind ? self.add.image(x+17,y+row/2,'forts',fortFrame(kind,'victoria'))
           : self.add.image(x+17,y+row/2,'features',mode==='annex_tile' ? 8 : 6);
-        icon.setDisplaySize(28,28).setDepth(190003);
+        icon.setDisplaySize(Math.min(28,row-2),Math.min(28,row-2)).setDepth(190003);
         const plate=self.add.image(x,y,'court',3).setOrigin(0).setDisplaySize(stride-1,row-1).setDepth(190001);
         this.menu.push(plate,button,icon);
         if (mode === 'ready' && !ready.length) { button.setAlpha(.6); return; }

@@ -37,7 +37,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 root.innerHTML = `
   <div id="title-screen">
-    <small id="release">R11A · The Royal Armoury</small>
+    <small id="release">R11B · The Queen’s Eye</small>
     <button id="learn" type="button">First command · Tutorial</button>
     <button id="standard" type="button">Settings</button>
     <img
@@ -113,7 +113,7 @@ musicToggle?.addEventListener('click', async () => {
 })
 
 document.getElementById('credits')!.onclick = () => showGuide({title:'Queen Victoria RTS',lines:[
-  'R11A · The Royal Armoury', 'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
+  'R11B · The Queen’s Eye', 'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
   'Victoria, the Shadow King, the royal company, battlefield sounds and original campaign music created with OpenAI Sound.',
   'Royal campaign art created with OpenAI image generation.',
 ]})
@@ -133,13 +133,13 @@ campaignButton.onclick = () => {
   const warnings=checkpoints.notice?[checkpoints.notice]:[]
   const reset = () => showGuide({title:'Restart campaign?',lines:['This replaces the campaign saved in this browser.'],actions:[{label:'Replace save',run:startChapter}]})
   if(saved?.road) {
-    showGuide({title:'The Roads of War',lines:[...warnings,describe(saved),...saved.road.log],actions:[
+    showGuide({title:'The Roads of War',leadAction:true,lines:[...warnings,describe(saved),...saved.road.log],actions:[
       {label:'Resume journey',run:()=>journey(saved,launch)},...backups,{label:'New campaign',run:reset}]})
     return
   }
   const chapter = saved?.chapter ?? 0
   const mission = chapters[chapter]!
-  showGuide({title:'The Five Kingdoms · '+kingdoms[chapter],lines:[
+  showGuide({title:'The Five Kingdoms · '+kingdoms[chapter],leadAction:true,leadCount:saved?2:1,lines:[
     ...warnings,
     ...(saved?[describe(saved)]:[]),
     'Secure two foreign passages to besiege the Obsidian Throne. A third is optional.',

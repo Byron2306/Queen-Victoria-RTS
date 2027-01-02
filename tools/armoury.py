@@ -80,9 +80,15 @@ def verify(browser, engine, url, fixture):
     }"""), flush=True)
     page.wait_for_timeout(1200)
     sample(page, "idle")
+    # Short landscape puts order choices over the power icons. A tap must
+    # reach the dialog only, even with Phaser listening on window.
+    page.set_viewport_size({"width": 568, "height": 320})
+    page.wait_for_timeout(500)
     for action in ("Orders and settings", "Oswin Pike", "Attack pawn",
                    "Orders and settings", "Commit round"):
         tap(action)
+        if action == "Attack pawn":
+            assert page.locator("dialog[open]").count() == 0, "Touch leaked through orders"
     sample(page, "combat")
     page.set_viewport_size({"width": 740, "height": 360})
     page.wait_for_function(f'JSON.parse(localStorage.getItem("{KEY}")).world.turn.round === 2')

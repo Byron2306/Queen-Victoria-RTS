@@ -1,6 +1,14 @@
 # Queen Victoria RTS
 
-**R11A · The Royal Armoury** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+**R11B · The Queen’s Eye** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+
+## The Queen’s Eye
+
+The camera opens on Victoria and keeps your place when the screen changes size. Teal bases identify the company, gold marks your selection and a coral point marks visible enemies. Tap **Orders → Find Victoria** or press **Home** to return to her.
+
+On phones, turn sideways to play. The campaign menu puts **Resume campaign** beside **Kingdom map**. Short landscape screens keep weather and replay above the command tray. Orders, settings and court dialogs now keep touches off the underlying battlefield.
+
+Resting mounts use the watch animation. Hoofbeats kick up dust during charges. Choose **Reduced motion** under **Settings** for still idle poses and no combat close-ups.
 
 ## The Royal Armoury
 

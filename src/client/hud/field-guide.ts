@@ -140,7 +140,7 @@ export function showGuide(page:GuidePage) {
   if (page.reason) add('strong',page.reason);
   else for (const action of page.actions ?? []) {
     const button = add('button',action.label);
-    if(page.leadAction && page.actions!.indexOf(action)<(page.leadCount??1)) {lead.after(button);lead=button;}
+    if(page.leadAction && page.actions!.indexOf(action)<(page.leadCount??1)) {button.classList.add("lead-action");lead.after(button);lead=button;}
     button.onclick = () => { panel.close(); action.run(); };
   }
   panel.onclose = () => { fieldAudio.speakers.release(panel); panel.remove(); };

@@ -173,3 +173,13 @@ it('keeps ordinary attacks on the field and recognises a royal duel',()=>{
   expect(encounter(duel('pawn').playback.cue!)).toBeUndefined();
   expect(encounter(duel('king').playback.cue!)?.opening).toBe('COMMANDER DUEL');
 });
+
+it('animates a resting mount while keeping the chosen stance and still mode steady',()=>{
+  const rider=duel('knight').before.units.v!;
+  const idle=new OrderPlayback();
+  const frames=(selected:boolean)=>Array.from({length:8},(_,i)=>
+    unitPose(rider,idle,projection,1+i*380,selected).frame);
+  expect(new Set(frames(false)).size).toBe(8);
+  expect(new Set(frames(true))).toEqual(new Set([4]));
+  expect(unitPose(rider,idle,projection,0).frame).toBe(0);
+});

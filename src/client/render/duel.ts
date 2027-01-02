@@ -146,7 +146,7 @@ export class Duel {
       color:'#ffe4ac',stroke:'#210c17',strokeThickness:3}).setOrigin(.5).setDepth(31004);
     g.clear();
     ink.clear();
-    const alpha=Math.min(1,elapsed/95,(cue.duration-elapsed)/145);
+    const alpha=ease(Math.min(elapsed/95,(cue.duration-elapsed)/145));
     const dark=unit.faction==='obsidian';
     const gold=dark?0xcb9dfb:0xecc479;
     const w=width/2, floor=y+w*.29;
@@ -172,6 +172,7 @@ export class Duel {
     const label=member(unit)?.name??(dark?'Shadow '+unit.kind:'Victoria');
     if(title.style.fontSize!=='13px')title.setFontSize(13);
     title.setScale(1).setVisible(true).setText(label).setAlpha(alpha).setPosition(x,floor+w*.14);
+    title.setScale(Math.min(1,(width-14)/title.width));
     const pose=unitPose(unit,playback,projection);
     const size=w*(victim ? .86 : .95);
     const run=cue.action==='move';
@@ -262,6 +263,22 @@ export class Duel {
     };
     paint(this.attacker,a,ax,ay,1);
     paint(this.defender,b,bx,by,-1);
+    // Hoofbeats lift dust on contact. A fresh puff starts at each landing,
+    // then stays on the ground as the rider travels away.
+    if(gallop){
+      for(let beat=0;beat<3;beat++){
+        const dt=stride-beat;
+        if(dt<0 || dt>=.88)continue;
+        const step=beat/3;
+        const hoof=lens(start+(reach-start)*(.34*step+.66*ease(step)))-size*.13;
+        for(let i=0;i<6;i++){
+          const px=hoof-size*dt*(.16+i*.054);
+          if(px<x-w/2+size*.06)continue;
+          ground.fillStyle(i%2?0xc48c51:0xf8d699,.52*(1-dt/.88))
+            .fillCircle(px,floor-size*Math.sin(dt*3.4)*(.04+i*.014),size*(.016+.04*dt));
+        }
+      }
+    }
     if(s.charge){
       for(let i=0;i<18;i++){
         const drift=(ms/480+i*.27)%1;
@@ -302,7 +319,7 @@ export class Duel {
           .lineBetween(bx,cy,bx+Math.sin(i*.38)*size*.7,cy-Math.cos(i*.38)*size*.66);
       }
     }
-    const bar=h*.16;
+    const bar=Math.max(18,h*.16);
     for(const edge of [top,top+h-bar]){
       ink.fillStyle(0x170c16,.93).fillRect(x-w/2,edge,w,bar);
       ink.lineStyle(1,gold,.65).strokeRect(x-w/2,edge,w,bar);
@@ -315,13 +332,13 @@ export class Duel {
       if(item.style.fontSize!==sz+'px')item.setFontSize(sz);
       item.setVisible(true).setPosition(x,py).setScale(Math.min(1,(w-22)/item.width)).setAlpha(fade);
     };
-    const font=Math.round(Math.min(24,h*.076));
+    const font=Math.max(13,Math.round(Math.min(24,h*.076)));
     label(this.title??=text(),age>=0&&s.ending?s.ending:s.opening,top+bar/2,font);
     label(this.caption??=text(),s.left+'    ⚔    '+s.right,top+h-bar/2,font);
     const result=this.result??=text();
     if(age>=0){
       const reward=cue.after.economy.crownPower.victoria-cue.before.economy.crownPower.victoria;
-      label(result,impactLabel(cue)+(reward>0?'   +'+reward+' Crown':''),top+h*.233,font);
+      label(result,impactLabel(cue)+(reward>0?'   +'+reward+' Crown':''),top+bar+Math.max(9,h*.073),font);
     }else result.setVisible(false);
   }
   private ground?:Ink;
