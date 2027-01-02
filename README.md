@@ -1,6 +1,12 @@
 # Queen Victoria RTS
 
-**R10A · The Art of War** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+**R10B · The Theatre of War** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+
+## The Theatre of War
+
+Visible cavalry attacks, fights with royalty or the current kingdom commander, decisive blows and heroic last stands get a tracking close-up. The view uses the chapter panorama and the same combat result as the board. A fallen soldier can still be rescued when the caption gives a deadline. A last stand consumes the oath and leaves the soldier at 1 HP.
+
+Use **How to play → Hide close-ups** to stay on the board. At normal speed the camera briefly slows at contact. Choose **2×** to skip that slowdown or **Replay** to see the round again. Reduced motion disables close-ups and light mode keeps the smaller view.
 
 ## First command
 

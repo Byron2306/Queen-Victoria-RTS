@@ -540,7 +540,7 @@ export function createTriptychBattlefieldSceneClass<
     preload(): void {
       super.preload();
       const scene = this as any;
-      if (campaign) chapters.forEach((_,i)=>scene.load?.image?.('chapter-'+i,panorama(i)));
+      (campaign ? chapters : chapters.slice(0,1)).forEach((_,i)=>scene.load?.image?.('chapter-'+i,panorama(i)));
       for (const key of ['relief','causeway','water','aftermath']) scene.load?.image?.(key,assetUrl('assets/battlefield/'+key+'.webp'));
       scene.load?.image?.('royal-marble',assetUrl('assets/battlefield/marble.webp'));
       scene.load?.image?.('royal-lion',assetUrl('assets/battlefield/lion.webp'));

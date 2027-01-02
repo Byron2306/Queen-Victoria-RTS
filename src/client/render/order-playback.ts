@@ -1,3 +1,4 @@
+import { encounter, tempo, type Encounter } from "./theatre";
 import { fireLoss, groundReport } from '../../sim/wildfire';
 import { waterLabel, highWater } from '../../sim/rivers';
 import { member } from '../session/company';
@@ -201,10 +202,18 @@ export class OrderPlayback {
     this.queue.push({before: world, after: world, label: 'Shadow turn', duration: 850, impact: 0});
   }
 
+  cinematic=false;
+  private tracked:Cue|undefined;
+  private shot:Encounter|undefined;
   advance(delta: number) {
     if (!this.cue || !Number.isFinite(delta)) return;
     // Do not skip the entire reply after tab suspension.
-    this.elapsed += Math.max(0, Math.min(100, delta)) * this.speed;
+    if(this.tracked!==this.cue){
+      this.tracked=this.cue;
+      this.shot=encounter(this.cue);
+    }
+    const rate=this.cinematic && this.shot && this.speed===1 ? tempo(this.shot,this.elapsed-this.cue.impact):1;
+    this.elapsed += Math.max(0, Math.min(100, delta)) * this.speed * rate;
     if (this.elapsed >= this.cue.duration) {
       if (!this.replaying) this.lastRound.push(this.cue);
       this.queue.shift();

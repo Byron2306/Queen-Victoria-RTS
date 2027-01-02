@@ -249,6 +249,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     }
 
     update(time: number, delta: number): void {
+      const view=(this as any).scale;
+      this.controller.playback.cinematic=this.duel.enabled && !practising && !preferences.light &&
+        !preferences.still && view?.height>=320 && view.width>=view.height;
       super.update(time, delta);
       if(practising){
         const self=this as any;
@@ -499,6 +502,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       };
       window.addEventListener('keydown',key);
       self.events?.once('shutdown',()=>{
+        document.body.classList.remove('theatre');
         window.removeEventListener('keydown',key);
         launch.remove();status.remove();
       });
@@ -1762,6 +1766,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           'Open Army to treat wounds, rescue troops and choose veteran specialisations. A gold cross marks a casualty. Red means the final turn. Enemies beside a casualty can take prisoners. Tap the barred gate to plan a raid or ransom.',
           ...(world.field?['Tap the weather for a forecast and active fires. Gold outlines warn of spread. Select a unit and tap adjacent woods to fell, ignite, douse or restore.']:[]),
           ...(world.terrain?['Open Terrain to scout the passes and jump to any square.',...Object.values(benefits)]:[]),
+          'Theatre of War follows riders, commanders, finishing blows and last stands. Hide close-ups below for uninterrupted board play. At 2× speed impacts run without slow motion.',
           'Start with 10 Crown. Buy a pawn immediately or save for powers. Tap Crown for income and costs. Tap Speed during turns, or Replay afterwards.',
           'Tap Orders at the top for War council. Preview damage, check visible threats, reorder or remove commands and read the last round.',
           'Friends form after three rounds within two squares. Sworn companions share six watches. Select a soldier to mark their friend in teal. Army lists decorations. Open Parade ground there to preview both armies.',
@@ -1941,7 +1946,13 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           applyBattlefieldHudLayout(this);
         }
       }
-      if (cue && elapsed >= cue.impact) {
+      const target = cue?.target && self.unitSprites.get(cue.target);
+      const actor = cue?.actor && self.unitSprites.get(cue.actor);
+      this.duel.draw(self,self.controller.playback,actionLayout,actor,target);
+      if(typeof document!=='undefined')document.body?.classList?.toggle('theatre',this.duel.showing);
+      this.payout?.setVisible?.(!this.duel.showing);
+      this.feedback?.setVisible?.(!this.duel.showing);
+      if (cue && elapsed >= cue.impact && !this.duel.showing) {
         const gain = cue.after.economy.crownPower.victoria - cue.before.economy.crownPower.victoria;
         const summary = cue.summary;
         if (gain > 0 || summary) {
@@ -1961,14 +1972,12 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           const witness=witnesses.find(r=>r.friend===fallen.id && (r.bond??0)>=3) ?? witnesses.find(r=>r.keepsake?.startsWith(fallen.name)) ?? witnesses.find(r=>r.kind==='pawn') ?? witnesses[0];
           if (witness) fieldAudio.scene([{soldier:identity(witness.id),take:4}]);
         }
-        const damage = down?'down · Rescue by round '+down.until:fallen ? fallen.name+' fell' : cue.after.units[cue.target] ? '−' + cue.damage + ' HP' : 'Defeated';
+        const damage = fallen ? fallen.name+" fell" : impactLabel(cue);
         const warrant=cue.before.ai.obsidian.grudge?.writ;
         const hunt=warrant && cue.actor===warrant.hunter && cue.target===warrant.target;
         this.royalGuideInstruction.setText(hunt?'Assassination · '+identity(cue.target).name+' '+damage:cue.label+' · '+cue.before.units[cue.target].kind+' '+damage);
       }
-      const target = cue?.target && self.unitSprites.get(cue.target);
-      const actor = cue?.actor && self.unitSprites.get(cue.actor);
-      this.duel.draw(self,self.controller.playback,actionLayout,actor,target);
+
       if (!cue) return;
       const aim=target ?? (cue.action==='siege' && cue.highlight?.[0] ?
         tileCenter(cue.highlight[0],actionLayout.projection,topologyForWorld(cue.before).id):null);
@@ -1977,7 +1986,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         weapon(this.particles,cue,elapsed,{x:actor.x,y:actor.y-size*.44},
           {x:aim.x,y:aim.y-(aim.actionSize??size)*.4},size);
       }
-      if (target && elapsed>=cue.impact) {
+      if (target && elapsed>=cue.impact && !this.duel.showing) {
         const result=impactLabel(cue);
         this.feedback ??= self.add.text(0,0,result,{fontSize:'17px',color:'#ffdfad',stroke:'#440609',
           strokeThickness:4}).setDepth(30001).setOrigin(.5);

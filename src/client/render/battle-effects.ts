@@ -1,3 +1,4 @@
+import { encounter } from "./theatre";
 import { collapse } from './art-of-war';
 import { getFortificationAt } from '../../sim/fortifications';
 import { gait } from './unit-pose';
@@ -31,8 +32,12 @@ export function soundTrack(cue:Cue) {
     line = 'onward';
   } else if (action==='attack' || action==='assault' || action==='siege') {
     if (unit?.kind==='knight') {
-      beat(impact-510,'hoof',.65,.82);
-      beat(impact-360,'hoof',.6,1);
+      beat(impact-760,'hoof',.43,.8);
+      beat(impact-675,'hoof',.36,.93);
+      beat(impact-510,'hoof',.56,.86);
+      beat(impact-425,'hoof',.48,.98);
+      beat(impact-260,'hoof',.65,.87);
+      beat(impact-175,'hoof',.55,1);
     }
     if (unit?.kind==='rook') beat(impact-400,'hammer',.8,.68);
     if (unit) beat(impact-(unit.kind==='bishop'||unit.kind==='queen'?420:205),'swing',.55,unit.kind==='king'?.75:1);
@@ -73,6 +78,14 @@ export function soundTrack(cue:Cue) {
     beat(impact,'clang',.38,1.47);
     line = 'crown';
   } else if (action==='guard') line = 'hold';
+  const shot=encounter(cue);
+  if(shot?.duel)beat(impact-555,'clang',.33,1.21);
+  if(shot?.stand){
+    beat(impact,'hammer',.66,.69);
+    beat(impact+305,'clang',.45,1.35);
+    beat(impact+410,'cloth',.42,.97);
+  }
+  beats.sort((a,b)=>a.at-b.at);
   return {beats,line:cue.faction==='victoria'||cue.summary ? line : undefined};
 }
 

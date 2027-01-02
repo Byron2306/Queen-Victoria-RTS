@@ -765,3 +765,14 @@ body:has(dialog[open]),body:has(#title-screen) {touch-action:pan-y pinch-zoom}
 .homecoming article {padding:12px;background:#110a1544;margin-bottom:8px}
 .homecoming q {display:block;color:#ffdc8b;font-style:italic}
 @media(max-width:540px){.homecoming .succession-grid {grid-template-columns:1fr}.homecoming .citation .company-face {width:48px;height:48px}}
+
+/* The command tray is locked during the shot. Dock speech there, clear of
+   the two combatants, their names and the playback speed control. */
+body.theatre > .royal-caption {
+  bottom:6px;
+  max-width:min(88vw,760px);
+  max-height:80px;
+  gap:8px;
+  font-size:clamp(14px,1.5vw,17px);
+}
+body.theatre > .royal-caption :is(.royal-face,.company-face) {width:36px;height:40px}

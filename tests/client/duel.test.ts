@@ -1,3 +1,4 @@
+import { encounter, tracking } from '../../src/client/render/theatre';
 import { expect,it } from 'vitest';
 import { unitPose } from '../../src/client/render/unit-pose';
 import { tileCenter } from '../../src/client/board/projection';
@@ -122,4 +123,53 @@ it('runs a full clash and collapse for each class without invalid atlas coordina
       expect(frames.has(40+i),kind+" salute "+i+" "+[...frames]).toBe(true);
     }
   }
+});
+
+it('tracks a mounted finisher through impact, replay and fast playback',()=>{
+  const before=duel('knight').before;
+  const w={...before,combat:{...before.combat,o:{...before.combat.o!,health:2}}};
+  const p=new OrderPlayback();
+  resolveCommittedOrders(w,[{kind:'attack',orderId:'finish',unitId:'v',targetUnitId:'o',
+    issuedRound:1,faction:'victoria',commandCost:1}],p.record);
+  const cue=p.cue!;
+  const shot=encounter(cue)!;
+  expect(shot).toMatchObject({charge:true,fallen:true,ending:'FINISHING BLOW'});
+  expect(tracking(shot,30).zoom).toBeGreaterThan(tracking(shot,-700).zoom);
+  expect(soundTrack(cue).beats.filter(b=>b.sound==='hoof')).toHaveLength(6);
+  expect(encounter({...cue,actor:undefined})).toBeUndefined();
+  expect(encounter({...cue,target:undefined})).toBeUndefined();
+  p.cinematic=true;
+  p.elapsed=cue.impact;
+  p.advance(100);
+  expect(p.elapsed-cue.impact).toBeCloseTo(43);
+  for(let i=0;i<20;i++)p.advance(100);
+  p.replay();
+  expect(p.cue).toBe(cue);
+  p.speed=2;
+  p.elapsed=cue.impact;
+  p.advance(100);
+  expect(p.elapsed-cue.impact).toBe(200);
+  expect(w.combat.o.health).toBe(2);
+});
+
+it('shows the oath even when an incoming strike deals zero damage at 1 HP',()=>{
+  const before=duel('knight').before;
+  const w={...before,combat:{...before.combat,v:{...before.combat.v!,health:1}},
+    brotherhood:{records:{v:{stand:true}},down:{}}};
+  const p=new OrderPlayback();
+  resolveCommittedOrders(w,[{kind:'attack',orderId:'hold',unitId:'o',targetUnitId:'v',
+    issuedRound:1,faction:'obsidian',commandCost:1}],p.record);
+  const cue=p.cue!;
+  expect(cue.damage).toBe(0);
+  expect(cue.after.combat.v!.health).toBe(1);
+  expect(encounter(cue)).toMatchObject({stand:true,fallen:false,ending:'LAST STAND'});
+  expect(soundTrack(cue).beats.some(b=>b.at>cue.impact)).toBe(true);
+  p.elapsed=cue.impact;
+  p.advance(100);
+  expect(p.elapsed-cue.impact).toBe(100);
+});
+
+it('keeps ordinary attacks on the field and recognises a royal duel',()=>{
+  expect(encounter(duel('pawn').playback.cue!)).toBeUndefined();
+  expect(encounter(duel('king').playback.cue!)?.opening).toBe('COMMANDER DUEL');
 });

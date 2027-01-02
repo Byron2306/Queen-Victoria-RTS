@@ -99,14 +99,24 @@ export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardP
     }
     return pose();
   }
-  if (cue.damage || cue.action==='siege' || cue.action==='ability') {
+  if (cue.damage!==undefined || cue.action==='siege' || cue.action==='ability') {
+    if(kind==='knight' && age < -200 && cue.target){
+      const stride=3*elapsed/cue.impact;
+      const reach=Math.min(length*.54,size*.67)*ease(elapsed/cue.impact)*.74;
+      ground={x:from.x+dx/length*reach,y:from.y+dy/length*reach};
+      column=(injured?clips.limp:clips.travel)+Math.floor(stride*8)%8;
+      lift=size*(injured?.045:.11)*Math.sin(stride*Math.PI)**2;
+      angle=facing*4*Math.sin(stride*2*Math.PI);
+      return pose();
+    }
     const cast=ranged(kind)||cue.action==='siege'||cue.action==='ability';
     const contact=cast?Math.max(160,release(cue)):cue.impact;
     const wind=ease(elapsed/(contact*.62));
     const drive=ease((elapsed-contact*.62)/(contact*.38));
     const recover=ease((elapsed-contact-85)/(cast?440:300));
     const thrust=(drive-.18*wind)*(1-recover);
-    column=elapsed<contact ? clips.strike+Math.floor(elapsed/contact*5)
+    const windup=kind==='knight' && cue.target ? (age+200)/200 : elapsed/contact;
+    column=elapsed<contact ? clips.strike+Math.floor(windup*5)
       : elapsed<contact+330 ? clips.strike+5+Math.floor((elapsed-contact)/110)
       : injured ? clips.wound+6 : clips.watch;
     angle=facing*(drive*12-wind*6)*(1-recover);
@@ -116,7 +126,7 @@ export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardP
       if (!heavy) lift=size*.085*wind*(1-recover);
     } else {
       const reach=Math.min(length*(kind==='knight' ? .54 : .4),size*.67);
-      const offset=reach*thrust;
+      const offset=reach*(kind==='knight' && cue.target ? (.64+.36*ease((age+200)/200))*(1-recover):thrust);
       ground={x:from.x+dx/length*offset,y:from.y+dy/length*offset};
       lift=size*(kind==='knight' ? .19 : .065)*Math.sin(drive*Math.PI);
     }
