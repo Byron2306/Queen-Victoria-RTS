@@ -7,6 +7,7 @@
     "test": "vitest run",
     "play:campaign": "vite-node tools/campaign.ts",
     "play:gambit": "node tools/gambit.mjs",
+    "profile:campaign": "PROFILE=1 node --expose-gc node_modules/vite-node/vite-node.mjs tools/campaign.ts",
     "typecheck": "tsc --noEmit",
     "dev": "vite",
     "build": "vite build",

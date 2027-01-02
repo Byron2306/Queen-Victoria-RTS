@@ -34,7 +34,7 @@ const DIAGONAL_DIRECTIONS = [
 ] as const;
 
 function sortedCells(cells: readonly Coord[]): readonly Coord[] {
-  return [...cells].sort((a, b) => tileId(a).localeCompare(tileId(b)));
+  return cells.map(cell=>({cell,key:tileId(cell)})).sort((a,b)=>a.key.localeCompare(b.key)).map(entry=>entry.cell);
 }
 
 function surroundingCells(
@@ -58,6 +58,7 @@ function localBeaconCells(
   world: WorldState,
   center: Coord,
   range: number,
+  ordered=true,
 ): readonly Coord[] {
   const topology = topologyForWorld(world);
   const cells: Coord[] = [];
@@ -67,7 +68,7 @@ function localBeaconCells(
       if (topology.isPlayableCell(cell.x, cell.y) && clearShot(world,center,cell)) cells.push(cell);
     }
   }
-  return sortedCells(cells);
+  return ordered ? sortedCells(cells) : cells;
 }
 
 function rayCells(
@@ -142,11 +143,12 @@ export function visibleCellsForUnit(
 export function visibleCellsForFortification(
   world: WorldState,
   fortification: FortificationState,
+  ordered=true,
 ): readonly Coord[] {
   return localBeaconCells(
     world,
     fortification.cell,
-    fortification.kind === 'redoubt' ? 4 : 3,
+    fortification.kind === 'redoubt' ? 4 : 3, ordered,
   );
 }
 
@@ -154,9 +156,10 @@ export function visibleCellsForNode(
   world: WorldState,
   node: CaptureNodeState,
   faction: Faction,
+  ordered=true,
 ): readonly Coord[] {
   if (node.owner !== faction) return [];
-  return localBeaconCells(world, node.center, node.kind === 'crown' ? 5 : 3);
+  return localBeaconCells(world, node.center, node.kind === 'crown' ? 5 : 3, ordered);
 }
 
 export function computeFactionVisibleCells(
@@ -182,20 +185,20 @@ export function computeFactionVisibleCells(
     const scouts=faction==='victoria'?(world.council?.network?.agent?4:favour(world.council)==='Vesper'?3:
       world.council?.network?.pact==='Vesper'?2:0):world.council?.network?.leak?4:world.council?.plot==='Vesper'?3:0;
     if(scouts) {
-      for(const cell of localBeaconCells(world,unit.position,scouts)) add(cell);
+      for(const cell of localBeaconCells(world,unit.position,scouts,false)) add(cell);
     }
     for (const cell of visibleCellsForUnit(world, unit)) add(cell);
   }
 
   for (const id of Object.keys(world.territory.nodes).sort()) {
     const node = world.territory.nodes[id]!;
-    for (const cell of visibleCellsForNode(world, node, faction)) add(cell);
+    for (const cell of visibleCellsForNode(world,node,faction,false)) add(cell);
   }
 
   for (const id of Object.keys(fortificationsFor(world)).sort()) {
     const fortification = fortificationsFor(world)[id]!;
     if (fortification.faction !== faction) continue;
-    for (const cell of visibleCellsForFortification(world, fortification)) add(cell);
+    for (const cell of visibleCellsForFortification(world,fortification,false)) add(cell);
   }
 
   return new Set([...visible].sort());

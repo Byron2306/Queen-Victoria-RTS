@@ -94,6 +94,7 @@ export async function startPhaserGame(): Promise<unknown> {
   );
 
   return new Phaser.Game(
-    baseConfig as Phaser.Types.Core.GameConfig,
+    // The score and field mixer already own audio. Avoid a third context.
+    { ...baseConfig, audio:{noAudio:true}, loader:{maxParallelDownloads:6,timeout:20000} } as Phaser.Types.Core.GameConfig,
   );
 }

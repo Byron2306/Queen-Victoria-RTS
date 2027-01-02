@@ -5,7 +5,7 @@ import {score as music} from '../render/score';
 import {campaignTip} from '../hud/briefing';
 import {practising,coach,counsel} from '../hud/first-command';
 import {beginChapter} from '../session/campaign';
-import {exportBackup,returnToTitle} from '../hud/archive';
+import {exportBackup,returnToTitle,recoveryActions} from '../hud/archive';
 import {checkpoints} from '../session/campaign';
 import {preferences,standard,savePreference,confirmTurn} from '../hud/standard';
 import {strategist,operationName} from '../hud/strategist';
@@ -148,6 +148,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
     private royalMoveMarkers: Destroyable[] = [];
     private royalNodeSprites: Destroyable[] = [];
     private royalStrategicMarkers: Destroyable[] = [];
+    private nodeWorld?:WorldState;
+    private nodeLayout?:ReturnType<typeof createResponsiveBattlefieldLayout>;
     private royalNodeSignature = '';
     private royalStrategicSignature = '';
     private overlaySnapshot?:WorldState;
@@ -161,17 +163,14 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       self.load.spritesheet?.('campaign-art',assetUrl('assets/units/campaign.webp'),{frameWidth:144,frameHeight:144});
       const images: ReadonlyArray<readonly [string, string]> = [
         ['prison-camp','assets/battlefield/gaol.webp'],
-        ['royal-tile-neutral', 'assets/highlights/tile-neutral.png'],
-        ['royal-tile-victoria', 'assets/highlights/tile-victoria.png'],
-        ['royal-tile-shadow', 'assets/highlights/tile-shadow.png'],
-        ['royal-tile-contested', 'assets/highlights/tile-contested.png'],
+        ['royal-tile-contested', 'assets/compact/tile-contested.webp'],
         ['royal-node-major-neutral', 'assets/nodes/node-major-neutral.png'],
         ['royal-node-major-victoria', 'assets/nodes/node-major-victoria.png'],
         ['royal-node-major-shadow', 'assets/nodes/node-major-shadow.png'],
-        ['royal-node-minor-neutral', 'assets/nodes/node-minor-neutral.png'],
-        ['royal-node-minor-victoria', 'assets/nodes/node-minor-victoria.png'],
-        ['royal-node-minor-shadow', 'assets/nodes/node-minor-shadow.png'],
-        ['royal-node-minor-contested', 'assets/nodes/node-minor-contested.png'],
+        ['royal-node-minor-neutral', 'assets/compact/node-minor-neutral.webp'],
+        ['royal-node-minor-victoria', 'assets/compact/node-minor-victoria.webp'],
+        ['royal-node-minor-shadow', 'assets/compact/node-minor-shadow.webp'],
+        ['royal-node-minor-contested', 'assets/compact/node-minor-contested.webp'],
       ];
       for (const [key, path] of images) self.load.image(key, assetUrl(path));
     }
@@ -202,10 +201,6 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         try { this.duel.enabled=(localStorage.getItem('victoria.duels')??String(this.duel.enabled))==='true'&&!preferences.still; } catch {}
       }
       this.company = campaign?.company ?? muster(this.controller.world);
-      for (const u of Object.values(this.controller.world.units) as WorldState['units'][string][]) {
-        const soldier=member(u);
-        if (soldier) fieldAudio.prepareVoice(soldier.voice);
-      }
       const self = this as any;
       const width = Number(self.scale?.width) || 1600;
       const height = Number(self.scale?.height) || 1200;
@@ -646,6 +641,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
             'Backups include your current campaign and chapter retry point. Queued tactical orders are temporary.',
             ...(queued?['Leaving will discard '+queued+' queued orders.']:[])],
             actions:[{label:'Export backup',run:()=>exportBackup(run)},
+              ...(!queued && !saveFailed?recoveryActions():[]),
               {label:'Save & exit',run:()=>returnToTitle(run)}]});
         }}]:[]),
         {label:'How to play',run:()=>this.guideButton.emit('pointerdown')},
@@ -1427,7 +1423,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           if(p.x< -100 || p.x>self.scale.width+100 || p.y< -100 || p.y>layout.hud.y+100) continue;
           const poly=awaitlessTilePolygon(cell,layout.projection,'triptych-v2');
           const width=Math.abs(poly[2]!.x-poly[1]!.x), h=poly[1]!.y-poly[0]!.y;
-          for(let j=0;j<6;j++) {
+          for(let j=0;j<(preferences.light || self.reducedMotion ? 0 : self.scale.width<=1024 ? 3 : 6);j++) {
             const t=(clock+cell.y*.137+j*.382)%1;
             if(w.kind!=='river' && Math.abs(t-.5)<.32 && !submerged(world,cell)) continue;
             foam.fillStyle(0xe2ffff,Math.sin(t*Math.PI)*.73);
@@ -2161,11 +2157,14 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       const width = Number(self.scale?.width) || 1600;
       const height = Number(self.scale?.height) || 1200;
       const layout = createResponsiveBattlefieldLayout(width, height);
+      if (!force && this.nodeWorld===self.controller.displayWorld && this.nodeLayout===layout) return;
+      this.nodeWorld=self.controller.displayWorld;
+      this.nodeLayout=layout;
       const runtime = createBattlefieldSceneRuntime(
         self.controller.displayWorld, self.selectedUnitId, layout.projection,
       );
       const signature = [
-        width, height,
+        width, height, JSON.stringify(layout.projection),
         ...runtime.frame.nodes.map((node: any) =>
           `${node.id}:${node.owner ?? 'neutral'}:${node.contested ? 1 : 0}`,
         ),

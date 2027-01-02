@@ -181,13 +181,13 @@ export class RoyalBoard {
     if (!scene.textures?.exists?.('royal-marble') || !scene.textures.exists('royal-lion')) return false;
     const {width,height}=scene.scale;
     const pad=boardPadding(width);
-    const scale=Math.min(1.5,2048/(Math.max(width,height)+2*pad));
+    const scale=Math.min(width<=1024 ? 1 : 1.5,2048/(Math.max(width,height)+2*pad));
     const w=Math.ceil((width+2*pad)*scale),h=Math.ceil((height+2*pad)*scale);
     const size=(projection.bottomRight.y-projection.topLeft.y)/topology.width;
     const map=scene.controller?.displayWorld?.terrain;
     const world=scene.controller?.displayWorld;
     const waterKey=world?.rivers ? JSON.stringify(world.rivers)+highWater(world) : '';
-    const key=[JSON.stringify(world?.field?.patches),waterKey,width,height,chapter,!!map,topology.id,size.toFixed(5),tiles.map(marbleFrame).join('')].join('/');
+    const key=[JSON.stringify(world?.field?.patches),waterKey,width,height,scale,chapter,!!map,topology.id,size.toFixed(5),tiles.map(marbleFrame).join('')].join('/');
     const dx=projection.topLeft.x-this.origin.x,dy=projection.topLeft.y-this.origin.y;
     if (this.signature===key && Math.max(Math.abs(dx),Math.abs(dy))<pad-2) {
       this.sprite.setPosition(dx-pad,dy-pad);
@@ -198,7 +198,7 @@ export class RoyalBoard {
       if (!this.texture) return false;
       this.sprite=scene.add.image(0,0,this.texture).setOrigin(0).setDepth(2);
     }
-    this.texture.setSize(w,h);
+    if(this.texture.width!==w || this.texture.height!==h)this.texture.setSize(w,h);
     this.sprite.setPosition(-pad,-pad).setDisplaySize(w/scale,h/scale);
     const ctx:Context=this.texture.getContext();
     ctx.save();

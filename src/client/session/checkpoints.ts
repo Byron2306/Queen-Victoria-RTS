@@ -1,6 +1,6 @@
 import type {Campaign} from './campaign';
 import type {WorldState} from '../../sim/types';
-import {topologyForWorld} from '../../sim/territory';
+import {strategicTiles,topologyForWorld} from '../../sim/territory';
 import {TRIPTYCH_V2_CAPTURE_NODES,campaignCenter} from '../../sim/nodes';
 import {levels} from '../../sim/difficulty';
 
@@ -24,8 +24,22 @@ function validWorld(w:WorldState,chapter:number){
     (w.council.war&&!strings(w.council.war.gates))))return false;
   if(w.brotherhood&&(!w.brotherhood.down||!w.brotherhood.records))return false;
   const map=topologyForWorld(w);
+  if(!('tiles' in w.territory) || !w.territory.tiles)return false;
+  const tiles=strategicTiles(w);
+  for(const {x,y} of map.allPlayableCells()){
+    const id=`${x},${y}` as const;
+    const tile=tiles[id];
+    if(!tile || tile.x!==x || tile.y!==y || tile.id!==id ||
+      !['neutral','victoria','obsidian'].includes(tile.factionControl) ||
+      !['white','black'].includes(tile.polarity))return false;
+    for(const side of ['victoria','obsidian'] as const){
+      const intel=w.intelligence.byFaction[side][id];
+      if(!intel || !['unknown','observed','remembered'].includes(intel.visibility))return false;
+    }
+  }
   for(const side of ['victoria','obsidian'] as const){
-    if(!Array.isArray(w.production.queues[side])||!Array.isArray(w.production.ready[side])||
+    if(!Number.isSafeInteger(w.turn.royalCommandsRemaining[side])||w.turn.royalCommandsRemaining[side]<0||
+      !Array.isArray(w.production.queues[side])||!Array.isArray(w.production.ready[side])||
       !w.heroes[side]?.abilities||!w.ai[side]||!w.intelligence.byFaction[side]||
       !Number.isSafeInteger(w.economy.crownPower[side])||w.economy.crownPower[side]<0)return false;
     const king=w.match.sovereigns[side].kingId;
@@ -34,7 +48,7 @@ function validWorld(w:WorldState,chapter:number){
   if(Object.keys(w.occupancy).length!==Object.keys(w.units).length)return false;
   for(const [id,u] of Object.entries(w.units)){
     const {x,y}=u.position;
-    if(id!==u.id||!map.isPlayableCell(x,y)||w.occupancy[x+','+y]!==id||
+    if(!Number.isInteger(x)||!Number.isInteger(y)||id!==u.id||!map.isPlayableCell(x,y)||w.occupancy[x+','+y]!==id||
       !['victoria','obsidian'].includes(u.faction)||!['king','queen','bishop','rook','knight','pawn'].includes(u.kind)||
       !Number.isFinite(w.combat[id]?.health)||!w.military[id])return false;
   }
@@ -97,6 +111,23 @@ export class Checkpoints {
     }
   }
 
+  // Looking at the backup must never reset the stale-tab guard.
+  previousSave(){
+    try{
+      const old=localStorage.getItem(previous);
+      return this.good && old && old!==this.expected ? this.decode(old) : null;
+    }catch{return null;}
+  }
+
+  restorePrevious(run:Campaign){
+    const old=this.previousSave();
+    if(!old || JSON.stringify(old)!==JSON.stringify(run)){
+      this.notice='The recovery copy changed. Reload before restoring.';
+      return false;
+    }
+    return this.save(old);
+  }
+
   save(run:Campaign){
     try {
       const raw=JSON.stringify(run);
@@ -111,8 +142,16 @@ export class Checkpoints {
       }
       if(raw!==current){
         // Never rotate an unreadable primary over a known-good recovery copy.
-        if(current&&(this.expected===undefined?this.decode(current):this.good))localStorage.setItem(previous,current);
-        localStorage.setItem(primary,raw);
+        const rotate=current && (this.expected===undefined?this.decode(current):this.good);
+        const old=rotate?localStorage.getItem(previous):null;
+        if(rotate)localStorage.setItem(previous,current);
+        try{localStorage.setItem(primary,raw);}
+        catch(error){
+          // A failed primary write must not silently destroy the older fallback.
+          if(rotate && old!==null && localStorage.getItem(primary)===current &&
+            localStorage.getItem(previous)===current)localStorage.setItem(previous,old);
+          throw error;
+        }
       }
       this.expected=raw;
       this.good=true;

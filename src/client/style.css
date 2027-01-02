@@ -776,3 +776,7 @@ body.theatre > .royal-caption {
   font-size:clamp(14px,1.5vw,17px);
 }
 body.theatre > .royal-caption :is(.royal-face,.company-face) {width:36px;height:40px}
+
+@media (max-width:1024px) {
+  body > .weather:not(.mist) i:nth-child(even) { display:none }
+}

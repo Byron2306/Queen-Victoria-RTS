@@ -137,6 +137,9 @@ if (!Object.hasOwn(rosters,army)) throw Error('Unknown army');
 const roster = rosters[army]!;
 const wing = process.env.WING !== '0';
 const combined = army !== 'original';
+const profile = process.env.PROFILE === '1';
+const samples: number[] = [];
+let maxSaveBytes=0;
 const stats = {
   escorts: 0,
   wingStrikes: 0,
@@ -384,6 +387,7 @@ for (const id of itinerary) {
     }
     if (orders.peekTactical().length !== commands.length - skipped)
       throw Error('Order budget exceeded');
+    const started=performance.now();
     scene.commitOrders();
     const playback = scene.controller.playback;
     for (let n = 0; playback.cue && n < 1500; n++) playback.advance(100);
@@ -399,6 +403,10 @@ for (const id of itinerary) {
         next.world.match.status === 'active')
     )
       throw Error('reload');
+    if(profile){
+      samples.push(performance.now()-started);
+      maxSaveBytes=Math.max(maxSaveBytes,Buffer.byteLength(data.get('victoria.campaign.v1')!));
+    }
     run = next;
     if (process.env.TRACE)
       console.log(
@@ -440,6 +448,13 @@ for (const id of itinerary) {
           ]),
         ]),
     );
+  if(profile){
+    globalThis.gc?.();
+    const sorted=samples.splice(0).sort((a,b)=>a-b);
+    const ms=(p:number)=>Math.round(sorted[Math.ceil(sorted.length*p)-1]!);
+    console.log('Profile',chapters[id]!.title,{rounds:sorted.length,medianMs:ms(.5),p95Ms:ms(.95),
+      maxMs:ms(1),heapMiB:Math.round(process.memoryUsage().heapUsed/1048576),maxSaveBytes});
+  }
   const held = Object.values(run.world.territory.nodes).filter(
     (n) => n.owner === 'victoria' && !n.contested,
   );

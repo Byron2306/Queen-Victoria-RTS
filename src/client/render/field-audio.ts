@@ -29,7 +29,7 @@ class FieldAudio {
     this.enabled = enabled;
     if (typeof AudioContext === 'undefined') return;
     let ctx:AudioContext;
-    try { ctx = this.context = new AudioContext(); } catch { return; }
+    try { ctx = this.context ??= new AudioContext(); } catch { return; }
     void ctx.resume().catch(()=>{});
     if(enabled)this.prepareEffects();
   }
@@ -40,36 +40,53 @@ class FieldAudio {
     for(const id of effects)this.prepareClip(id);
   }
 
+  // Pin short effects. Keep only the eight most recent speech clips.
   private prepareClip(id:string){
     const ctx=this.context;
-    if(ctx && !this.buffers.has(id)){
-      this.buffers.set(id, fetch(assetUrl('assets/audio/field/'+id+'.mp3'))
-        .then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>null));
+    if(!ctx)return;
+    const prior=this.buffers.get(id);
+    if(prior){
+      this.buffers.delete(id);
+      this.buffers.set(id,prior);
+      return;
     }
+    const path=id.startsWith('company/')?id:'field/'+id;
+    const pending=fetch(assetUrl('assets/audio/'+path+'.mp3'))
+      .then(r=>{if(!r.ok)throw Error('Audio unavailable');return r.arrayBuffer();})
+      .then(bytes=>ctx.decodeAudioData(bytes))
+      .catch(()=>{
+        if(this.buffers.get(id)===pending)this.buffers.delete(id);
+        return null;
+      });
+    this.buffers.set(id,pending);
+    const speech=[...this.buffers.keys()].filter(key=>!effects.some(effect=>effect===key));
+    if(speech.length>8)this.buffers.delete(speech[0]!);
   }
 
-  // Reserve voices are decoded only when a recruit joins the field.
   prepareVoice(voice:number) {
-    const ctx=this.context;
-    const id='company/'+voice;
-    if (this.enabled && ctx && !this.buffers.has(id)) {
-      this.buffers.set(id,fetch(assetUrl('assets/audio/'+id+'.mp3'))
-        .then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>null));
-    }
+    if(this.enabled)this.prepareClip('company/'+voice);
+  }
+
+  background(hidden:boolean) {
+    if(hidden){
+      for(const source of this.playing)source.stop();
+      this.playing.clear();
+      void this.context?.suspend().catch(()=>{});
+    }else if(this.enabled)void this.context?.resume().catch(()=>{});
   }
 
   toggle() {
     this.enabled = !this.enabled;
     if (this.enabled) {
       this.prepareEffects();
-      void this.context?.resume();
+      void this.context?.resume().catch(()=>{});
       void this.music?.play().catch(()=>{});
     } else {
       this.music?.pause();
       this.speech?.stop();
       for (const source of this.playing) source.stop();
       this.playing.clear();
-      void this.context?.suspend();
+      void this.context?.suspend().catch(()=>{});
     }
   }
 
@@ -167,7 +184,7 @@ class FieldAudio {
     if (!ctx || !this.enabled) return;
     const time = performance.now();
     const buffer = await this.buffers.get(id);
-    if (!buffer || !this.enabled || ctx.state!=='running' || performance.now()-time>120) return;
+    if (!buffer || !this.enabled || this.playing.size>=8 || ctx.state!=='running' || performance.now()-time>120) return;
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
     gain.gain.value = volume * (this.speech ? .52 : 1);

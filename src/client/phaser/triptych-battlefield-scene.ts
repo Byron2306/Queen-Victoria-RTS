@@ -1,4 +1,5 @@
 import {installGestures} from '../input/gestures';
+import { showGuide } from '../hud/field-guide';
 import { campaign, chapters } from '../session/campaign';
 import { panorama } from '../render/chapter-opening';
 import { boardPadding, RoyalBoard } from '../render/royal-board';
@@ -537,7 +538,20 @@ export function createTriptychBattlefieldSceneClass<
       }
     }
 
+    private failedAssets=0;
     preload(): void {
+      const loader=(this as any).load;
+      const status=typeof document==='undefined'?null:document.querySelector?.('.royal-loading');
+      if(status){
+        const progress=(value:number)=>{status.textContent='Mustering the royal company… '+Math.floor(value*100)+'%';};
+        const missing=()=>{this.failedAssets++;};
+        loader.on('progress',progress);
+        loader.on('loaderror',missing);
+        loader.once('complete',()=>{
+          loader.off('progress',progress);
+          loader.off('loaderror',missing);
+        });
+      }
       super.preload();
       const scene = this as any;
       (campaign ? chapters : chapters.slice(0,1)).forEach((_,i)=>scene.load?.image?.('chapter-'+i,panorama(i)));
@@ -598,6 +612,14 @@ export function createTriptychBattlefieldSceneClass<
     }
 
     create(): void {
+      if(this.failedAssets){
+        document.querySelector('.royal-loading')?.remove();
+        showGuide({title:'Battlefield download interrupted',required:true,
+          lines:['Some of the battlefield artwork failed to load. Check your connection and try again.'],
+          actions:[{label:'Reload game',run:()=>location.reload()}]});
+        (this as any).scene.pause();
+        return;
+      }
       const viewport = (this as any).scale;
       if (viewport?.height <= 550) {
         const {board} = createResponsiveBattlefieldLayout(viewport.width, viewport.height);
@@ -736,6 +758,7 @@ export function createTriptychBattlefieldSceneClass<
     }
 
     update(time: number, delta: number): void {
+      if(this.failedAssets)return;
       const keyboardDelta = keyboardPanDelta(
         this.cameraDirections,
         delta,

@@ -58,3 +58,19 @@ export function returnToTitle(run:Campaign){
   showGuide({title:'Progress unsaved',lines:[checkpoints.notice,'Leaving now discards unsaved progress.'],
     actions:[{label:'Export backup',run:()=>exportBackup(run)},{label:'Leave without saving',run:()=>location.reload()}]});
 }
+
+export function recoveryActions(){
+  const previous=checkpoints.previousSave();
+  if(!previous)return [];
+  return [{label:'Previous checkpoint',run:()=>showGuide({
+    title:'Recover previous checkpoint?',
+    lines:[describe(previous),'Restoring makes this your active campaign. Your current save becomes the previous checkpoint.'],
+    actions:[
+      {label:'Export previous',run:()=>exportBackup(previous)},
+      {label:'Restore previous',run:()=>{
+        if(checkpoints.restorePrevious(previous))location.reload();
+        else showGuide({title:'Restore failed',lines:[checkpoints.notice]});
+      }},
+    ],
+  })}];
+}

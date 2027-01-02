@@ -1,10 +1,9 @@
 import { tileId, type TileId } from './board-topology';
 import { getBattlefieldTopology, type BattlefieldTopologyId } from './battlefield-topology-authority';
-import { getFortificationAt } from './fortifications';
-import { getBannerAt, getTilePolarity } from './polarity';
-import { getTileFactionControl, topologyForWorld } from './territory';
+import { fortificationsFor } from './fortifications';
+import { bannersFor } from './polarity';
+import { strategicTiles, topologyForWorld } from './territory';
 import { computeFactionVisibleCells } from './vision';
-import { coordKey } from './world';
 import type {
   Coord,
   Faction,
@@ -68,20 +67,14 @@ export function isTileKnown(
   return getTileMemory(world, faction, cell).visibility !== 'unknown';
 }
 
-function observedMemory(world: WorldState, cell: Coord): TileMemory {
-  const occupantId = world.occupancy[coordKey(cell)] ?? null;
-  const fortification = getFortificationAt(world, cell);
-  const banner = getBannerAt(world, cell);
-
-  return {
-    visibility: 'observed',
-    lastSeenRound: world.turn.round,
-    lastKnownPolarity: getTilePolarity(world, cell),
-    lastKnownControl: getTileFactionControl(world, cell),
-    lastKnownUnitId: occupantId,
-    lastKnownFortificationId: fortification?.id ?? null,
-    lastKnownBannerId: banner?.id ?? null,
-  };
+// Index once per refresh, retaining the original first-match order.
+function byCell(items:readonly {id:string;cell:Coord}[]){
+  const ids=new Map<TileId,string>();
+  for(const item of items){
+    const id=tileId(item.cell);
+    if(!ids.has(id))ids.set(id,item.id);
+  }
+  return ids;
 }
 
 export function refreshFactionIntelligence(
@@ -89,6 +82,9 @@ export function refreshFactionIntelligence(
   faction: Faction,
 ): WorldState {
   const visible = computeFactionVisibleCells(world, faction);
+  const tiles=strategicTiles(world);
+  const forts=byCell(Object.values(fortificationsFor(world)));
+  const banners=byCell(Object.values(bannersFor(world)).sort((a,b)=>a.id.localeCompare(b.id)));
   const previous = world.intelligence.byFaction[faction];
   const next: Partial<Record<TileId, TileMemory>> = {};
 
@@ -97,7 +93,16 @@ export function refreshFactionIntelligence(
     const oldMemory = previous[id] ?? UNKNOWN_MEMORY;
 
     if (visible.has(id)) {
-      next[id] = observedMemory(world, cell);
+      const tile=tiles[id]!;
+      next[id] = {
+        visibility:'observed',
+        lastSeenRound:world.turn.round,
+        lastKnownPolarity:tile.polarity,
+        lastKnownControl:tile.factionControl,
+        lastKnownUnitId:world.occupancy[id]??null,
+        lastKnownFortificationId:forts.get(id)??null,
+        lastKnownBannerId:banners.get(id)??null,
+      };
       continue;
     }
 

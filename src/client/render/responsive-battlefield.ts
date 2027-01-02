@@ -84,7 +84,19 @@ function applyCameraToRect(
   };
 }
 
-export function createResponsiveBattlefieldLayout(
+// Layout is shared read-only by hit testing, sprites, terrain and HUD.
+let cached: {width:number;height:number;camera:ReturnType<typeof getBattlefieldCameraState>;layout:ResponsiveBattlefieldLayout}|undefined;
+export function createResponsiveBattlefieldLayout(width:number,height:number):ResponsiveBattlefieldLayout {
+  const camera=getBattlefieldCameraState();
+  if(cached && cached.width===width && cached.height===height &&
+    cached.camera.panX===camera.panX && cached.camera.panY===camera.panY && cached.camera.zoom===camera.zoom)
+    return cached.layout;
+  const layout=buildLayout(width,height);
+  cached={width,height,camera,layout};
+  return layout;
+}
+
+function buildLayout(
   viewportWidth: number,
   viewportHeight: number,
 ): ResponsiveBattlefieldLayout {

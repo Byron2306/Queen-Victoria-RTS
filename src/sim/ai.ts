@@ -316,12 +316,12 @@ export function executeShadowReadyDeployments(
   return { state: working, events };
 }
 
-function objectivePosition(world:WorldState,faction:Faction,commitment:StrategicCommitment):Coord|null {
-  const informed=refreshFactionIntelligence(world,faction);
-  const view=createFactionKnowledgeView(informed,faction);
+// Both planners already refreshed visibility for this exact turn.
+function objectivePosition(informed:WorldState,faction:Faction,commitment:StrategicCommitment):Coord|null {
   if(commitment.intention==='capture_node') return informed.territory.nodes[commitment.objectiveId]?.center??null;
   if(commitment.intention==='defend_king') return informed.units[informed.match.sovereigns[faction].kingId??'']?.position??null;
   if(commitment.intention==='reinforce_front') return aiFrontObjective(informed,faction);
+  const view=createFactionKnowledgeView(informed,faction);
   const observed=view.observedEnemyUnits.find(unit=>unit.id===commitment.objectiveId);
   if(observed) return observed.position;
   if(commitment.intention==='pressure_position') return view.rememberedContacts.find(contact=>contact.unitId===commitment.objectiveId)?.position??null;
@@ -344,11 +344,12 @@ function bestProgressMove(
     if(!unit||unit.faction!==faction||unit.kind==='king'||!planning.combat[unitId]||planning.combat[unitId]!.health<=0) continue;
     const before=distance(unit.position,objective);
     for(const to of playableCells){
+      const after=distance(to,objective);
+      if(after>=before)continue;
       if(planning.occupancy[`${to.x},${to.y}`] || reserved?.has(`${to.x},${to.y}`)) continue;
       if(!validateMoveKnowledge(informed,faction,unit.position,to,unit.kind).legal) continue;
       if(!validateMoveGeometry(planning,unit,to).legal) continue;
-      const after=distance(to,objective);
-      if(after>=before || burning(planning,to)) continue;
+      if(burning(planning,to)) continue;
       const ground=terrainAt(planning,to);
       const advantage=ground==='hill' && ['bishop','rook','queen'].includes(unit.kind) ? 3 :
         ground==='forest' ? 2 : ground==='road' && unit.kind==='pawn' ? 1 : 0;

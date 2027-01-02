@@ -1,6 +1,10 @@
 # Queen Victoria RTS
 
-**R10C · The Queen’s Gambit** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+**R11A · The Royal Armoury** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+
+## The Royal Armoury
+
+Battlefield loading now shows progress and offers a reload if a texture fails after retries. Smaller screens use a native-size board surface, fewer weather particles and less river foam. The mixer loads soldier voices on demand and keeps the eight most recent speech clips. Switching tabs pauses the music and suspends field audio. All sound settings remain available under **Settings**.
 
 ## The Queen’s Gambit
 
@@ -62,6 +66,7 @@ After the final siege, seal a succession and follow the company home. Choose a r
 
 The game keeps the current campaign and one prior checkpoint in browser storage. Journey decisions, purchases, deployments, court actions, siege orders, turn results and succession save automatically. Queued tactical orders are temporary. Retry restores the chapter muster after the journey.
 
+- Choose **Previous checkpoint** from the campaign menu or **Orders → Campaign saves**. Review the chapter, difficulty and round. You can export the older save or restore it. Restoring swaps the two saves, so you can undo recovery until the next autosave. Finish or undo queued orders first.
 - Choose **Orders → Campaign saves → Save & exit** to leave the battlefield.
 - Choose **Export backup** there or in the title campaign menu before clearing browser data or switching devices. Use **Import backup** in the title campaign menu and review the campaign before restoring. Settings and the Hall of the Fallen remain on the original device.
 - If storage is unavailable or another tab has changed the campaign, export a backup before leaving. Use a single tab for play. The game checks for stale saves before writing. Simultaneous browser writes are not transactional.
@@ -73,6 +78,12 @@ Use Node 22 and run `npm ci`, `npm test -- --maxWorkers=1`, `npm run typecheck` 
 
 The R7C tests play the opening battle through the turn controller on three difficulty levels. Tests of the twelve routes use controlled beacon ownership to exercise passage, siege and succession rules. Manual campaigns, assistive technology and physical phone performance still need playtesting.
 
+
+### Performance and recovery checks
+
+Run `npm run profile:campaign` to time each round from commit through accelerated playback and checkpoint reload. Each chapter reports median, 95th percentile and maximum time in milliseconds, JavaScript heap after garbage collection and the largest checkpoint seen so far. Use a quiet machine and compare identical routes. This measures the headless controller and excludes drawing, audio and the time spent choosing commands.
+
+After `npm run build`, run `python tools/armoury.py` with Python Playwright and its Chromium, Firefox and WebKit binaries installed. Pass engine names to run a subset. This serves the built game on loopback and creates an isolated browser profile for each engine. The test uses a nearby enemy pawn for a repeatable attack. It exercises corrupt-save fallback, touch controls, combat, resizing, reload and manual recovery. It reports resource body bytes at the first Orders button and samples animation frame intervals for four seconds each at idle and after committing. Browser automation on a shared host cannot establish physical phone frame rates or GPU memory usage.
 
 ### Repeatable campaigns
 

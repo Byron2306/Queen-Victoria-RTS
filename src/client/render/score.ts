@@ -144,7 +144,20 @@ class Score {
       void (this.gain.context as AudioContext).resume().catch(() => {});
     return this.audio.play();
   }
+  private resumeOnReturn=false;
+  background(hidden:boolean) {
+    if(hidden){
+      if(this.audio && !this.audio.paused){
+        this.resumeOnReturn=true;
+        this.audio.pause();
+      }
+    }else if(this.resumeOnReturn){
+      this.resumeOnReturn=false;
+      void this.play().catch(()=>{});
+    }
+  }
   pause() {
+    this.resumeOnReturn=false;
     this.audio?.pause();
   }
   duck(on: boolean) {

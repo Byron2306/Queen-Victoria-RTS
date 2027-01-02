@@ -1,7 +1,7 @@
 import {score} from './render/score'
 import {beginPractice} from './hud/first-command'
 import {initStandard,preferences,savePreference,standard} from './hud/standard'
-import {describe,exportBackup,importBackup} from './hud/archive'
+import {describe,exportBackup,importBackup,recoveryActions} from './hud/archive'
 import {checkpoints} from './session/campaign'
 import {journey} from './hud/journey'
 import {atlas} from './hud/atlas'
@@ -31,9 +31,13 @@ if (!root) {
 }
 
 initStandard()
+document.addEventListener('visibilitychange',()=>{
+  score.background(document.hidden)
+  fieldAudio.background(document.hidden)
+})
 root.innerHTML = `
   <div id="title-screen">
-    <small id="release">R10C · The Queen’s Gambit</small>
+    <small id="release">R11A · The Royal Armoury</small>
     <button id="learn" type="button">First command · Tutorial</button>
     <button id="standard" type="button">Settings</button>
     <img
@@ -104,12 +108,12 @@ musicToggle?.addEventListener('click', async () => {
   if (title) {
     await startTitleMusic()
   } else {
-    await score.play()
+    await score.play().catch(()=>{})
   }
 })
 
 document.getElementById('credits')!.onclick = () => showGuide({title:'Queen Victoria RTS',lines:[
-  'R10C · The Queen’s Gambit', 'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
+  'R11A · The Royal Armoury', 'A tactical chess game by Byron2306', 'Built with Phaser · Triptych battlefield',
   'Victoria, the Shadow King, the royal company, battlefield sounds and original campaign music created with OpenAI Sound.',
   'Royal campaign art created with OpenAI image generation.',
 ]})
@@ -122,6 +126,7 @@ campaignButton.onclick = () => {
   const openMap=(run:ReturnType<typeof beginChapter>)=>atlas(run,launch)
   const startChapter = () => atlas(beginChapter(),launch,undefined,true)
   const backups=[
+    ...recoveryActions(),
     ...(saved?[{label:'Export backup',run:()=>exportBackup(saved)}]:[]),
     {label:'Import backup',run:importBackup},
   ]

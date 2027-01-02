@@ -39,7 +39,7 @@ type TerritoryWithBanners = TriptychTerritoryState & Readonly<{
   banners?: Readonly<Record<string, BannerState>>;
 }>;
 
-function bannersFor(world: WorldState): Readonly<Record<string, BannerState>> {
+export function bannersFor(world: WorldState): Readonly<Record<string, BannerState>> {
   return (world.territory as TerritoryWithBanners).banners ?? {};
 }
 
