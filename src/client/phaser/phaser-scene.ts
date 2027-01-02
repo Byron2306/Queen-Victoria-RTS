@@ -1225,7 +1225,8 @@ export function createBattlefieldSceneClass<
 
         const pose = unitPose(this.controller.displayWorld.units[unit.id]!,
           this.controller.playback, layout.projection, scene.reducedMotion?0:time, this.selectedUnitId===unit.id,
-          this.controller.displayWorld.combat[unit.id]?.health);
+          this.controller.displayWorld.combat[unit.id]?.health,
+          !!this.controller.displayWorld.brotherhood?.records[unit.id]?.wound);
         let sprite = this.unitSprites.get(unit.id);
         if (!sprite) {
           if (!scene.add?.image) continue;

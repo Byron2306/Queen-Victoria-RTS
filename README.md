@@ -1,12 +1,18 @@
 # Queen Victoria RTS
 
-**R9 · The Five Fronts** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
+**R10A · The Art of War** builds on the first 1.0 release candidate. [Play on GitHub Pages](https://byron2306.github.io/Queen-Victoria-RTS/).
 
 ## First command
 
 Choose **First command · Tutorial** on the title screen. Turn a phone sideways for the battlefield. Tap a gold ring or use the matching command button to play six practice rounds. Lead Victoria to a beacon, pay for a pawn, deploy it, connect the frontier and spend the beacon income on Royal Decree before striking a practice raider. Exit returns to the title without saving the drill into your campaign. Finishing unlocks the Replay tutorial label.
 
 Open **Orders** for a recommendation. The Marshal can identify a single square that would reconnect an isolated company, open a deployment choice or suggest a power. Victoria checks prices, capacity and unit limits before recommending a purchase. The Chancellor can take you straight to succession.
+
+## Reading the battlefield
+
+Select a soldier to trace the gold supply route. Red dashes show visible enemies that can strike the selected soldier now. A turquoise link marks a nearby friend providing protection. One, two and three stripes mark veteran, elite and guard rank. The segmented bar shows morale, with an upward chevron at 85 or more and a downward one below 30.
+
+Red target badges predict damage after queued orders. **Orders → soldier** gives the remaining HP or a lethal forecast. These estimates use what Victoria can see. A hidden defender or an order that fails can change the result. During resolution, watch for a red warning ring before impact and a rescue deadline if someone goes down.
 
 ## The five fronts
 

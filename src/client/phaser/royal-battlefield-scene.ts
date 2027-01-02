@@ -1,3 +1,4 @@
+import {colours,collapse,danger,impactLabel,insignia,runningLights,strikePreview} from '../render/art-of-war';
 import {lifeline,visibleThreat} from '../hud/adviser';
 import {recruitCost} from '../../sim/production';
 import {score as music} from '../render/score';
@@ -519,16 +520,24 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         this.mode=null;this.menuOpen=false;
         this.selectUnit(id);this.centre(u.position);
         const moves:Point[]=self.currentSelectionOverlay.destinations.map((d:{cell:Point})=>d.cell);
-        const attacks=this.attackableTargetIds();
+        const planned=plannedCompany(w,runtime.commands.peekTactical());
+        const attacks=this.attackableTargetIds().filter(t=>strikePreview(planned,id,t));
+        const status=colours(w,id);
+        const threats=danger(w,id);
+        const friend=status.friend;
         showGuide({title:name(id)+' · '+u.kind,lines:[
           w.combat[id]!.health+' HP · '+coord(u.position)+' · '+supplyStatusForUnit(w,id),
+          status.rank+' · '+status.mood+' · '+status.spirit+' morale'+(service(w,id).wound?' · Wounded':''),
+          ...(friend?[name(friend)+' protects you · −2 damage taken']:[]),
+          ...(threats.length?['In range of '+threats.map(t=>t.kind).join(', ')+' · visible enemies only']:[]),
           moves.length+' moves · '+attacks.length+' targets · '+queued+' queued',
         ],actions:[
           {label:'View on board',run:()=>{}},
           {label:'Change unit',run:()=>this.orders()},
           ...attacks.map(target=>{
             const enemy=w.units[target]!;
-            return {label:'Attack '+enemy.kind+' · '+coord(enemy.position)+' · '+w.combat[target]!.health+' HP',
+            const hit=strikePreview(planned,id,target)!;
+            return {label:'Attack '+enemy.kind+' · '+coord(enemy.position)+' · −'+hit.damage+' HP · '+(hit.left?hit.left+' left':'Lethal'),
               run:()=>{runtime.commands.attack(w,id,target);refresh();}};
           }),
           ...moves.map(cell=>({label:'Move · '+coord(cell)+' · '+(waterLabel(w,cell)||terrainAt(w,cell)||'plain'),
@@ -844,18 +853,30 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       // and the displayed order budget belong to different snapshots.
       const {world, playback} = this.controller;
       const won = campaign ? wonChapter(campaign.chapter,world) : world.match.victor==='victoria';
-      self.announce?.(playback.cue ? (playback.replaying ? 'Replaying orders.' : 'Resolving orders.')
+      let announcement=playback.cue ? (playback.replaying ? 'Replaying orders.' : 'Resolving orders.')
         : won ? 'Victory.' : world.match.status!=='active' ? 'Battle ended.'
-        : 'Round '+world.turn.round+'. '+remaining+' orders left. '+guidance.instruction);
+        : 'Round '+world.turn.round+'. '+remaining+' orders left. '+guidance.instruction;
       this.royalGuideHeadline?.setText?.(guidance.headline);
       const unit=self.controller.displayWorld.units[self.selectedUnitId];
       const ground=unit && (groundReport(self.controller.displayWorld,unit.position) || terrainAt(self.controller.displayWorld,unit.position));
       this.royalGuideInstruction?.setText?.((ground ? ground.toUpperCase()+' · ' : '')+guidance.instruction);
-      this.royalGuideDetail?.setText?.(guidance.detail);
+      if(unit?.faction==='victoria' && !playback.cue && !practising){
+        const state=colours(world,unit.id), foes=danger(world,unit.id);
+        const detail=state.rank+' · '+state.spirit+' morale'+(foes.length?' · '+foes.length+' in range':'')+
+          (state.friend?' · Bond −2':'');
+        this.royalGuideDetail?.setText?.(detail);
+        announcement+=' '+detail;
+        if(foes.length && !this.mode && !won && world.match.status==='active')
+          this.royalGuideInstruction?.setText?.(foes.length+' IN RANGE · '+state.spirit+' MORALE · '+guidance.instruction);
+      }else this.royalGuideDetail?.setText?.(guidance.detail);
+      self.announce?.(announcement);
       applyBattlefieldHudLayout(this);
     }
 
+    private supplyPath:Point[]=[];
+    private breach:{cell:Point;at:number}|null=null;
     private clearRoyalMoveMarkers(): void {
+      this.supplyPath=[];
       for (const marker of this.royalMoveMarkers) marker.destroy?.();
       this.royalMoveMarkers = [];
     }
@@ -960,7 +981,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         return;
       }
 
-      if (self.selectedUnitId && overlay?.selectedAnchor) {
+      if (self.selectedUnitId && overlay?.selectedAnchor && this.controller.world.units[self.selectedUnitId]) {
         const game = this.controller.world;
         const route = supplyRoute(game,self.selectedUnitId);
         const projection = createResponsiveBattlefieldLayout(self.scale.width,self.scale.height).projection;
@@ -974,8 +995,25 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
         const trail = self.add?.graphics?.();
         if (trail) {
           trail.setDepth?.(876);
+          const centre=(p:Point)=>tileCenter(p,projection,topologyForWorld(game).id);
+          const anchor=centre(game.units[self.selectedUnitId]!.position);
+          if(friend && colours(game,self.selectedUnitId).friend){
+            const ally=centre(friend.position);
+            trail.lineStyle?.(2,0x83ffed,.9);
+            trail.lineBetween?.(anchor.x,anchor.y,ally.x,ally.y);
+          }
+          trail.lineStyle?.(3,0xff6349,.95);
+          for(const enemy of danger(game,self.selectedUnitId)){
+            const p=centre(enemy.position);
+            const dx=anchor.x-p.x,dy=anchor.y-p.y;
+            const count=Math.ceil(Math.hypot(dx,dy)/9);
+            for(let i=1;i<count-1;i++){
+              trail.lineBetween?.(p.x+dx*i/count,p.y+dy*i/count,p.x+dx*(i+.55)/count,p.y+dy*(i+.55)/count);
+            }
+          }
           trail.lineStyle?.(3,0xffda83,.86);
           const points = route.map(cell=>tileCenter(cell,projection,topologyForWorld(game).id));
+          this.supplyPath=points;
           points.forEach((p,i)=>{
             const prev = points[i-1];
             if (prev) trail.lineBetween?.(prev.x,prev.y,p.x,p.y);
@@ -1006,7 +1044,9 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           if (marker) this.royalMoveMarkers.push(marker);
         }
 
-        for (const targetId of this.attackableTargetIds()) {
+        const targets=this.attackableTargetIds();
+        const plan=targets.length?plannedCompany(game,self.controller.runtime.commands.peekTactical()):null;
+        for (const targetId of targets) {
           const target = self.controller.displayWorld.units[targetId];
           if (!target) continue;
           const layout = createResponsiveBattlefieldLayout(
@@ -1022,6 +1062,18 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           const targetPolygon = targetRender
             ? (awaitlessTilePolygon(target.position, layout.projection, topologyForWorld(self.controller.displayWorld).id))
             : null;
+          const strike=plan && strikePreview(plan,self.selectedUnitId,targetId);
+          if(!strike)continue;
+          if(targetPolygon && self.add?.text){
+            const point=tileCenter(target.position,layout.projection,topologyForWorld(game).id);
+            const span=Math.abs(targetPolygon[2]!.x-targetPolygon[1]!.x);
+            const label=strike.left?'−'+strike.damage+(span>70?' → '+strike.left:''):'Lethal';
+            const side=point.x>layout.board.x+layout.board.width*.5?-1:1;
+            const badge=self.add.text(point.x+side*span*.44,point.y-span*.42,label,{fontFamily:'Georgia',fontSize:span<48?'12px':'14px',
+              fontStyle:'bold',color:strike.left?'#fff1c3':'#ffdb74',backgroundColor:'#65182a',padding:{x:4,y:2}});
+            badge?.setOrigin?.(side===1?0:1,.5);badge?.setDepth?.(29010);
+            if(badge)this.royalMoveMarkers.push(badge);
+          }
           const marker = this.drawTilePolygon(
             targetPolygon,
             0x8d1010,
@@ -1217,6 +1269,7 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       this.centre({x:5,y:16});
       const mission = chapters[next.chapter]!;
       this.royalGuideInstruction.setText(mission.title);
+      this.breach=null;
       this.narrative = new BattleStory(next.chapter);
       setClimate(next.chapter);
       music.cue(next.chapter===2?'shadow-king':'west-road');
@@ -1242,8 +1295,12 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       if(!runtime.world.council?.war||this.controller.playback.cue) return;
       warRoom(()=>runtime.world,!!runtime.commands.peekTactical().length,(order,gate)=>{
         if(runtime.commands.peekTactical().length) return false;
+        const fort=gate && fortificationsFor(runtime.world)[gate];
         const next=siegeOrder(runtime.world,order,gate);
         if(!next) return false;
+        if(fort && !fortificationsFor(next)[fort.id]){
+          this.breach={cell:fort.cell,at:-1};
+        }
         const victory=!!campaign&&wonChapter(campaign.chapter,next);
         runtime.world=refreshAllIntelligence(victory?resolveQuest(next,true):next);
         checkpoint(runtime.world,this.company,this.legacy);
@@ -1422,6 +1479,33 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
       fx.clear();
       const projection = layout.projection;
       this.particles?.clear();
+      const clock=self.time?.now??0;
+      const animated=!preferences.light && !self.reducedMotion;
+      if(!cue && animated && self.selectedUnitId)runningLights(fx,this.supplyPath,clock,0xffcc45);
+      if(this.breach && !cue && typeof document!=='undefined' && !document.querySelector('dialog[open]')){
+        if(this.breach.at<0){
+          this.breach.at=clock;
+          this.centre(this.breach.cell);
+          this.royalGuideInstruction.setText('Fort breached · The wall has fallen');
+        }
+        const age=(clock-this.breach.at)/940;
+        if(age>=1||!animated)this.breach=null;
+        else collapse(this.particles??=self.add.graphics().setDepth(27000),tileCenter(this.breach.cell,projection,'triptych-v2'),age);
+      }
+      if(cue?.target && cue.faction==='obsidian' && elapsed<cue.impact){
+        const victim=self.unitSprites.get(cue.target);
+        if(victim){
+          const pulse=animated?1-elapsed/cue.impact:0;
+          const span=(victim.actionSize??40)*(1+0.6*pulse);
+          bars.lineStyle(3,0xff6349,.95).strokeEllipse(victim.x,victim.y,span,span*.5);
+          const guard=colours(world,cue.target).friend;
+          const ally=guard && self.unitSprites.get(guard);
+          if(ally){
+            bars.lineStyle(3,0x73ffe0,.85).lineBetween(ally.x,ally.y,victim.x,victim.y);
+            if(animated)runningLights(bars,[ally,victim],elapsed,0x53ffd9);
+          }
+        }
+      }
       if (cue && !preferences.light && !self.reducedMotion) drawEffects(this.particles ??= self.add.graphics().setDepth(27000),cue,elapsed,projection);
       if (cue?.highlight && elapsed >= cue.impact) {
         const t = (elapsed-cue.impact)/(cue.duration-cue.impact);
@@ -1509,6 +1593,8 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           bars.fillStyle(0x8b1f26,1).fillCircle(sprite.x-14,sprite.y-8,6);
           bars.fillStyle(0xffedbd,1).fillRect(sprite.x-15,sprite.y-12,2,8).fillRect(sprite.x-18,sprite.y-9,8,2);
         }
+        if(unit.faction==='victoria' && sprite.actionSize && !practising)
+          insignia(bars,world,id,sprite,sprite.actionSize,id===self.selectedUnitId && !cue);
         if (hp >= max) continue;
         const tile = awaitlessTilePolygon(unit.position,projection,topologyForWorld(world).id);
         const width = Math.min(40,Math.abs(tile[2]!.x-tile[1]!.x)*.82);
@@ -1892,11 +1978,12 @@ export function createRoyalBattlefieldSceneClass<TBase extends PhaserSceneBase>(
           {x:aim.x,y:aim.y-(aim.actionSize??size)*.4},size);
       }
       if (target && elapsed>=cue.impact) {
-        const held=service(cue.after,cue.target).held && !service(cue.before,cue.target).held;
-        const result = held?'LAST STAND · 1 HP':cue.after.units[cue.target] ? '−' + cue.damage + ' HP' : 'DEFEATED';
+        const result=impactLabel(cue);
         this.feedback ??= self.add.text(0,0,result,{fontSize:'17px',color:'#ffdfad',stroke:'#440609',
           strokeThickness:4}).setDepth(30001).setOrigin(.5);
-        this.feedback.setPosition(target.x,target.y-30-(elapsed-cue.impact)*.035);
+        const margin=(this.feedback.width??80)/2+4;
+        this.feedback.setPosition(Math.max(margin,Math.min(self.scale.width-margin,target.x)),
+          Math.max(actionLayout.board.y+15,target.y-(target.actionSize??36)*.85-(self.reducedMotion?0:(elapsed-cue.impact)*.035)));
       }
     }
 

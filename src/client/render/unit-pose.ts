@@ -19,14 +19,14 @@ export const miniatureSheets=['victoria','obsidian'].flatMap(side=>
   ['pawn','knight','bishop','queen','rook','king'].map(kind=>side+'-'+kind));
 export const clips={watch:0,travel:8,strike:16,wound:24,fall:32,salute:40,limp:48} as const;
 
-export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardProjection,clock=0,selected=false,hp?:number) {
+export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardProjection,clock=0,selected=false,hp?:number,wound=false) {
   const shadow=unit.faction==='obsidian';
   const kind=unit.kind;
   const heavy=kind==='king'||kind==='rook';
   const sheet=unit.faction+'-'+kind;
   const {cue,elapsed}=playback;
   const health=hp??cue?.before.combat[unit.id]?.health??Infinity;
-  const injured=health<=UNIT_COMBAT_PROFILES[kind].maxHealth*.35;
+  const injured=wound||!!cue?.before.brotherhood?.records[unit.id]?.wound||health<=UNIT_COMBAT_PROFILES[kind].maxHealth*.35;
   const offset=unit.id.charCodeAt(unit.id.length-1)*31+kind.charCodeAt(0)*83;
   let column=0, alpha=1, facing=shadow?-1:1, angle=0, lift=0, flash=0;
   // Keep the shadow on the ground during a leap.
@@ -58,7 +58,12 @@ export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardP
   if (Math.abs(dx)>Math.max(1,size*.09)) facing=Math.sign(dx);
   const age=elapsed-cue.impact;
   if (cue.target===unit.id) {
-    if (age<0) return pose();
+    if (age<0) {
+      const brace=ease((age+320)/320);
+      angle=-facing*brace*(heavy?2:5);
+      column=injured?clips.wound+6:clips.watch+Math.floor(4*brace);
+      return pose();
+    }
     const dead=!cue.after.units[unit.id];
     flash=1-clamp(age/145);
     const recoil=ease(age/96)*(dead?1:1-ease((age-96)/270));
@@ -67,6 +72,7 @@ export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardP
     const wounded=(cue.after.combat[unit.id]?.health??0)<=UNIT_COMBAT_PROFILES[kind].maxHealth*.35;
     column=dead?clips.fall+Math.min(7,Math.floor(age/71))
       :age<440?clips.wound+Math.floor(age/55):wounded?clips.wound+6:clips.watch;
+    angle=-facing*(dead?8*ease(age/360):(heavy?4:10)*recoil);
     if (dead) alpha=clamp((cue.duration-elapsed)/180);
     return pose();
   }
@@ -87,7 +93,10 @@ export function unitPose(unit:UnitState,playback:OrderPlayback,projection:BoardP
     angle=facing*((mounted?4:heavy?1.8:2.6)*Math.sin(phase*2*Math.PI)+2*Math.sin(t*Math.PI));
     const frame=Math.floor(stride*(mounted?8:4))%8;
     column=t===1?(injured?clips.wound+6:clips.watch):(injured?clips.limp:clips.travel)+frame;
-    if (injured) lift*=.45;
+    if (injured) {
+      lift*=phase<.5?.35:.65;
+      angle+=facing*3*Math.sin(stride*Math.PI);
+    }
     return pose();
   }
   if (cue.damage || cue.action==='siege' || cue.action==='ability') {

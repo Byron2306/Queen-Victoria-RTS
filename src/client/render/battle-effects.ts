@@ -1,3 +1,5 @@
+import { collapse } from './art-of-war';
+import { getFortificationAt } from '../../sim/fortifications';
 import { gait } from './unit-pose';
 import { member } from '../session/company';
 import type Phaser from 'phaser';
@@ -138,6 +140,17 @@ export function drawEffects(g:Ink,cue:Cue,ms:number,projection:BoardProjection) 
   const cells = target ? [target.position] : cue.highlight ?? (actor && cue.action==='ability' ? [actor.position] : []);
   for (const cell of cells) {
     const {x,y} = centre(cell);
+    if(cue.action==='siege' && getFortificationAt(cue.before,cell) && !getFortificationAt(cue.after,cell))
+      collapse(g,{x,y},t);
+    if(cue.action==='rescue'||cue.action==='treat'||cue.action==='rally'||cue.action==='breakout'){
+      const hue=cue.action==='rally'?0xffdb63:0x7affbf;
+      g.lineStyle(3,hue,1-t).strokeEllipse(x,y,15+t*60,8+30*t);
+      for(let i=-1;i<=1;i++){
+        const px=x+i*14,py=y-16-36*t+Math.abs(i)*8;
+        g.fillStyle(hue,1-t).fillRect(px-5,py-1.5,10,3).fillRect(px-1.5,py-5,3,10);
+      }
+      continue;
+    }
     const hit = !!target || cue.action==='siege';
     if (cue.action==='annex_tile' || cue.banners?.some(b=>b.x===cell.x && b.y===cell.y)) pennant(g,x,y,t);
     for (let i=0;i<(cells.length>4?8:21);i++) {
